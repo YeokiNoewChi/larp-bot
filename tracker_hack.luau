@@ -36,7 +36,7 @@
 --            ./autohack. Once a game day, and no tech shop service that day.
 --   Channel: under the menu the shell scrolls; now and then another Larp Bot
 --            user, a rival hacker, a virus the bot eats, or (rarely) an
---            officer comes over it. D-pad left three times calls one up.
+--            officer comes over it.
 --   Putting the phone away closes the app.
 --
 -- Drawn with VISE's UI kit in the game's own font (lib/ui_kit*.luau and
@@ -3418,37 +3418,23 @@ function F.cop_line(): string
     return (string.format(t, math.random(2, 99), math.random(2, 254)))
 end
 
--- Something comes over the channel. By chance from the stream, or asked for
--- by hand: D-pad left three times in a row on the menu (which goes through
--- the kinds in turn, so each can be seen).
+-- Something comes over the channel, by chance from the stream.
 function F.cop_chat(how: string)
     local c = F.cop
     if c.chat ~= nil then
         return
     end
     local pick = nil
-    if how == "asked for" then
-        local order = { "cop", "user", "hacker", "virus" }
-        c.turn = ((c.turn or 0) % #order) + 1
-        local of_kind = {}
-        for _, e in ipairs(F.CHATS) do
-            if e.kind == order[c.turn] then
-                table.insert(of_kind, e)
-            end
-        end
-        pick = of_kind[math.random(1, #of_kind)]
-    else
-        local total = 0
-        for _, e in ipairs(F.CHATS) do
-            total += e.w
-        end
-        local roll = math.random() * total
-        for _, e in ipairs(F.CHATS) do
-            roll -= e.w
-            if roll <= 0 then
-                pick = e
-                break
-            end
+    local total = 0
+    for _, e in ipairs(F.CHATS) do
+        total += e.w
+    end
+    local roll = math.random() * total
+    for _, e in ipairs(F.CHATS) do
+        roll -= e.w
+        if roll <= 0 then
+            pick = e
+            break
         end
     end
     if pick == nil then
@@ -4454,21 +4440,10 @@ vise.on_tick(function(dt: number)
     else
         if hit.up then
             selected = if selected > 1 then selected - 1 else F.rows_n()
-            F.cop.taps = 0
         elseif hit.down then
             selected = if selected < F.rows_n() then selected + 1 else 1
-            F.cop.taps = 0
         elseif hit.accept or hit.right or hit.act then
             F.home_pick()
-        elseif hit.left then
-            -- three lefts within a second and a half of each other call the officer in
-            local c = F.cop
-            c.taps = if anim_t - (c.tap_at or -9) <= 1.5 then (c.taps or 0) + 1 else 1
-            c.tap_at = anim_t
-            if c.taps >= 3 then
-                c.taps = 0
-                F.cop_chat("asked for")
-            end
         elseif hit.back then
             F.close_app("back")
             return

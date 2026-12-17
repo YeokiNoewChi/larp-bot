@@ -40,8 +40,7 @@ line. Now and then somebody comes over the channel:
   language, and logs off.
 
 Chats are short, from one line to seven. There is about a one in four chance of one each
-minute the menu is open. To see one right away, press D-pad left three times on the menu; each
-time gives the next kind.
+minute the menu is open.
 
 ## The bot grows
 
@@ -98,7 +97,6 @@ is missing from the phone, F7 on the keyboard opens the app.
 - D-pad up / down: move between commands
 - D-pad right or R1: run the selected command
 - Circle: go back / close the app
-- D-pad left three times: call up a chat
 
 **On foot, at a locked car** (bot at 125% or more)
 
