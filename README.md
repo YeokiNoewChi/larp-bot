@@ -39,6 +39,8 @@ few seconds to leave room for the log.
 On start-up the app replays a few "previous chats" in an admin window and fills a loading bar.
 The mascot on the loading screen is a different one each time.
 
+![The loading screen: an admin boot log, the loading bar and the mascot](media/loading.jpg)
+
 ## On the menu
 
 Under the commands sits the **admin server log**, a small terminal window with its own title
