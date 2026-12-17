@@ -20,12 +20,23 @@
 --   Phone:   a brute force removes any tracker with no game, once a game
 --            day, and drains the phone's processor and memory. While they
 --            are low the hack is slower and the app takes longer to start
---            (4 s with full memory, 10 s at the lowest). A reformat (the app
+--            (2 s when full, 10 s at the lowest). A reformat (the app
 --            is shut for five minutes) or a new game day brings them back.
 --            A weak signal out of town slows everything a little.
 --            A defrag (find the row with the gap) wins some back by hand,
 --            and the nearest tech shop services the phone for free: the app
 --            puts the map waypoint on it; walk in and both are full.
+--   Growth:  every tech shop service is counted. From the tenth the
+--            processor and the memory hold 125, from the fifteenth 150, from
+--            the twentieth 200.
+--   Hack car: for a bot at 125 or more. Kills the tracker and clones the key
+--            (the car unlocks, is the player's, needs no hot-wiring), with
+--            no game. On foot at a car's door: a HACK CAR line above the
+--            game's own lines, D-pad left. In the car: the menu's
+--            ./autohack. Once a game day, and no tech shop service that day.
+--   Channel: under the menu the shell scrolls; now and then another Larp Bot
+--            user, a rival hacker, a virus the bot eats, or (rarely) an
+--            officer comes over it. D-pad left three times calls one up.
 --   Putting the phone away closes the app.
 --
 -- Drawn with VISE's UI kit in the game's own font (lib/ui_kit*.luau and
@@ -303,9 +314,11 @@ function F.alert_police(level: number, described: boolean): string
     else
         local oks, err = call("PLAYER::SET_PLAYER_WANTED_LEVEL", "h,i32->", ped, level)
         table.insert(notes, if oks then level .. " star set" else "set failed: " .. tostring(err))
-    end
-    if not described then
-        law_plain_in, law_plain_left = 0.1, 30
+        if not described then
+            -- only a star this script set is kept plain: stars the player
+            -- already had keep their description
+            law_plain_in, law_plain_left = 0.1, 30
+        end
     end
     if described then
         law_plain_left = 0
@@ -320,7 +333,7 @@ end
 -- ----------------------------------------------------------------- memory --
 -- Each car is remembered while the game runs; the totals are kept for good.
 
-type CarRecord = { fails: number, hacked: boolean }
+type CarRecord = { fails: number, hacked: boolean, keyed: boolean? }
 local cars: { [any]: CarRecord } = {}
 
 function F.car_record(veh: any): CarRecord
@@ -364,6 +377,31 @@ if res_day ~= 0 then
     ram = if ok2 and type(r) == "number" then r else 100
 end
 
+-- The bot grows with use. Every service at a tech shop is counted; from the
+-- tenth the processor and the memory hold 125, from the fifteenth 150, from
+-- the twentieth 200. Full power is F.cap() from here on, not 100.
+F.GROW_TEST = 0 -- services counted on top of the real ones, to try the grown bot early; 0 for normal play
+F.visits = F.stored("shop_visits") + F.GROW_TEST
+F.GROW = { { 20, 200 }, { 15, 150 }, { 10, 125 } }
+
+function F.cap(): number
+    for _, g in ipairs(F.GROW) do
+        if F.visits >= g[1] then
+            return g[2]
+        end
+    end
+    return 100
+end
+
+function F.full(): boolean
+    return cpu >= F.cap() and ram >= F.cap()
+end
+
+if F.GROW_TEST > 0 or res_day == 0 then
+    cpu, ram = F.cap(), F.cap() -- a first run, or trying the grown bot: start full
+end
+cpu, ram = math.clamp(cpu, 0, F.cap()), math.clamp(ram, 0, F.cap()) -- what was stored may be from another maximum
+
 function F.game_day(): number
     local oy, y = call("CLOCK::GET_CLOCK_YEAR", "->i32")
     local om, m = call("CLOCK::GET_CLOCK_MONTH", "->i32")
@@ -384,10 +422,11 @@ end
 function F.res_refresh()
     local d = F.game_day()
     if d >= 0 and d ~= res_day then
-        if res_day ~= 0 and (cpu < 100 or ram < 100) then
-            vise.log(string.format("%snew game day %d: processor and memory back to 100 (were %d and %d)", TAG, d, cpu, ram))
+        local cap = F.cap()
+        if res_day ~= 0 and (cpu < cap or ram < cap) then
+            vise.log(string.format("%snew game day %d: processor and memory back to %d (were %d and %d)", TAG, d, cap, cpu, ram))
         end
-        res_day, cpu, ram = d, 100, 100
+        res_day, cpu, ram = d, cap, cap
         F.res_save()
     end
 end
@@ -668,7 +707,7 @@ end
 -- the processor and the memory both at 100 it is a quick 2 seconds.
 function F.boot_start()
     F.res_refresh()
-    local fresh = cpu >= 100 and ram >= 100
+    local fresh = F.full()
     BOOT_SECONDS = if fresh then 2.0 else 4 + 6 * math.clamp((100 - ram) / 75, 0, 1)
     boot_t = 0
     boot_lines = { "ifruit shell v6.0", "login: root", string.format("mem %d%% free", math.floor(ram)) }
@@ -841,8 +880,12 @@ function F.watch_pending(dt: number)
     elseif p.t >= 8.0 then
         pending = nil
         F.car_record(p.veh).hacked = false
+        total_kills = math.max(0, total_kills - 1) -- it was counted when the removal was asked for
+        pcall(vise.storage.set, "kills", total_kills)
         vise.log(string.format("%stracker still fitted after %.0f s (%08X)", TAG, p.t, item))
-        if visible then
+        if visible and screen ~= "home" and screen ~= "result" then
+            home_note = "tracker still live: run it again" -- something else is on the screen: say it on the menu later
+        elseif visible then
             F.show_console(false, { F.L("!! SIGNAL STILL LIVE", "red", true), F.L("> the tracker shrugged it off", "white"), F.L("> run the hack again", "white"),
                 F.L("# connection closing...", "pink") }, 0.3, 2.5)
         end
@@ -852,8 +895,8 @@ function F.watch_pending(dt: number)
     end
 end
 
-local ROWS_HOME = { "hack tracker", "brute force car", "ai reformat", "fit test tracker", "defrag memory", "find tech shop" }
-local ROWS_TERM = { "./hack --tracker", "sudo ./brute can0", "mkfs.ram --cool", "insmod tracker.ko", "defrag /dev/mem", "route --techshop" }
+local ROWS_HOME = { "hack tracker", "brute force car", "ai reformat", "fit test tracker", "defrag memory", "find tech shop", "hack car" }
+local ROWS_TERM = { "./hack --tracker", "sudo ./brute can0", "mkfs.ram --cool", "insmod tracker.ko", "defrag /dev/mem", "route --techshop", "./autohack" }
 
 -- The second game, played after the snake while the phone is low on power:
 -- a marker runs along a bar, A has to be pressed while it is in the window,
@@ -1007,7 +1050,7 @@ end
 
 -- WAVE: the carrier. Two waves on a scope; left / right change the frequency
 -- of yours, up / down its height. Lay it on the target's and hold it there
--- until the lock fills, three times. The target hops if you take too long.
+-- until the lock fills, twice. The target hops if you take too long.
 local WAVE_NEED = 2 -- two locks since 2026-12-17 (was three)
 local wave = { f = 1, a = 1, tf = 2, ta = 2, lock = 0.0, done = 0, left = 45.0, phase = 0.0, hop = 0.0 }
 
@@ -1218,7 +1261,7 @@ end
 -- CRACK: a four-key code out of six keys, none used twice. Left / right pick
 -- a slot, up / down change its key, R1 tries the code. Each try answers how
 -- many keys are right and in place, and how many are right but misplaced.
--- Seven tries.
+-- Nine tries.
 local SYMS = { "1", "4", "7", "A", "C", "F" }
 local CRACK_TRIES = 9 -- 7 until 2026-12-17
 local crack = { code = {} :: { number }, guess = { 1, 2, 3, 4 }, slot = 1, hist = {} :: { { any } }, left = 90.0 }
@@ -1251,8 +1294,16 @@ function F.crack_tick(dt: number): (string, string)
             if g == crack.code[i] then
                 exact += 1
             else
+                -- near: the key is in the code elsewhere, that place is not
+                -- already right, and the same key was not counted before
+                local counted = false
+                for k = 1, i - 1 do
+                    if crack.guess[k] == g and crack.code[k] ~= g then
+                        counted = true
+                    end
+                end
                 for j = 1, 4 do
-                    if crack.code[j] == g then
+                    if not counted and crack.code[j] == g and crack.guess[j] ~= g then
                         near += 1
                         break
                     end
@@ -1264,7 +1315,7 @@ function F.crack_tick(dt: number): (string, string)
             return "won", ""
         end
         if #crack.hist >= CRACK_TRIES then
-            return "lost", "locked out: 7 bad codes"
+            return "lost", string.format("locked out: %d bad codes", CRACK_TRIES)
         end
     end
     if crack.left <= 0 then
@@ -1551,7 +1602,7 @@ function F.brute_force(veh: any, kind: string)
     end
     brute_ok = false
     local cpu0, ram0 = cpu, ram
-    cpu, ram = math.min(cpu, DRAINED), math.min(ram, DRAINED)
+    cpu, ram = math.min(cpu, math.max(DRAINED, cpu - 75)), math.min(ram, math.max(DRAINED, ram - 75)) -- a grown bot keeps what it has over 100
     F.res_save()
     vise.log(string.format("%sbrute force on a %s tracker (game day %d): %s; cpu %d to %d, ram %d to %d for the day", TAG, kind, day, how, cpu0, cpu, ram0,
         ram))
@@ -1586,7 +1637,7 @@ function F.brute_force(veh: any, kind: string)
         table.insert(lines, F.L("> the tracker did not answer", "white"))
     end
     table.insert(lines, F.L(string.format("!! cpu %d%%  ram %d%%", cpu, ram), "red"))
-    table.insert(lines, F.L("> drained until tomorrow", "white"))
+    table.insert(lines, F.L(if F.low_power() then "> drained until tomorrow" else "> the ai took the hit", "white"))
     table.insert(lines, F.L("# phone down", "pink"))
     target, target_kind = veh, kind
     F.show_console(ok, lines, 0.1 * F.link_mult(), 1.6) -- a weak signal makes it longer
@@ -1630,7 +1681,7 @@ end
 
 function F.defrag_start()
     F.res_refresh()
-    if cpu >= 100 and ram >= 100 then
+    if F.full() then
         home_note = "nothing to defrag: all clean"
         return
     end
@@ -1657,7 +1708,7 @@ function F.defrag_tick(dt: number)
         if d.flash <= 0 then
             if not d.good then
                 F.defrag_end(d.why)
-            elseif cpu >= 100 and ram >= 100 then
+            elseif F.full() then
                 F.defrag_end("clean")
             elseif d.round >= d.rounds then
                 F.defrag_end("done")
@@ -1679,7 +1730,7 @@ function F.defrag_tick(dt: number)
         d.flash = 0.9
         if d.good then
             local g = F.DFR_GAIN[d.round] or 27
-            cpu, ram = math.min(100, cpu + g), math.min(100, ram + g)
+            cpu, ram = math.min(F.cap(), cpu + g), math.min(F.cap(), ram + g)
             d.won += g
             F.res_save()
         else
@@ -1690,17 +1741,341 @@ function F.defrag_tick(dt: number)
     end
 end
 
+-- Hack car: for a bot grown to 125 or more. One command kills the tracker
+-- (if there is one) and clones the key: the car stops counting as stolen,
+-- counts as the player's, needs no hot-wiring and its alarm is off. Once a
+-- game day, and the tech shop will not service the phone again that day.
+F.auto_day = F.stored("auto_day")
+F.auto_session = false -- used this session (counts where the game gives no date)
+
+function F.auto_ok(): boolean
+    local d = F.game_day()
+    if d < 0 then
+        return not F.auto_session
+    end
+    return d ~= F.auto_day
+end
+
+function F.rows_n(): number
+    return if F.cap() >= 125 then #ROWS_HOME else #ROWS_HOME - 1
+end
+
+-- What hack car does to the car, for the menu command and the prompt alike.
+-- Gives back the tracker's kind (nil: none), whether it went, and whether the
+-- key calls were taken.
+function F.auto_do(veh: any): (string?, boolean, boolean)
+    local rec = F.car_record(veh)
+    local kind = F.tracker_on(veh)
+    local day = F.game_day()
+    F.auto_session = true
+    if day >= 0 then
+        F.auto_day = day
+        pcall(vise.storage.set, "auto_day", day)
+    end
+    F.shop = nil
+    local gone, how = false, "no tracker"
+    if kind ~= nil then
+        gone, how = F.tracker_remove(veh)
+        if gone then
+            rec.hacked = true
+            total_kills += 1
+            pcall(vise.storage.set, "kills", total_kills)
+            if F.tracker_item(veh) ~= nil then
+                pending = { veh = veh, t = 0.0, again = 1.0 }
+            end
+        end
+    end
+    local ol, lock0 = call("VEHICLE::GET_VEHICLE_DOOR_LOCK_STATUS", "h->i32", veh)
+    local o1, e1 = call("VEHICLE::SET_VEHICLE_IS_STOLEN", "h,b->", veh, false)
+    local o2, e2 = call("VEHICLE::SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER", "h,b->", veh, true)
+    local o3, e3 = call("VEHICLE::SET_VEHICLE_NEEDS_TO_BE_HOTWIRED", "h,b->", veh, false)
+    local o4, e4 = call("VEHICLE::SET_VEHICLE_ALARM", "h,b->", veh, false)
+    local o5, e5 = call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", veh, 1) -- 1: unlocked
+    local ol2, lock1 = call("VEHICLE::GET_VEHICLE_DOOR_LOCK_STATUS", "h->i32", veh)
+    local okk = o1 and o2 and o3
+    rec.keyed = okk
+    vise.log(string.format("%shack car (game day %d, ai %d): tracker %s; key: not stolen %s, owned %s, no hot-wire %s, alarm off %s, unlock %s; door lock %s to %s",
+        TAG, day, F.cap(), how, tostring(o1 or e1), tostring(o2 or e2), tostring(o3 or e3), tostring(o4 or e4), tostring(o5 or e5),
+        tostring(ol and lock0), tostring(ol2 and lock1)))
+    return kind, gone, okk
+end
+
+function F.auto_hack(veh: any)
+    F.res_refresh()
+    if F.tracker_on(veh) == nil and F.car_record(veh).keyed then
+        home_note = "clean, and you hold the key"
+        return
+    elseif not F.auto_ok() then
+        home_note = "used today: back tomorrow"
+        return
+    elseif F.low_power() then
+        home_note = "not enough cpu / ram"
+        return
+    end
+    local lines = { F.L("$ ./autohack --clone", "term"), F.L(string.format("> ai at %d%%: no games", F.cap()), "orange") }
+    local kind, gone, okk = F.auto_do(veh)
+    if kind ~= nil then
+        for _ = 1, 5 do
+            table.insert(lines, F.L("$ " .. F.shell_line(), "term"))
+        end
+        table.insert(lines, if gone then F.L("> " .. kind .. " tracker: DEAD", "green") else F.L("> the tracker did not answer", "red"))
+        target_kind = kind
+    else
+        table.insert(lines, F.L("> no tracker on this one", "white"))
+    end
+    table.insert(lines, F.L("> sniffing key fob 0x" .. F.hx(4), "term"))
+    for _ = 1, 6 do
+        table.insert(lines, F.L("rolling code 0x" .. F.hx(4) .. " .. ok", "term"))
+    end
+    if okk then
+        table.insert(lines, F.L("KEY CLONED", "green", true))
+        table.insert(lines, F.L("> this one is yours now", "white"))
+    else
+        table.insert(lines, F.L("NO KEY", "red", true))
+        table.insert(lines, F.L("> the fob did not answer", "white"))
+    end
+    table.insert(lines, F.L("> shop link burnt till tomorrow", "orange"))
+    table.insert(lines, F.L("# phone down", "pink"))
+    target = veh
+    F.show_console(okk, lines, 0.22 * F.link_mult(), 1.6)
+end
+
+-- The same thing from outside the car: on foot beside a car a line of our
+-- own is drawn just above the game's CLONE KEY / SMASH WINDOW lines: a
+-- button, the app's picture, HACK CAR. (The game's own prompt was tried
+-- first, v58 to v60: it came up as a dot on the car's roof, not with the door
+-- lines, and takes no picture.) Only for a bot grown to 125, and only while
+-- hack car has not been used that game day.
+F.cp = { veh = nil, wait = 0.0, seen = nil, said = false, pic = nil, pic_tried = false, sx = buffer.create(8), sy = buffer.create(8),
+    b_hit = nil, b_where = nil, b_normal = nil, b_ent = nil }
+F.CP_TEXT = "HACK CAR"
+F.CP_EDGE = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -0.7, -0.7 }, { 0.7, -0.7 }, { -0.7, 0.7 }, { 0.7, 0.7 } }
+F.CP_TEXT_Y = -0.14 -- the words against the pictures, in line heights (less: higher)
+F.CP_REACH = 3.0 -- metres: how far the rays look for a car
+F.CP_BONE_L, F.CP_BONE_R = vise.joaat("handle_dside_f"), vise.joaat("handle_pside_f")
+F.CP_NEAR = 1.4 -- metres from the door handle: nearer than this the line shows
+F.CP_BUTTON = "btn_dpad_left" -- the picture shown; the press is the menu's "left" (D-pad left, or the left arrow key)
+-- Where the line goes, in 1920 x 1080 units from the door handle's place on
+-- the screen (one line above the game's first), and its height.
+F.CP_DX, F.CP_DY, F.CP_H = -14, -56, 29
+-- The handle, from the car's own place: metres to the side, forward and up.
+F.CP_SIDE, F.CP_FWD, F.CP_UP = 0.86, -0.25, 0.42 -- set from a screenshot beside the game's lines, 2026-12-17
+
+function F.cp_drop()
+    F.cp.veh = nil
+end
+
+-- The car beside the player: eight rays out from the body, round the
+-- compass; of the vehicles hit, the one whose door handle is nearest (and
+-- near enough, and whose key is not held yet). (The game's own
+-- closest-car search gave nothing for a parked car, whatever its flags.)
+function F.car_near(ped: any, px: number, py: number, pz: number): any?
+    local c = F.cp
+    if c.b_hit == nil then
+        c.b_hit, c.b_where, c.b_normal, c.b_ent = buffer.create(8), buffer.create(32), buffer.create(32), buffer.create(32)
+    end
+    local best, best_d = nil, math.huge
+    local tried = {}
+    for i = 0, 7 do
+        local a = i * math.pi / 4
+        local okr, ray = call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32", px, py, pz, px + math.cos(a) * F.CP_REACH,
+            py + math.sin(a) * F.CP_REACH, pz - 0.2, 511, ped, 7)
+        if okr and type(ray) == "number" and ray ~= 0 then
+            buffer.writei32(c.b_hit, 0, 0)
+            local oks = call("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", ray, c.b_hit, c.b_where, c.b_normal, c.b_ent, false)
+            if oks and buffer.readi32(c.b_hit, 0) ~= 0 then
+                local e = string.sub(buffer.tostring(c.b_ent), 1, 16)
+                if e ~= NO_HANDLE then
+                    local okv, is = call("ENTITY::IS_ENTITY_A_VEHICLE", "h->b", e)
+                    local rec = cars[e]
+                    if okv and is == true and not (rec ~= nil and rec.keyed) and not tried[e] then
+                        tried[e] = true
+                        local ax, ay = F.cp_handle(e, px, py)
+                        if ax ~= nil then
+                            local d = (px - ax) ^ 2 + (py - ay) ^ 2
+                            if d <= F.CP_NEAR ^ 2 and d < best_d then
+                                best, best_d = e, d
+                            end
+                        end
+                    end
+                end
+            end
+        elseif not okr and c.seen ~= "fault" then
+            c.seen = "fault"
+            vise.log(TAG .. "hack car prompt: the ray call failed: " .. tostring(ray))
+        end
+    end
+    return best
+end
+
+-- The front door handle on the player's side, in the world: x, y, the car's
+-- own height, and which side (1 right, -1 left); nil when the car is gone.
+function F.cp_handle(veh: any, px: number, py: number): (number?, number, number, number)
+    local okv, vx, vy, vz = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, false)
+    local okh, hd = call("ENTITY::GET_ENTITY_HEADING", "h->f32", veh) -- radians
+    if not okv or not okh or type(vx) ~= "number" or type(vy) ~= "number" or type(vz) ~= "number" or type(hd) ~= "number" then
+        return nil, 0, 0, 0
+    end
+    local rx, ry = math.cos(hd), math.sin(hd) -- the car's right
+    local side = if (px - vx) * rx + (py - vy) * ry >= 0 then 1 else -1
+    -- the handle's own bone where the car has one (the driver's side is the left)
+    local c = F.cp
+    local okb, bone = call("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,u32->i32", veh, if side < 0 then F.CP_BONE_L else F.CP_BONE_R)
+    if okb and type(bone) == "number" and bone >= 0 then
+        local okp, bx, by, bz = call("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", veh, bone)
+        if okp and type(bx) == "number" and type(by) == "number" and type(bz) == "number" and (bx ~= 0 or by ~= 0) and (bx - vx) ^ 2 + (by - vy) ^ 2 < 25 then
+            if c.how ~= "bone" then
+                c.how = "bone"
+                vise.log(string.format("%shack car prompt: on the door handle bone %d (side %d), %.2f m from the car's middle, %.2f up", TAG, bone, side,
+                    math.sqrt((bx - vx) ^ 2 + (by - vy) ^ 2), bz - vz))
+            end
+            return bx, by, bz, side
+        end
+    end
+    if c.how ~= "guess" then
+        c.how = "guess"
+        vise.log(string.format("%shack car prompt: no door handle bone (%s %s): placed from the car's middle", TAG, tostring(okb), tostring(bone)))
+    end
+    return vx + rx * side * F.CP_SIDE - math.sin(hd) * F.CP_FWD, vy + ry * side * F.CP_SIDE + math.cos(hd) * F.CP_FWD, vz + F.CP_UP, side
+end
+
+function F.car_prompt(dt: number)
+    local c = F.cp
+    c.wait -= dt
+    if c.wait <= 0 then
+        c.wait = 0.2
+        if not c.said then
+            c.said = true
+            vise.log(string.format("%shack car prompt: ai %d (needs 125), free today %s, low power %s", TAG, F.cap(), tostring(F.auto_ok()), tostring(F.low_power())))
+        end
+        local want = nil
+        if F.cap() >= 125 and F.auto_ok() and not F.low_power() and not visible and not F.phone_out and lock_left <= 0 and F.current_vehicle() == nil then
+            local ok, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+            -- not in a cinematic camera, and not once the player is on the way in
+            local o1, cine = call("CAMERA::IS_CINEMATIC_CAM_RENDERING", "->b")
+            local o2, idle = call("CAMERA::IS_CINEMATIC_IDLE_CAM_RENDERING", "->b")
+            local o3, cut = call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
+            local o4, going = false, false
+            local o5, locked = false, false
+            if ok and ped ~= NO_HANDLE then
+                o4, going = call("PED::IS_PED_GETTING_INTO_A_VEHICLE", "h->b", ped)
+                o5, locked = call("PED::IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE", "h->b", ped)
+            end
+            local away = (o1 and cine == true) or (o2 and idle == true) or (o3 and cut == true) or (o4 and going == true) or (o5 and locked == true)
+            if away and c.seen ~= "away" then
+                c.seen = "away"
+                vise.log(string.format("%shack car prompt hidden: cinematic %s, idle camera %s, cutscene %s, getting in %s, at a locked door %s", TAG, tostring(cine),
+                    tostring(idle), tostring(cut), tostring(going), tostring(locked)))
+            end
+            if ok and ped ~= NO_HANDLE and not away then
+                local okc, px, py, pz = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, false)
+                if okc and type(px) == "number" and type(py) == "number" and type(pz) == "number" then
+                    local veh = F.car_near(ped, px, py, pz)
+                    if veh ~= nil then
+                        want = veh -- car_near gives only a car whose handle is near enough
+                    end
+                end
+            end
+        end
+        if want ~= nil and c.seen ~= want then
+            c.seen = want
+            local ol, lock = call("VEHICLE::GET_VEHICLE_DOOR_LOCK_STATUS", "h->i32", want)
+            vise.log(string.format("%shack car prompt shown for a car (door lock %s)", TAG, tostring(ol and lock)))
+        end
+        c.veh = want
+    end
+    local veh = c.veh
+    local was_drawn = c.drawn
+    c.drawn = false
+    if veh == nil or visible or F.phone_out or lock_left > 0 then
+        return
+    end
+    if hit.left and was_drawn then -- only a line that was on the screen can be pressed
+        c.veh = nil
+        F.res_refresh()
+        if F.auto_ok() and not F.low_power() then
+            local kind, gone, okk = F.auto_do(veh)
+            if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
+                local body = (if kind == nil then "No tracker. " elseif gone then "Tracker dead. " else "Tracker did not answer. ")
+                    .. (if okk then "Key cloned: the car is yours" else "The key fob did not answer")
+                pcall(vise.gameui.notice, "toast", "Larp Bot", body, nil, 6)
+            end
+        end
+        return
+    end
+    -- where the player is on the screen, each frame (the camera moves)
+    local ok, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+    if not ok or ped == NO_HANDLE then
+        return
+    end
+    local okc, px, py, pz = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, false)
+    if not okc or type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then
+        return
+    end
+    -- the game hangs its lines on the front door handle of the player's side:
+    -- about the middle of the car's length, on its flank
+    local ax, ay, vz, side = F.cp_handle(veh, px, py)
+    if ax == nil then
+        return
+    end
+    buffer.writef32(c.sx, 0, -1)
+    buffer.writef32(c.sy, 0, -1)
+    local oks, on = call("GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b", ax, ay, vz, c.sx, c.sy)
+    local nx, ny = buffer.readf32(c.sx, 0), buffer.readf32(c.sy, 0)
+    if not oks or on ~= true or nx ~= nx or ny ~= ny or nx < 0 or nx > 1 or ny < 0 or ny > 1 then
+        if not c.off then
+            c.off = true
+            vise.log(string.format("%shack car prompt: no place on the screen (%s %s %s %s)", TAG, tostring(oks), tostring(on), tostring(nx), tostring(ny)))
+        end
+        return
+    end
+    if not c.pic_tried and icon_key ~= nil then
+        c.pic_tried = true
+        -- the tile's picture, as the phone loaded it (a second load of the file is refused)
+        c.pic = if icon_key ~= nil then { key = icon_key, name = "icon" } else nil
+        vise.log(string.format("%shack car prompt: door handle at %.3f, %.3f of the screen (side %d); picture %s", TAG, nx, ny, side, tostring(c.pic ~= nil)))
+    end
+    Draw.begin_frame(dt)
+    local vw, vh = vise.ui.viewport_size()
+    Draw.set_screen(vw, vh)
+    F.set_tone(false)
+    Draw.clip(nil)
+    local u = Draw.height() / 1080
+    local hh = F.CP_H * u
+    local x, y = nx * Draw.width() + F.CP_DX * u, ny * Draw.height() + F.CP_DY * u
+    local okb, drawn = pcall(Draw.icon, F.CP_BUTTON, x, y, hh, hh)
+    x += hh * 1.3
+    if c.pic ~= nil then
+        pcall(Draw.image, c.pic, x, y, hh, hh)
+        x += hh * 1.3
+    end
+    local size = hh * 0.92
+    -- a black edge all round, as the game's own lines have
+    local e = 1.3 * u
+    local ty = y + hh * F.CP_TEXT_Y
+    for _, o in ipairs(F.CP_EDGE) do
+        Draw.text(F.CP_TEXT, x + o[1] * e, ty + o[2] * e, { size = size, color = { 0, 0, 0, 1 }, face = "condensed" })
+    end
+    Draw.text(F.CP_TEXT, x, ty, { size = size, color = { 255, 255, 255, 1 }, face = "condensed" })
+    Draw.end_frame()
+    c.drawn = true
+end
+
 -- The nearest tech shop: the game's own list of places is asked for the
 -- closest electronics store (a pawn shop if there is none), the map waypoint
 -- is put on it, and walking in there on foot services the phone: processor
--- and memory back to 100.
+-- and memory back to full.
 F.SHOP_KINDS = { { "electronics", 0x049177FE }, { "pawn", 0xAE8A0040 } }
 F.shop = nil
 F.shop_in = 0.0
 
 function F.shop_route()
     F.res_refresh()
-    if cpu >= 100 and ram >= 100 then
+    if not F.auto_ok() then
+        home_note = "shop link burnt: back tomorrow"
+        return
+    end
+    if F.full() then
         home_note = "nothing to fix: all clean"
         return
     end
@@ -1753,15 +2128,41 @@ function F.shop_watch(dt: number)
         return
     end
     if (px - s.x) ^ 2 + (py - s.y) ^ 2 <= 12 ^ 2 and math.abs(pz - s.z) <= 6 and F.current_vehicle() == nil then
-        local c0, r0 = cpu, ram
-        cpu, ram = 100, 100
-        F.res_save()
         F.shop = nil
         call("MAP::SET_WAYPOINT_OFF", "->")
-        home_note = "tech shop: chips serviced, 100%"
-        vise.log(string.format("%stech shop reached on foot: cpu %d to 100, ram %d to 100", TAG, c0, r0))
+        if not F.auto_ok() then
+            home_note = "shop link burnt: back tomorrow"
+            vise.log(TAG .. "tech shop reached, but hack car was used today: no service")
+            return
+        end
+        F.res_refresh()
+        if F.full() then
+            home_note = "tech shop: nothing to fix"
+            vise.log(TAG .. "tech shop reached with everything full: no service counted")
+            return
+        end
+        local c0, r0, cap0 = cpu, ram, F.cap()
+        F.visits += 1
+        pcall(vise.storage.set, "shop_visits", F.visits - F.GROW_TEST)
+        local cap = F.cap()
+        cpu, ram = cap, cap
+        F.res_save()
+        local grew = cap > cap0
+        local nxt = 0
+        for _, g in ipairs(F.GROW) do
+            if F.visits < g[1] then
+                nxt = g[1] - F.visits
+            end
+        end
+        home_note = if grew then string.format("the ai grew: %d%% now", cap) else string.format("serviced: %d%% (visit %d)", cap, F.visits)
+        vise.log(string.format("%stech shop reached on foot (service %d): cpu %d to %d, ram %d to %d%s", TAG, F.visits, c0, cap, r0, cap,
+            if grew then string.format("; the ai grew from %d to %d", cap0, cap) else ""))
         if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
-            pcall(vise.gameui.notice, "toast", "Larp Bot", "Phone serviced: processor and memory at 100%", nil, 5)
+            local body = if grew
+                then string.format("The AI grew: processor and memory now hold %d%%%s", cap, if cap0 < 125 then ". New command: hack car" else "")
+                elseif nxt > 0 then string.format("Phone serviced: %d%%. %d more services until the AI grows", cap, nxt)
+                else string.format("Phone serviced: processor and memory at %d%%", cap)
+            pcall(vise.gameui.notice, "toast", "Larp Bot", body, nil, 6)
         end
     end
 end
@@ -1778,7 +2179,7 @@ function F.home_pick()
     end
     if selected == 3 then
         F.res_refresh()
-        if cpu >= 100 and ram >= 100 then
+        if F.full() then
             home_note = "chips cool, memory clean"
             return
         end
@@ -1792,6 +2193,10 @@ function F.home_pick()
     local veh = F.current_vehicle()
     if veh == nil then
         home_note = "get in a vehicle first"
+        return
+    end
+    if selected == 7 then
+        F.auto_hack(veh)
         return
     end
     if selected == 2 then
@@ -2343,13 +2748,16 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
     local rsize = size * 1.15
     local rstep = rsize * 1.75
     for i, label in ipairs(ROWS_HOME) do
+        if i > F.rows_n() then
+            break
+        end
         local on = i == selected
         if on then
             Draw.rect(x + pad * 0.5, ly - rsize * 0.3, w - pad, rsize * 1.6, C_PINK)
         end
         text(string.format("[%d] %s", i, label), x + pad, ly, rsize, if on then C_INK else C_TERM, nil, nil, inner * 0.74)
         if i == 1 and kind ~= nil then
-            text(if F.low_power() then "2 games" else "1 game", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
+            text(if F.low_power() and not r1_ok then "2 games" else "1 game", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
         elseif i == 3 then
             text("5:00", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
         elseif i == 2 then
@@ -2970,11 +3378,37 @@ F.COP_LINES = {
     "reroute tower %d", "vcpd ping: lost", "fw: unit %d drop", "mask gps +%dm", "kill tap 0x%s", "trace #%d blocked", "scrub plate %s",
     "hop proxy %d/9", "vcpd auth: denied", "mute dispatch %d", "wipe cam %s", "block warrant %d", "loop feed cam %d",
 }
-F.COP_CHATS = {
-    { "<%s> got ur location", "<you> fuck off", "<you> thugs otw 2 ur wife+kids", "* %s logged off" },
-    { "<%s> we see u. stay put", "<you> fuck off pig", "<you> my boys r at ur house", "* %s logged off" },
-    { "<%s> trace done. got u", "<you> fuck off. i got ur addr", "<you> sending thugs 2 ur fam", "* %s logged off" },
+-- What can come over the channel. kind: who it is (cop: an officer; user:
+-- another Larp Bot user near by; hacker: a rival; virus: something the bot
+-- eats). w: how likely against the others. In the lines {u} is the caller's
+-- handle, {a} the area the player is in, {h} four hex digits.
+F.CHATS = {
+    { kind = "cop", w = 1, lines = { "<{u}> got ur location", "<you> fuck off", "<you> thugs otw 2 ur wife+kids", "* {u} logged off" } },
+    { kind = "cop", w = 1, lines = { "<{u}> we see u. stay put", "<you> fuck off pig", "<you> my boys r at ur house", "* {u} logged off" } },
+    { kind = "cop", w = 1, lines = { "<{u}> trace done. got u", "<you> fuck off. i got ur addr", "<you> sending thugs 2 ur fam", "* {u} logged off" } },
+    { kind = "user", w = 3, lines = { "<{u}> any1 in {a}?", "<you> yeah. whats up", "<{u}> vcpd van by the bridge", "<you> ty. ghosting", "* {u} left" } },
+    { kind = "user", w = 3, lines = { "<{u}> gm {a}" } },
+    { kind = "user", w = 3, lines = { "<{u}> ur bot got the leaf 2?", "<you> they all do", "<{u}> lol" } },
+    { kind = "user", w = 3, lines = { "<{u}> {a} cams r down 2nite", "<you> noted" } },
+    { kind = "user", w = 3, lines = { "<{u}> how u beat freq match", "<you> hold it. dont chase", "<{u}> ty legend", "* {u} left" } },
+    { kind = "user", w = 3, lines = { "<{u}> brute or defrag 1st?", "<you> defrag. brute eats ram", "<{u}> rip my ram then" } },
+    { kind = "user", w = 3, lines = { "<{u}> tech shop in {a}?", "<you> route --techshop", "<{u}> oh. duh", "* {u} left" } },
+    { kind = "user", w = 3, lines = { "<{u}> 3 stars rn. pray 4 me", "<you> ditch the car", "<{u}> its my moms car", "<you> ...", "* {u} lost signal" } },
+    { kind = "user", w = 3, lines = { "<{u}> selling tracker keys", "<you> not buying", "* {u} left" } },
+    { kind = "hacker", w = 2, lines = { "<{u}> nice imei. mine now", "<you> try it", "larpbot: bounce {u}", "* {u} kicked" } },
+    { kind = "hacker", w = 2, lines = { "<{u}> {a} is my turf", "<you> cry about it", "<{u}> watch ur ports", "larpbot: ports sealed", "* {u} timed out" } },
+    { kind = "hacker", w = 2, lines = { "<{u}> race u. 1 tracker", "<you> im busy", "<{u}> scared", "* {u} left" } },
+    { kind = "hacker", w = 2, lines = { "<{u}> {a}: 3 hot cars", "<you> which lot", "<{u}> 500 first", "<you> no", "<{u}> 200", "<you> no", "* {u} left" } },
+    { kind = "hacker", w = 2, lines = { "<{u}> i c ur screen lol", "larpbot: no u dont", "larpbot: fed him static", "* {u} rage quit" } },
+    { kind = "virus", w = 2, lines = { "!! inbound: worm.vcpd.b", "!! /dev/mem infected 12%", "larpbot: nom", "larpbot: nom nom", "!! /dev/mem infected 4%",
+        "larpbot: *burp*", "worm eaten. all clean" } },
+    { kind = "virus", w = 2, lines = { "!! trojan in sms cache", "larpbot: found it", "larpbot: chewing 0x{h}", "larpbot: swallowed", "threat gone. tasty" } },
+    { kind = "virus", w = 2, lines = { "!! ransom.exe wants $500", "larpbot: lol no", "larpbot: eating ransom.exe", "larpbot: 100% eaten", "larpbot: u owe me a leaf" } },
+    { kind = "virus", w = 2, lines = { "!! spyware on mic 0x{h}", "larpbot: bit its head off", "mic clean" } },
 }
+F.AREAS = { ["VICE CITY"] = "vice city", ["DOWNTOWN"] = "downtown", ["VICE BEACH"] = "the beach", ["VICE KEYS"] = "the keys", ["SOUTH COAST"] = "s.coast",
+    ["PORT GELLHORN"] = "gellhorn", ["RURAL LEONIDA"] = "the sticks" }
+F.HANDLES = { user = { "lb_", "bot_", "leaf_", "ifruit_" }, hacker = { "n0va", "zer0day", "gh0stpkt", "r00tkid", "k1llsw", "nullb0y" }, cop = { "ofc_" } }
 
 function F.cop_line(): string
     local t = F.COP_LINES[math.random(1, #F.COP_LINES)]
@@ -2982,6 +3416,62 @@ function F.cop_line(): string
         return string.format(t, F.hx(4))
     end
     return (string.format(t, math.random(2, 99), math.random(2, 254)))
+end
+
+-- Something comes over the channel. By chance from the stream, or asked for
+-- by hand: D-pad left three times in a row on the menu (which goes through
+-- the kinds in turn, so each can be seen).
+function F.cop_chat(how: string)
+    local c = F.cop
+    if c.chat ~= nil then
+        return
+    end
+    local pick = nil
+    if how == "asked for" then
+        local order = { "cop", "user", "hacker", "virus" }
+        c.turn = ((c.turn or 0) % #order) + 1
+        local of_kind = {}
+        for _, e in ipairs(F.CHATS) do
+            if e.kind == order[c.turn] then
+                table.insert(of_kind, e)
+            end
+        end
+        pick = of_kind[math.random(1, #of_kind)]
+    else
+        local total = 0
+        for _, e in ipairs(F.CHATS) do
+            total += e.w
+        end
+        local roll = math.random() * total
+        for _, e in ipairs(F.CHATS) do
+            roll -= e.w
+            if roll <= 0 then
+                pick = e
+                break
+            end
+        end
+    end
+    if pick == nil then
+        return
+    end
+    local stems = F.HANDLES[pick.kind]
+    local who = ""
+    if stems ~= nil then
+        who = stems[math.random(1, #stems)]
+        who ..= if pick.kind == "hacker" then tostring(math.random(2, 99)) else tostring(math.random(1000, 9999))
+    end
+    local area = F.AREAS[net.name] or "leonida"
+    c.chat = {}
+    for _, l in ipairs(pick.lines) do
+        l = string.gsub(l, "{u}", who)
+        l = string.gsub(l, "{a}", area)
+        l = string.gsub(l, "{h}", F.hx(4))
+        table.insert(c.chat, l)
+    end
+    c.kind = pick.kind
+    c.chat_i, c.chat_in = 0, 0.4
+    home_note = "" -- the note would take the letters the chat needs
+    vise.log(string.format("%schannel: %s %s (%s), %d lines", TAG, pick.kind, who, how, #c.chat))
 end
 
 function F.cop_step()
@@ -2998,7 +3488,7 @@ function F.cop_step()
                 c.next = 0.6
             else
                 table.insert(c.buf, line)
-                c.chat_in = if c.chat_i == #c.chat then 2.6 elseif c.chat_i == 1 then 2.2 else 1.3
+                c.chat_in = if c.chat_i == #c.chat then 2.6 elseif c.chat_i == 1 then 2.0 else 1.4
             end
         end
     else
@@ -3010,14 +3500,10 @@ function F.cop_step()
         c.roll_in -= dt
         if c.roll_in <= 0 then
             c.roll_in = 60.0
-            if math.random() < 0.05 then
-                local who = "ofc_" .. math.random(1000, 9999)
-                c.chat = {}
-                for _, l in ipairs(F.COP_CHATS[math.random(1, #F.COP_CHATS)]) do
-                    table.insert(c.chat, (string.gsub(l, "%%s", who)))
-                end
-                c.chat_i, c.chat_in = 0, 0.4
-                vise.log(TAG .. "an officer broke into the channel (" .. who .. ")")
+            -- one chance in four a minute that somebody is on the channel;
+            -- the officer is about one in sixteen of those
+            if math.random() < 0.25 then
+                F.cop_chat("by chance")
             end
         end
     end
@@ -3040,11 +3526,17 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     local home_y = ly + u * 2.4
     local mood = if F.low_power() then "low" elseif fails > 0 then "warn" elseif net.bars <= 1 then "weak"
         elseif veh ~= nil and kind == nil then "clean" else "idle"
+    local eating = F.cop.chat ~= nil and F.cop.kind == "virus"
+    if eating then
+        mood = "angry" -- red, with arms and a mouth, while it eats what came in
+    end
     local col, P = F.mood(mood)
     BOT.band = (y + h * 0.80 - home_y) / u
     BOT.maxx = inner / u - 10
     local acting = F.bot_pose(true, 8)
-    if BOT.act ~= 0 then
+    if eating then
+        BOT.idle, BOT.act = 0, 0
+    elseif BOT.act ~= 0 then
         P = acting
     elseif mood == "idle" then
         P = F.pose_new() -- nothing to tap at on the menu
@@ -3087,11 +3579,15 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     ly += step * 0.55
     -- the commands, nothing beside them
     local rsize = size * 1.05
-    local rstep = rsize * 1.6 -- six commands since 2026-12-17
+    local rows = F.rows_n()
+    local rstep = rsize * (if rows > 6 then 1.38 else 1.6) -- a seventh command once the bot has grown
     for i, label in ipairs(ROWS_TERM) do
+        if i > rows then
+            break
+        end
         local on = i == selected
         if on then
-            Draw.rect(x + pad * 0.5, ly - rsize * 0.3, w - pad, rsize * 1.6, C_TERM)
+            Draw.rect(x + pad * 0.5, ly - rsize * 0.3, w - pad, rstep, C_TERM)
         end
         text((if on then "> " else "  ") .. label, x + pad, ly, rsize, if on then C_INK else C_TERM, nil, nil, inner)
         ly += rstep
@@ -3104,7 +3600,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     -- the stream: as many of the newest lines as the frame's letters allow
     F.cop_step()
     local cbuf = F.cop.buf
-    local budget = 62 - (if home_note ~= "" then #home_note + 2 else 0)
+    local budget = 62 - (if home_note ~= "" then #home_note + 2 else 0) - (if rows > 6 then 12 else 0)
     local take, used = 0, 0
     for i = #cbuf, 1, -1 do
         if take >= 3 or used + #cbuf[i] > budget then
@@ -3395,7 +3891,7 @@ function F.draw_format(x: number, y: number, w: number, h: number)
     end
     -- what is left, and how far the work has come
     local by = y + h * 0.60
-    text(string.format("cpu %d%%  ram %d%%", math.floor(cpu + (100 - cpu) * done), math.floor(ram + (100 - ram) * done)), x + pad, by, size, C_TERM, nil,
+    text(string.format("cpu %d%%  ram %d%%", math.floor(cpu + (F.cap() - cpu) * done), math.floor(ram + (F.cap() - ram) * done)), x + pad, by, size, C_TERM, nil,
         nil, inner)
     by += step
     text(string.format("%d%%", math.floor(done * 100)), x + pad, by, size * 2.2, C_TERM, "condensed")
@@ -3614,6 +4110,7 @@ vise.on_tick(function(dt: number)
     if type(phone) == "table" then
         local ok, open = pcall(phone.is_open)
         phone_open = ok and open == true
+        F.phone_out = phone_open
     end
 
     -- The phone's own button words. The phone asks for them only when it
@@ -3725,6 +4222,11 @@ vise.on_tick(function(dt: number)
     end
     F.watch_pending(dt)
     F.shop_watch(dt)
+    local okcp, errcp = pcall(F.car_prompt, dt)
+    if not okcp and F.cp.seen ~= "err" then
+        F.cp.seen = "err"
+        vise.log(TAG .. "the hack car prompt faulted: " .. tostring(errcp))
+    end
     if law_plain_left > 0 then
         law_plain_in -= dt
         if law_plain_in <= 0 then
@@ -3743,9 +4245,9 @@ vise.on_tick(function(dt: number)
         lock_left = math.max(0, lock_left - dt)
         if lock_left == 0 then
             if lock_kind == "FMT" then
-                cpu, ram = 100, 100
+                cpu, ram = F.cap(), F.cap()
                 F.res_save()
-                vise.log(TAG .. "reformat done: processor and memory back to 100")
+                vise.log(string.format("%sreformat done: processor and memory back to %d", TAG, F.cap()))
             end
             vise.log(TAG .. "phone has cooled: app open again")
             if visible and screen == "locked" then
@@ -3951,11 +4453,22 @@ vise.on_tick(function(dt: number)
         end
     else
         if hit.up then
-            selected = if selected > 1 then selected - 1 else #ROWS_HOME
+            selected = if selected > 1 then selected - 1 else F.rows_n()
+            F.cop.taps = 0
         elseif hit.down then
-            selected = if selected < #ROWS_HOME then selected + 1 else 1
+            selected = if selected < F.rows_n() then selected + 1 else 1
+            F.cop.taps = 0
         elseif hit.accept or hit.right or hit.act then
             F.home_pick()
+        elseif hit.left then
+            -- three lefts within a second and a half of each other call the officer in
+            local c = F.cop
+            c.taps = if anim_t - (c.tap_at or -9) <= 1.5 then (c.taps or 0) + 1 else 1
+            c.tap_at = anim_t
+            if c.taps >= 3 then
+                c.taps = 0
+                F.cop_chat("asked for")
+            end
         elseif hit.back then
             F.close_app("back")
             return
@@ -3965,6 +4478,7 @@ vise.on_tick(function(dt: number)
 end)
 
 vise.on_unload(function()
+    pcall(F.cp_drop)
     F.surface_free()
     F.hints_free()
     F.apps_unlock()
@@ -3973,4 +4487,4 @@ vise.on_unload(function()
     end
 end)
 
-vise.log(TAG .. "ready (v54); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v74); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

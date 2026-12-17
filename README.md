@@ -25,12 +25,51 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `insmod tracker.ko` | For testing: fits a tracker to the car you are in. |
 | `defrag /dev/mem` | Repair the app by hand with a find-the-gap game. |
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
+| `./autohack` | Hack car: kills the tracker and clones the key, no game. Appears once the bot has grown (see below). |
 
 ## On the menu
 
 Under the commands the shell keeps scrolling short lines, the bot holding the police off your
-line. Once in a long while an officer breaks into the channel to say he has your location; he
-is told where to go, in strong language, and logs off.
+line. Now and then somebody comes over the channel:
+
+- **Other Larp Bot users** nearby, asking for tips or passing on what they saw. Some name the
+  part of the map you are in.
+- **Rival hackers** who want your turf or your phone. The bot bounces them.
+- **A virus** (a worm, a trojan, ransomware, spyware). The bot turns red and eats it.
+- **An officer**, rarely, saying he has your location. He is told where to go, in strong
+  language, and logs off.
+
+Chats are short, from one line to seven. There is about a one in four chance of one each
+minute the menu is open. To see one right away, press D-pad left three times on the menu; each
+time gives the next kind.
+
+## The bot grows
+
+Every time a tech shop services the app, it counts.
+
+| Services | Processor and memory hold |
+|---|---|
+| under 10 | 100% |
+| 10 | 125% |
+| 15 | 150% |
+| 20 or more | 200% |
+
+- A new game day, a defrag and a reformat all fill to the new maximum.
+- A grown bot keeps what it has above 100% through a brute force.
+- A message tells you when the bot grows and how many services are left to the next step.
+
+## Hack car
+
+![The HACK CAR line above the game's Clone Key and Smash Window lines](media/hack-car.jpg)
+
+From 125% the bot can take a car in one go: the tracker is killed (if there is one) and the key
+is cloned, so the car unlocks, counts as yours and starts without hot-wiring.
+
+- **On foot:** stand at the door of a locked car. A `HACK CAR` line with the Larp Bot icon shows
+  above the game's own Clone Key and Smash Window lines. Press **D-pad left** (left arrow on a
+  keyboard).
+- **In the car:** run `./autohack` from the menu.
+- **Once per game day.** On the day you use it, the tech shop will not service the app.
 
 ## If you fail
 
@@ -46,6 +85,7 @@ is told where to go, in strong language, and logs off.
 - A brute force drains them. While they are low the hack is slower and the app takes longer to
   open (2 seconds when full, up to 10 when drained).
 - Get them back with a defrag, a reformat, a tech shop visit, or a new game day.
+- They start at a maximum of 100% and can grow to 200% (see "The bot grows").
 - Out of town the signal is weaker and everything runs a little slower.
 
 ## Controls
@@ -58,6 +98,11 @@ is missing from the phone, F7 on the keyboard opens the app.
 - D-pad up / down: move between commands
 - D-pad right or R1: run the selected command
 - Circle: go back / close the app
+- D-pad left three times: call up a chat
+
+**On foot, at a locked car** (bot at 125% or more)
+
+- D-pad left: hack car
 
 A hack is one game: either the frequency match or an AI crack.
 
@@ -96,7 +141,8 @@ A hack is one game: either the frequency match or an AI crack.
 2. Start the game. The script loads once you are in the world.
 
 Messages go to `vise.log` with the tag `[tracker-hack]`. The app keeps its counters (hacks,
-fails, processor and memory, the day's brute force) in VISE's script storage.
+fails, processor and memory, tech shop services, the day's brute force and hack car) in VISE's
+script storage.
 
 ## Known issues
 
@@ -109,10 +155,15 @@ fails, processor and memory, the day's brute force) in VISE's script storage.
   larp themselves, and the text table that goes with it).
 - On the first star the car stays marked as known to the police. That is how the game builds a
   wanted record, and no script call was found that clears it.
-- The defrag game, the single random game per hack and the menu's scrolling lines are new and
-  have had little or no play yet. The reformat, brute-force and lock-out
-  screens have had less play than the hack itself. The tech shop route has been played once and
-  worked.
+- Hack car has been played a little: the on-foot line and the door unlock worked on the cars
+  tried. On a car whose model has no front door handle part, the line is placed by estimate and
+  may sit a little off. D-pad left may also do whatever the game gives it on foot.
+- The chats, the growth steps, the defrag game and the single random game per hack are new and
+  have had little or no play yet. The reformat, brute-force and lock-out screens have had less
+  play than the hack itself. The tech shop route has been played once and worked.
+- This version also carries a round of fixes from a read-through of the code (hack car guards,
+  tech shop counting, the code-crack hint count and others). They pass the script checks but have
+  not been played yet.
 - The file still carries a few retired games (snake and others) that are no longer drawn.
 - Other game builds are not supported.
 
