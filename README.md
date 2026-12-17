@@ -11,7 +11,7 @@ seconds.
 ## What it does
 
 - Adds a **Larp Bot** tile to the phone's home screen.
-- Four commands on the app's home screen:
+- Six commands on the app's home screen:
 
 | Command | What it does |
 |---|---|
@@ -19,6 +19,8 @@ seconds.
 | `sudo ./brute can0` | Removes the tracker with no game. Once per game day, and it drains the phone. |
 | `mkfs.ram --cool` | Reformats the phone: the app is shut for five minutes, then processor and memory are full again. |
 | `insmod tracker.ko` | For trying the mod out: fits an advanced tracker to the car you are in. |
+| `defrag /dev/mem` | Repair the phone by hand: find the row of code with a gap in it. Each right answer gives processor and memory back, 5 points at first and more each pass. |
+| `route --techshop` | Puts the map waypoint on the nearest electronics store. Walk in on foot and processor and memory are full again. |
 
 - A hack is two games in a row:
   1. **Frequency match.** Set the frequency and the height of your wave to match the target and
@@ -38,8 +40,9 @@ seconds.
   shut out for three minutes.
 - Backing out of a running hack, or putting the phone away, counts as a fail.
 - A brute force drains the phone's processor and memory for the game day. While they are low
-  the hack is slower and the app takes longer to start (4 seconds with full memory, 10 at the
-  lowest). A reformat or a new game day brings them back.
+  the hack is slower and the app takes longer to start (2 seconds when both are full, up to 10
+  at the lowest). A reformat, a defrag, a visit to a tech shop or a new game day brings them
+  back.
 - Signal matters: out of town the link is weaker and everything takes a little longer.
 
 ## Controls
@@ -49,6 +52,7 @@ seconds.
 | Menu | D-pad up / down moves, D-pad right or R1 runs the command, B goes back |
 | Frequency match | D-pad left / right = frequency, up / down = height |
 | AI crack | R1 is the action button; D-pad (or the sticks, in the pairs version) moves |
+| Defrag | D-pad up / down picks a row, R1 confirms, B stops |
 
 The cross button is left to the game while the app is up. If the tile is missing from the
 phone, F7 on the keyboard opens the app.
@@ -79,7 +83,8 @@ fails, processor and memory, the day's brute force) in VISE's script storage.
 - On the first star the car stays marked as known to the police. That is how the game builds a
   wanted record, and no script call was found that clears it.
 - Not every screen has had the same amount of play: the reformat, brute-force and lock-out
-  screens have been seen less than the hack itself.
+  screens have been seen less than the hack itself, and the defrag game is new and has had
+  none yet. The tech shop route has been played once and worked.
 - The file still carries a few retired games (snake and others) that are no longer drawn.
 - Other game builds are not supported.
 

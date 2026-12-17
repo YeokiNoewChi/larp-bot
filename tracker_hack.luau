@@ -23,6 +23,9 @@
 --            (4 s with full memory, 10 s at the lowest). A reformat (the app
 --            is shut for five minutes) or a new game day brings them back.
 --            A weak signal out of town slows everything a little.
+--            A defrag (find the row with the gap) wins some back by hand,
+--            and the nearest tech shop services the phone for free: the app
+--            puts the map waypoint on it; walk in and both are full.
 --   Putting the phone away closes the app.
 --
 -- Drawn with VISE's UI kit in the game's own font (lib/ui_kit*.luau and
@@ -661,12 +664,17 @@ function F.shell_line(): string
 end
 
 -- The start-up shell is as long as the memory is short: 4 seconds with all of
--- it free, 10 seconds at a quarter (what a brute force leaves) or less.
+-- it free, 10 seconds at a quarter (what a brute force leaves) or less. With
+-- the processor and the memory both at 100 it is a quick 2 seconds.
 function F.boot_start()
     F.res_refresh()
-    BOOT_SECONDS = 4 + 6 * math.clamp((100 - ram) / 75, 0, 1)
+    local fresh = cpu >= 100 and ram >= 100
+    BOOT_SECONDS = if fresh then 2.0 else 4 + 6 * math.clamp((100 - ram) / 75, 0, 1)
     boot_t = 0
     boot_lines = { "ifruit shell v6.0", "login: root", string.format("mem %d%% free", math.floor(ram)) }
+    if fresh then
+        table.insert(boot_lines, "chips cool: fast boot")
+    end
     for _ = 1, math.ceil(BOOT_SECONDS / BOOT_LINE_EVERY) do
         table.insert(boot_lines, F.shell_line())
     end
@@ -844,8 +852,8 @@ function F.watch_pending(dt: number)
     end
 end
 
-local ROWS_HOME = { "hack tracker", "brute force car", "ai reformat", "fit test tracker" }
-local ROWS_TERM = { "./hack --tracker", "sudo ./brute can0", "mkfs.ram --cool", "insmod tracker.ko" }
+local ROWS_HOME = { "hack tracker", "brute force car", "ai reformat", "fit test tracker", "defrag memory", "find tech shop" }
+local ROWS_TERM = { "./hack --tracker", "sudo ./brute can0", "mkfs.ram --cool", "insmod tracker.ko", "defrag /dev/mem", "route --techshop" }
 
 -- The second game, played after the snake while the phone is low on power:
 -- a marker runs along a bar, A has to be pressed while it is in the window,
@@ -1584,8 +1592,190 @@ function F.brute_force(veh: any, kind: string)
     F.show_console(ok, lines, 0.1 * F.link_mult(), 1.6) -- a weak signal makes it longer
 end
 
+-- Defrag: the player's own repair of the processor and the memory. The
+-- screen fills with rows of the same block of code; one row has a gap in it.
+-- Find it (D-pad up / down, R1): 5 points back on the first pass and more on
+-- each pass after it, four or five passes a run. A wrong row or a slow one
+-- ends the run; what was won is kept.
+F.DFR_GAIN = { 5, 8, 12, 18, 27 }
+F.dfr = { round = 0, rounds = 5, rows = {}, odd = 1, sel = 1, t = 0.0, limit = 15.0, won = 0, flash = 0.0, good = false, done_in = -1.0, note = "", why = "" }
+
+function F.defrag_round()
+    local d = F.dfr
+    d.round += 1
+    local n = math.min(8, 5 + d.round)
+    local groups = { F.hx(4), F.hx(4), F.hx(4), F.hx(4) }
+    local line = table.concat(groups, " ")
+    -- the gap: a whole block at first, then two letters, then one
+    local gap = if d.round <= 2 then 4 elseif d.round <= 4 then 2 else 1
+    local g = math.random(1, 4)
+    local at = math.random(1, 4 - gap + 1)
+    local holed = table.clone(groups)
+    holed[g] = string.sub(groups[g], 1, at - 1) .. string.rep("_", gap) .. string.sub(groups[g], at + gap)
+    d.odd = math.random(1, n)
+    d.rows = {}
+    for i = 1, n do
+        d.rows[i] = if i == d.odd then table.concat(holed, " ") else line
+    end
+    d.sel = if d.odd == 1 then n else 1
+    d.t, d.flash = 0.0, 0.0
+end
+
+function F.defrag_end(why: string)
+    local d = F.dfr
+    d.note = string.format("defrag %s: +%d (cpu %d ram %d)", why, d.won, cpu, ram)
+    d.done_in = 1.6
+    vise.log(string.format("%sdefrag over (%s) after pass %d of %d: %d points back, cpu %d, ram %d", TAG, why, d.round, d.rounds, d.won, cpu, ram))
+end
+
+function F.defrag_start()
+    F.res_refresh()
+    if cpu >= 100 and ram >= 100 then
+        home_note = "nothing to defrag: all clean"
+        return
+    end
+    local d = F.dfr
+    d.round, d.rounds, d.won, d.done_in, d.note = 0, math.random(4, 5), 0, -1.0, ""
+    screen = "defrag"
+    F.defrag_round()
+    vise.log(string.format("%sdefrag started: %d passes, cpu %d, ram %d", TAG, d.rounds, cpu, ram))
+end
+
+function F.defrag_tick(dt: number)
+    local d = F.dfr
+    if d.done_in >= 0 then
+        d.done_in -= dt
+        if d.done_in <= 0 then
+            d.done_in = -1.0
+            screen = "home"
+            home_note = d.note
+        end
+        return
+    end
+    if d.flash > 0 then
+        d.flash -= dt
+        if d.flash <= 0 then
+            if not d.good then
+                F.defrag_end(d.why)
+            elseif cpu >= 100 and ram >= 100 then
+                F.defrag_end("clean")
+            elseif d.round >= d.rounds then
+                F.defrag_end("done")
+            else
+                F.defrag_round()
+            end
+        end
+        return
+    end
+    d.t += dt
+    if hit.back then
+        F.defrag_end("stopped")
+    elseif hit.up then
+        d.sel = if d.sel > 1 then d.sel - 1 else #d.rows
+    elseif hit.down then
+        d.sel = if d.sel < #d.rows then d.sel + 1 else 1
+    elseif hit.accept or hit.right or hit.act then
+        d.good = d.sel == d.odd
+        d.flash = 0.9
+        if d.good then
+            local g = F.DFR_GAIN[d.round] or 27
+            cpu, ram = math.min(100, cpu + g), math.min(100, ram + g)
+            d.won += g
+            F.res_save()
+        else
+            d.why = "wrong row"
+        end
+    elseif d.t >= d.limit then
+        d.good, d.flash, d.why = false, 0.9, "too slow"
+    end
+end
+
+-- The nearest tech shop: the game's own list of places is asked for the
+-- closest electronics store (a pawn shop if there is none), the map waypoint
+-- is put on it, and walking in there on foot services the phone: processor
+-- and memory back to 100.
+F.SHOP_KINDS = { { "electronics", 0x049177FE }, { "pawn", 0xAE8A0040 } }
+F.shop = nil
+F.shop_in = 0.0
+
+function F.shop_route()
+    F.res_refresh()
+    if cpu >= 100 and ram >= 100 then
+        home_note = "nothing to fix: all clean"
+        return
+    end
+    local ok, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+    if not ok or ped == NO_HANDLE then
+        return
+    end
+    local okc, px, py, pz = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, false)
+    if not okc or type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then
+        home_note = "no gps fix"
+        return
+    end
+    for _, kind in ipairs(F.SHOP_KINDS) do
+        local okl, loc = call("MISC::_FIND_CLOSEST_LOCATION_OF_TYPE", "v3,f32,u32->u32", px, py, pz, 100000.0, kind[2])
+        vise.log(string.format("%stech shop search '%s': %s %s", TAG, kind[1], tostring(okl), tostring(loc)))
+        if okl and type(loc) == "number" and loc ~= 0 then
+            local okb, bx, by, bz = call("MISC::_GET_LOCATION_BLIP_COORDS", "u32,i32->v3", loc, 0)
+            if okb and type(bx) == "number" and type(by) == "number" and type(bz) == "number" and (bx ~= 0 or by ~= 0) then
+                local dist = math.sqrt((px - bx) ^ 2 + (py - by) ^ 2)
+                local okw, errw = call("HUD::_SET_NEW_WAYPOINT_AT_COORD", "f32,f32,f32,i32->", bx, by, bz, 0)
+                F.shop = { x = bx, y = by, z = bz, kind = kind[1] }
+                home_note = string.format("%s shop %d m: route set", kind[1], math.floor(dist))
+                vise.log(string.format("%stech shop: %s place %08X at %.0f, %.0f, %.0f, %d m away; waypoint %s", TAG, kind[1], loc, bx, by, bz, math.floor(dist),
+                    tostring(okw and true or errw)))
+                return
+            end
+            vise.log(string.format("%stech shop: place %08X gave no spot (%s %s %s)", TAG, loc, tostring(okb), tostring(bx), tostring(by)))
+        end
+    end
+    home_note = "no tech shop on the map"
+end
+
+-- Runs whether the app is up or not: has the player walked into the shop?
+function F.shop_watch(dt: number)
+    local s = F.shop
+    if s == nil then
+        return
+    end
+    F.shop_in -= dt
+    if F.shop_in > 0 then
+        return
+    end
+    F.shop_in = 0.5
+    local ok, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+    if not ok or ped == NO_HANDLE then
+        return
+    end
+    local okc, px, py, pz = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, false)
+    if not okc or type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then
+        return
+    end
+    if (px - s.x) ^ 2 + (py - s.y) ^ 2 <= 12 ^ 2 and math.abs(pz - s.z) <= 6 and F.current_vehicle() == nil then
+        local c0, r0 = cpu, ram
+        cpu, ram = 100, 100
+        F.res_save()
+        F.shop = nil
+        call("MAP::SET_WAYPOINT_OFF", "->")
+        home_note = "tech shop: chips serviced, 100%"
+        vise.log(string.format("%stech shop reached on foot: cpu %d to 100, ram %d to 100", TAG, c0, r0))
+        if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
+            pcall(vise.gameui.notice, "toast", "Larp Bot", "Phone serviced: processor and memory at 100%", nil, 5)
+        end
+    end
+end
+
 function F.home_pick()
     home_note = ""
+    if selected == 5 then
+        F.defrag_start()
+        return
+    end
+    if selected == 6 then
+        F.shop_route()
+        return
+    end
     if selected == 3 then
         F.res_refresh()
         if cpu >= 100 and ram >= 100 then
@@ -2831,7 +3021,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     ly += step * 0.55
     -- the commands, nothing beside them
     local rsize = size * 1.05
-    local rstep = rsize * 1.75
+    local rstep = rsize * 1.6 -- six commands since 2026-12-17
     for i, label in ipairs(ROWS_TERM) do
         local on = i == selected
         if on then
@@ -2853,6 +3043,41 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     end
     -- the bot last, over whatever it walks across
     F.draw_mascot(x + pad + u, home_y, u, P, col)
+end
+
+function F.draw_defrag(x: number, y: number, w: number, h: number)
+    local d = F.dfr
+    local top = F.draw_frame_top(x, y, w, h, "DEFRAG", "find the gap")
+    local pad = w * 0.06
+    local inner = w - pad * 2
+    local size = h * 0.03
+    local step = size * 1.5
+    local ly = top + h * 0.02
+    text(string.format("pass %d/%d   +%d", d.round, d.rounds, F.DFR_GAIN[d.round] or 27), x + pad, ly, size, C_TERM, nil, nil, inner)
+    ly += step
+    Draw.rect(x + pad, ly, inner, size * 0.25, { 255, 255, 255, 0.14 })
+    Draw.rect(x + pad, ly, inner * math.clamp(1 - d.t / d.limit, 0, 1), size * 0.25, C_TERM)
+    ly += step * 0.75
+    local rsize = size * 1.05
+    local rstep = rsize * 1.6
+    local shown = d.flash > 0 or d.done_in >= 0 -- the answer is up
+    for i, row in ipairs(d.rows) do
+        local on = if shown then i == d.odd else i == d.sel
+        if on then
+            Draw.rect(x + pad * 0.5, ly - rsize * 0.3, w - pad, rsize * 1.6, C_TERM)
+        end
+        text(row, x + pad, ly, rsize, if on then C_INK else C_TERM, nil, nil, inner)
+        ly += rstep
+    end
+    ly += step * 0.3
+    if d.done_in >= 0 then
+        text("> " .. d.note, x + pad, ly, size, C_TERM, nil, nil, inner)
+    elseif d.flash > 0 then
+        text(if d.good then "> block moved  OK" else "> " .. d.why .. ": defrag stops", x + pad, ly, size, C_TERM, nil, nil, inner)
+    else
+        text(string.format("> cpu %d  ram %d", cpu, ram), x + pad, ly, size, C_DIM, nil, nil, inner)
+    end
+    F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_dpad_up", "btn_dpad_down", "row", "R1 pick", "btn_b", "stop" }, C_DIM)
 end
 
 function F.draw_wave(x: number, y: number, w: number, h: number)
@@ -3222,6 +3447,11 @@ function F.draw_app(dt: number)
         F.draw_math(x, y, w, h)
     elseif screen == "result" then
         F.draw_result(x, y, w, h)
+    elseif screen == "defrag" then
+        local okd, errd = pcall(F.draw_defrag, x, y, w, h)
+        if not okd then
+            F.say_once("draw-defrag", "drawing defrag faulted: " .. tostring(errd))
+        end
     elseif GAME_DRAW[screen] ~= nil then
         local okg, errg = pcall(GAME_DRAW[screen], x, y, w, h)
         if not okg then
@@ -3412,6 +3642,7 @@ vise.on_tick(function(dt: number)
         vise.log(TAG .. "R1 seen: the route and crack games are in the draw from now on")
     end
     F.watch_pending(dt)
+    F.shop_watch(dt)
     if law_plain_left > 0 then
         law_plain_in -= dt
         if law_plain_in <= 0 then
@@ -3601,6 +3832,12 @@ vise.on_tick(function(dt: number)
                 F.hack_failed(why)
             end
         end
+    elseif screen == "defrag" then
+        local okd, errd = pcall(F.defrag_tick, dt)
+        if not okd then
+            F.say_once("tick-defrag", "defrag faulted: " .. tostring(errd))
+            screen = "home"
+        end
     elseif GAME_TICK[screen] ~= nil then
         if hit.back then
             F.hack_failed("you cut the link")
@@ -3654,4 +3891,4 @@ vise.on_unload(function()
     end
 end)
 
-vise.log(TAG .. "ready (v52); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v53); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
