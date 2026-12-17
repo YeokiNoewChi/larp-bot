@@ -1,65 +1,79 @@
 # Larp Bot
 
-A single-player mod for GTA VI (game build 1.0.2.1) that adds a hacking app to the in-game
-phone. Sit in a car that has a tracker, open **Larp Bot**, and hack the tracker off the car
-instead of driving to a spray shop.
+A hacking app for the in-game phone of GTA VI (game build 1.0.2.1, single-player), with a
+little shell bot for a mascot. Sit in a car that has a tracker, open Larp Bot and hack the
+tracker off instead of driving to a spray shop.
 
-Everything the mod does stays inside the Larp Bot app. The "processor", "memory", overheating
-and lock-outs described below belong to the app only: the rest of the phone (calls, camera,
-map, the other apps) works as it always does, whatever state Larp Bot is in.
+**Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
+down and its own lock-outs. None of that touches the real phone: calls, camera, map and every
+other app work exactly as normal, whatever state Larp Bot is in.
 
-The app is a green-on-black shell with a small bot for a mascot. The bot changes colour and
-pose with what is going on, and gets up to things by itself if you leave it alone for a few
-seconds.
+## How it works
 
-## What it does
+1. Get in a car that has a tracker.
+2. Take out the phone and open the **Larp Bot** tile.
+3. Pick `./hack --tracker` and win two quick games.
+4. The tracker is removed from the car, the same as a spray shop does.
 
-- Adds a **Larp Bot** tile to the phone's home screen.
-- Six commands on the app's home screen:
+## The menu
 
 | Command | What it does |
 |---|---|
-| `./hack --tracker` | Starts the hack on the car you are sitting in. |
-| `sudo ./brute can0` | Removes the tracker with no game. Once per game day, and it drains the phone. |
-| `mkfs.ram --cool` | Reformats the phone: the app is shut for five minutes, then processor and memory are full again. |
-| `insmod tracker.ko` | For trying the mod out: fits an advanced tracker to the car you are in. |
-| `defrag /dev/mem` | Repair the phone by hand: find the row of code with a gap in it. Each right answer gives processor and memory back, 5 points at first and more each pass. |
-| `route --techshop` | Puts the map waypoint on the nearest electronics store. Walk in on foot and processor and memory are full again. |
+| `./hack --tracker` | Start the hack on the car you are in. |
+| `sudo ./brute can0` | Remove the tracker with no game. Once per game day, and it drains the app. |
+| `mkfs.ram --cool` | Reformat. The app is shut for five minutes, then it is back to full. |
+| `insmod tracker.ko` | For testing: fits a tracker to the car you are in. |
+| `defrag /dev/mem` | Repair the app by hand with a find-the-gap game. |
+| `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
 
-- A hack is two games in a row:
-  1. **Frequency match.** Set the frequency and the height of your wave to match the target and
-     hold it for three locks.
-  2. **AI crack.** One of four versions, drawn at random: an automatic crack you can speed up,
-     a packet lane where you press in the gate, matching pairs of addresses, or picking the
-     right command for a goal.
-- Win and the tracker is taken off the car. The game's own tracker item is removed, the same
-  thing a spray shop does.
+## If you fail
 
-## Stakes
-
-- The app remembers each car.
-- **First failed try on a car:** one star. The law is not told what you look like; only the
-  car is marked, so you can leave it and walk away.
-- **Second and later:** three stars with your description, and the app overheats: Larp Bot is
-  shut out for three minutes. The rest of the phone stays usable.
+- **First fail on a car:** one star. The police are not told what you look like, only the car
+  is marked, so you can leave it and walk away.
+- **Second fail on the same car:** three stars with your description, and Larp Bot overheats
+  and is shut for three minutes.
 - Backing out of a running hack, or putting the phone away, counts as a fail.
-- A brute force drains the app's processor and memory for the game day. While they are low
-  the hack is slower and the app takes longer to start (2 seconds when both are full, up to 10
-  at the lowest). A reformat, a defrag, a visit to a tech shop or a new game day brings them
-  back.
-- Signal matters: out of town the link is weaker and everything takes a little longer.
+
+## Processor, memory and signal
+
+- These belong to the app, not the phone.
+- A brute force drains them. While they are low the hack is slower and the app takes longer to
+  open (2 seconds when full, up to 10 when drained).
+- Get them back with a defrag, a reformat, a tech shop visit, or a new game day.
+- Out of town the signal is weaker and everything runs a little slower.
 
 ## Controls
 
-| Where | Buttons |
-|---|---|
-| Menu | D-pad up / down moves, D-pad right or R1 runs the command, B goes back |
-| Frequency match | D-pad left / right = frequency, up / down = height |
-| AI crack | R1 is the action button; D-pad (or the sticks, in the pairs version) moves |
-| Defrag | D-pad up / down picks a row, R1 confirms, B stops |
+Buttons are named for a PlayStation pad. The app shows the buttons on screen too. If the tile
+is missing from the phone, F7 on the keyboard opens the app.
 
-The cross button is left to the game while the app is up. If the tile is missing from the
-phone, F7 on the keyboard opens the app.
+**Menu**
+
+- D-pad up / down: move between commands
+- D-pad right or R1: run the selected command
+- Circle: go back / close the app
+
+**Game 1: frequency match**
+
+- D-pad left / right: change the frequency of your wave
+- D-pad up / down: change its height
+- Make your wave sit on top of the target wave and keep it there for about a second to lock.
+  Three locks win. You have 45 seconds.
+
+**Game 2: AI crack** (one of four, picked at random)
+
+- Automatic: the bot cracks by itself. Tap R1 to speed it up. Cannot be lost.
+- Packet lane: press R1 when the packet is inside the gate.
+- Matching pairs: D-pad up / down moves the left marker, D-pad left / right moves the right
+  marker, R1 links the pair.
+- Pick the command: D-pad up / down to choose the command that fits the goal, R1 to confirm.
+
+**Defrag**
+
+- The screen shows rows of the same code. One row has a gap.
+- D-pad up / down: move to that row. R1: confirm. Circle: stop.
+- Each right answer gives back more than the last. A wrong row ends the run and you keep what
+  you won.
 
 ## Requirements
 
@@ -76,19 +90,19 @@ phone, F7 on the keyboard opens the app.
 Messages go to `vise.log` with the tag `[tracker-hack]`. The app keeps its counters (hacks,
 fails, processor and memory, the day's brute force) in VISE's script storage.
 
-## Known limits
+## Known issues
 
-- Made and checked with a PlayStation-style pad through the game's own controls. Other pads and
-  the keyboard have not been checked. Whether the sticks are read in the pairs version has not
-  been confirmed; the D-pad does the same job there.
+- Checked with a PlayStation-style pad only. Other pads and the keyboard have not been checked.
+- Until the app has seen R1 pressed once it does not trust that button, so the very first hack
+  is a single older game. After one R1 press it is the two games described above.
 - The phone's own button hints may stay on screen while the app is open. Hiding them needs a
   small change on the runner's side: see `extras/hide-phone-hints` (a patch for people who build
   larp themselves, and the text table that goes with it).
 - On the first star the car stays marked as known to the police. That is how the game builds a
   wanted record, and no script call was found that clears it.
-- Not every screen has had the same amount of play: the reformat, brute-force and lock-out
-  screens have been seen less than the hack itself, and the defrag game is new and has had
-  none yet. The tech shop route has been played once and worked.
+- The defrag game is new and has had no play yet. The reformat, brute-force and lock-out
+  screens have had less play than the hack itself. The tech shop route has been played once and
+  worked.
 - The file still carries a few retired games (snake and others) that are no longer drawn.
 - Other game builds are not supported.
 
@@ -104,4 +118,5 @@ by Rockstar Games or Take-Two Interactive.
 
 ## Licence
 
-MIT, see `LICENSE`.
+MIT, see `LICENSE`. The patch in `extras/hide-phone-hints` changes larp and is offered under
+larp's licence, GPL-3.0-or-later.
