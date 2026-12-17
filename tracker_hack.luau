@@ -452,6 +452,8 @@ local TOWERS: { { any } } = {
 }
 local net = { bars = 4, name = "VICE CITY", x = 0.0, y = 0.0 }
 local LINK = { 1.8, 1.4, 1.15, 1.0 }
+-- what the phone calls its link at each number of bars: the city's masts give 5G UC
+F.NET_GEN = { [0] = "no service", "E", "LTE", "5G", "5G UC" }
 
 function F.link_mult(): number
     return LINK[net.bars] or 1.0
@@ -482,7 +484,7 @@ function F.net_refresh()
     end
     local name = if best < 3500 then best_name else "RURAL LEONIDA"
     if bars ~= net.bars or name ~= net.name then
-        vise.log(string.format("%ssignal: %d of 4 bars, %s (at %d, %d; nearest mast %d m)", TAG, bars, name, math.floor(px), math.floor(py), math.floor(best)))
+        vise.log(string.format("%ssignal: %d of 4 bars (" .. tostring(F.NET_GEN[bars]) .. "), %s (at %d, %d; nearest mast %d m)", TAG, bars, name, math.floor(px), math.floor(py), math.floor(best)))
     end
     net.bars, net.name, net.x, net.y = bars, name, px, py
 end
@@ -666,7 +668,7 @@ local SHELL = {
     "uds 0x27 seed {h4}", "uds 0x27 key {h4}", "uds 0x10 03 OK", "uds 0x3E keepalive", "uds 0x2E wr {h4}", "uds 0x31 erase",
     "uds 0x34 dl {h6}", "uds 0x36 blk {n}", "uds 0x37 exit", "obd pid 0x{h2}", "vin {h8}{h8}", "imei 35{h6}", "imsi 310{h6}",
     "apn leonida.net", "cell {n} lac {h4}", "rssi -{r} dBm", "sat {s}/12 lock", "nmea $GPGGA,{h4}", "gps fix lost",
-    "gps spoof +{n}m", "lte attach OK", "lte detach", "sms drop {h4}", "heartbeat blocked", "beacon muted", "relay up",
+    "gps spoof +{n}m", "5g uc attach OK", "nr detach", "sms drop {h4}", "heartbeat blocked", "beacon muted", "relay up",
     "relay hop {n}", "tor circuit {h4}", "vpn tun0 up", "dns leak: none", "mac {h2}:{h2}:{h2}:{h2}", "arp spoof {ip}",
     "mitm on can0", "bus load {k}%", "frame {h3} dlc 8", "frame {h3} drop", "crc {h4} ok", "crc {h4} bad", "seed {h8}",
     "key {h8}", "nonce {h6}", "iv {h8}", "aes round {k}", "rsa p {h6}", "xor {h2} {h2}", "rol {h2}", "brute {h4}..{h4}",
@@ -709,6 +711,9 @@ function F.boot_start()
     F.res_refresh()
     local fresh = F.full()
     BOOT_SECONDS = if fresh then 2.0 else 4 + 6 * math.clamp((100 - ram) / 75, 0, 1)
+    if F.set ~= nil and F.set.val.eco == 2 then
+        BOOT_SECONDS *= 1.5 -- low power mode: a slower start
+    end
     boot_t = 0
     F.boot_look = math.random(0, 329) -- which of its looks the bot wears for this start-up
     boot_lines = { "ifruit shell v6.0", "login: root", string.format("mem %d%% free", math.floor(ram)) }
@@ -1886,6 +1891,11 @@ F.SET = {
     { key = "log", label = "admin log", names = { "off", "on" }, first = 2 },
     { key = "bank", label = "takeover stake", names = { "10%", "25%", "50%" }, first = 2 },
     { key = "door", label = "hack car prompt", names = { "off", "on" }, first = 2 },
+    { key = "way", label = "auto waypoint", names = { "off", "on" }, first = 2 },
+    { key = "fight", label = "bot fight", names = { "off", "on" }, first = 2 },
+    { key = "hints", label = "menu button hints", names = { "fade", "always" }, first = 1 },
+    { key = "looks", label = "ai bot looks", names = { "changing", "classic" }, first = 1 },
+    { key = "eco", label = "low power mode", names = { "off", "on" }, first = 1 },
 }
 F.BANK = { 10, 25, 50 }
 F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the channel
@@ -1899,17 +1909,33 @@ function F.opt(key: string): number
     return F.set.val[key] or 1
 end
 
-F.SET_EVERY = 8 -- seconds the settings screen stays open per point of processor and memory it takes
+-- Low power mode: everything the app charges its processor and memory is
+-- halved, and in return the start-up and the answers come more slowly.
+function F.eco(): boolean
+    return F.set.val.eco == 2
+end
+
 function F.set_tick(dt: number)
     local g = F.set
-    -- the show under the settings is not free: the longer it is watched, the more it wears the app
-    g.heat = (g.heat or 0) + dt
-    if g.heat >= F.SET_EVERY then
-        g.heat -= F.SET_EVERY
+    -- open_t: how long the screen has been open this time (the hints go after five seconds)
+    if anim_t - (g.seen or -9) > 1 then
+        g.open_t, g.heat = 0, 0
+    end
+    g.seen = anim_t
+    g.open_t = (g.open_t or 0) + dt
+    -- keeping the settings open is not free: one point of processor and memory a second
+    local every = if F.eco() then 2 else 1
+    g.heat = math.min(6, (g.heat or 0) + dt)
+    while g.heat >= every do
+        g.heat -= every
         if cpu > DRAINED or ram > DRAINED then
             cpu, ram = math.max(DRAINED, cpu - 1), math.max(DRAINED, ram - 1)
-            F.res_save()
+            g.owed = (g.owed or 0) + 1
         end
+    end
+    if (g.owed or 0) >= 5 or (hit.back and (g.owed or 0) > 0) then
+        g.owed = 0
+        F.res_save()
     end
     if hit.back then
         screen = "home"
@@ -1940,7 +1966,12 @@ end
 -- read for finer answers, a fuel question and a stock tip. Every answer that
 -- names a place puts the map waypoint on it.
 F.ask = { sel = 1, out = nil, t = 0.0, turn = 0 }
-F.ASK_COST = 5 -- what each answered question takes off the app's processor and memory
+-- kinds of the game's own places a "nearest" question asks for
+F.ASK_NEAR = {
+    pawn = { "pawn", "pawn shop" }, tech = { "electronics", "tech shop" }, store = { "convenience", "store" }, food = { "fastfood", "food" },
+    court = { "basketball", "street court" }, stunt = { "stunts", "stunt spot" }, biz = { "enterprises", "business" },
+}
+F.CIPHER = "0123456789ABCDEF#=+/"
 -- the game's own kinds a score is picked from when there is no shop list
 F.SCORE_KINDS = {
     { "pawn", "pawn shop", 2, "a gun on the owner" }, { "electronics", "electronics store", 2, "a gun, and a van helps" },
@@ -1964,22 +1995,46 @@ F.FUEL = { FGX = "no-name fuel", XRO = "xero", MRX = "marina fuel", TFS = "24/7"
 -- kinds of place in the game's own list, the rarest first
 F.HIDDEN = { { "collectibles", "collectible" }, { "stunts", "stunt spot" }, { "stash", "stash" }, { "enterprises", "business" }, { "basketball", "street court" } }
 
--- The third question changes each time it is asked. The fuel question and the
--- stock tip are only offered when the optional exchange mod is there.
-function F.ask_q3(): { { string } }
-    local q = { { "nearest cash machine?", "atm" }, { "nearest pawn shop?", "pawn" }, { "nearest tech shop?", "tech" } }
-    if F.sites() then
-        table.insert(q, 1, { "where do i fuel up?", "fuel" })
-        if F.lx.has then
-            table.insert(q, { "what stock do i short?", "short" })
+-- The questions. The fuel question and the stock tip are only offered when
+-- the optional exchange mod is there. The list is kept until that changes.
+function F.ask_list(): { { string } }
+    local a = F.ask
+    local key = (if F.sites() then 1 else 0) + (if F.lx.has then 2 else 0)
+    if a.list == nil or a.key ~= key then
+        local q = {
+            { "best score near me?", "score" }, { "anything hidden near me?", "hidden" }, { "nearest cash machine?", "atm" },
+            { "nearest pawn shop?", "pawn" }, { "nearest tech shop?", "tech" }, { "nearest store?", "store" }, { "where do i eat?", "food" },
+            { "nearest street court?", "court" }, { "nearest stunt spot?", "stunt" }, { "nearest business?", "biz" },
+            { "how are you holding up?", "self" },
+        }
+        if key % 2 == 1 then
+            table.insert(q, 3, { "where do i fuel up?", "fuel" })
+            if key >= 2 then
+                table.insert(q, 4, { "what stock do i short?", "short" })
+            end
         end
+        a.list, a.key = q, key
     end
-    return q
+    return a.list
 end
 
-function F.ask_questions(): { string }
-    local q = F.ask_q3()
-    return { "best score near me?", "anything hidden near me?", q[F.ask.turn % #q + 1][1] }
+-- A question as a piece of cipher: the first `shown` letters are plain, the
+-- rest stand as code that flickers a little.
+function F.cipher(q: string, shown: number, seed: number, tick: number): string
+    if shown >= #q then
+        return q
+    end
+    local out = table.create(#q)
+    local n = #F.CIPHER
+    for j = 1, #q do
+        if j <= shown or string.byte(q, j) == 32 then
+            out[j] = string.sub(q, j, j)
+        else
+            local k = (seed * 31 + j * 17 + (if (j + seed) % 3 == 0 then tick * 7 else 0)) % n + 1
+            out[j] = string.sub(F.CIPHER, k, k)
+        end
+    end
+    return table.concat(out)
 end
 
 function F.here(): (boolean, number, number, number)
@@ -2027,6 +2082,10 @@ function F.place(kind: string, px: number, py: number, pz: number, reach: number
 end
 
 function F.ask_way(lines: { Line }, x: number, y: number, z: number)
+    if F.opt("way") ~= 2 then
+        table.insert(lines, F.L("> waypoint off (./config)", "term"))
+        return
+    end
     table.insert(lines, if F.mark(x, y, z) then F.L("> waypoint set", "green") else F.L("> gps would not take it", "red"))
 end
 
@@ -2038,6 +2097,7 @@ function F.ask_near(lines: { Line }, kind: string, word: string, px: number, py:
         table.insert(lines, F.L("> no " .. word .. " in 5 km", "orange"))
         return
     end
+    F.ask.d = d
     table.insert(lines, F.L(string.format("> %s %d m %s", word, math.floor(d), F.compass(bx - px, by - py)), "green"))
     F.ask_way(lines, bx, by, bz)
 end
@@ -2062,6 +2122,7 @@ function F.ask_score_game(lines: { Line }, px: number, py: number, pz: number)
         table.insert(lines, F.L("> nothing worth it within 4 km", "orange"))
         return
     end
+    F.ask.d, F.ask.take = bd, best[3]
     table.insert(lines, F.L("> best: " .. best[2], "green"))
     table.insert(lines, F.L(string.format("> %d m %s", math.floor(bd), F.compass(bx - px, by - py)), "term"))
     table.insert(lines, F.L("> take: " .. F.TAKE_WORDS[best[3]] .. " (my guess)", "term"))
@@ -2095,6 +2156,7 @@ function F.ask_score(lines: { Line }, px: number, py: number, pz: number)
         return
     end
     local wd = F.SITE_WORDS[best[3]]
+    F.ask.d, F.ask.take = bd, wd[2]
     table.insert(lines, F.L("> best: " .. wd[1], "green"))
     table.insert(lines, F.L(string.format("> %d m %s, %s", math.floor(bd), F.compass(best[1] - px, best[2] - py), string.lower(tostring(best[5]))), "term"))
     table.insert(lines, F.L("> take: " .. F.TAKE_WORDS[wd[2]] .. " (my guess)", "term"))
@@ -2123,6 +2185,7 @@ function F.ask_fuel(lines: { Line }, px: number, py: number, pz: number)
         table.insert(lines, F.L("> no pump map on this phone", "orange"))
         return
     end
+    F.ask.d = bd
     table.insert(lines, F.L("> pump: " .. (F.FUEL[best[3]] or "fuel"), "green"))
     table.insert(lines, F.L(string.format("> %d m %s, %s", math.floor(bd), F.compass(best[1] - px, best[2] - py), string.lower(tostring(best[5]))), "term"))
     F.ask_way(lines, best[1], best[2], pz)
@@ -2134,6 +2197,7 @@ function F.ask_hidden(lines: { Line }, px: number, py: number, pz: number): bool
         local bx, by, bz, d = F.place(kind[1], px, py, pz, 3000.0)
         table.insert(seen, kind[1] .. "=" .. (if d ~= nil then tostring(math.floor(d)) else "none"))
         if bx ~= nil and by ~= nil and bz ~= nil and d ~= nil then
+            F.ask.d = d
             table.insert(lines, F.L("> signal: " .. kind[2], "green"))
             table.insert(lines, F.L(string.format("> %d m %s", math.floor(d), F.compass(bx - px, by - py)), "term"))
             F.ask_way(lines, bx, by, bz)
@@ -2153,6 +2217,7 @@ function F.ask_atm(lines: { Line }, px: number, py: number, pz: number)
         table.insert(lines, F.L("> no cash machine in 5 km", "orange"))
         return
     end
+    F.ask.d = d
     table.insert(lines, F.L(string.format("> atm %d m %s", math.floor(d), F.compass(bx - px, by - py)), "green"))
     F.ask_way(lines, bx, by, bz)
 end
@@ -2177,6 +2242,7 @@ function F.ask_short(lines: { Line }, px: number, py: number)
         return
     end
     table.insert(lines, F.L(string.format("> %s, %d m: %s", F.SITE_WORDS[best[3]][1], math.floor(bd), tostring(best[3])), "green"))
+    F.ask.d = bd
     table.insert(lines, F.L("> short " .. tostring(best[3]) .. ", then rob it", "term"))
     table.insert(lines, F.L("> the news drops it 5 to 20%", "term"))
     table.insert(lines, F.L("> close the short, keep both", "term"))
@@ -2184,8 +2250,11 @@ end
 
 function F.ask_run(i: number)
     local a = F.ask
-    local qs = F.ask_questions()
-    local lines: { Line } = { F.L("$ ask \"" .. qs[i] .. "\"", "term") }
+    local q = F.ask_list()[i]
+    if q == nil then
+        return
+    end
+    local lines: { Line } = { F.L("$ decrypt \"" .. q[1] .. "\"", "term") }
     F.res_refresh()
     if F.low_power() then
         -- little memory, fewer tricks
@@ -2193,16 +2262,17 @@ function F.ask_run(i: number)
         table.insert(lines, F.L("> defrag, reformat or a tech shop", "term"))
     else
         local ok, px, py, pz = F.here()
-        if ok then
-            -- thinking is not free: every answered question wears the app down a little
-            cpu, ram = math.max(0, cpu - F.ASK_COST), math.max(0, ram - F.ASK_COST)
-            F.res_save()
-        end
-        if not ok then
+        local id = q[2]
+        a.d, a.take = 0, 0
+        if id == "self" then
+            table.insert(lines, F.L(string.format("> cpu %d ram %d of %d", cpu, ram, F.cap()), "green"))
+            table.insert(lines, F.L("> thinking wears me down", "term"))
+            table.insert(lines, F.L("> far and rich answers cost more", "term"))
+        elseif not ok then
             table.insert(lines, F.L("> no gps fix", "red"))
-        elseif i == 1 then
+        elseif id == "score" then
             F.ask_score(lines, px, py, pz)
-        elseif i == 2 then
+        elseif id == "hidden" then
             if not F.ask_hidden(lines, px, py, pz) then
                 table.insert(lines, F.L("> but while you are here:", "term"))
                 if F.sites() then
@@ -2211,43 +2281,55 @@ function F.ask_run(i: number)
                     F.ask_atm(lines, px, py, pz)
                 end
             end
+        elseif id == "fuel" then
+            F.ask_fuel(lines, px, py, pz)
+        elseif id == "atm" then
+            F.ask_atm(lines, px, py, pz)
+        elseif id == "short" then
+            F.ask_short(lines, px, py)
         else
-            local q = F.ask_q3()
-            local which = q[a.turn % #q + 1][2]
-            if which == "fuel" then
-                F.ask_fuel(lines, px, py, pz)
-            elseif which == "atm" then
-                F.ask_atm(lines, px, py, pz)
-            elseif which == "pawn" then
-                F.ask_near(lines, "pawn", "pawn shop", px, py, pz)
-            elseif which == "tech" then
-                F.ask_near(lines, "electronics", "tech shop", px, py, pz)
-            else
-                F.ask_short(lines, px, py)
+            local k = F.ASK_NEAR[id]
+            if k ~= nil then
+                F.ask_near(lines, k[1], k[2], px, py, pz)
             end
-            a.turn += 1
         end
-        if ok then
-            table.insert(lines, F.L(string.format("> cost %d: cpu %d ram %d left", F.ASK_COST, cpu, ram), "orange"))
+        if ok or id == "self" then
+            -- thinking is not free: a random bite, bigger the farther the answer lies and the richer the score
+            local far = math.min(6, math.floor((a.d or 0) / 400))
+            local rich = (a.take or 0) * 2
+            local c1, c2 = math.random(2, 5) + far + rich, math.random(2, 5) + far + rich
+            if F.eco() then
+                c1, c2 = math.ceil(c1 / 2), math.ceil(c2 / 2)
+            end
+            cpu, ram = math.max(0, cpu - c1), math.max(0, ram - c2)
+            F.res_save()
+            table.insert(lines, F.L(string.format("> -%d cpu -%d ram", c1, c2), "orange"))
+            vise.log(string.format("%sask cost: cpu %d ram %d (far %d, rich %d)", TAG, c1, c2, far, rich))
         end
     end
     a.out, a.t = lines, 0.0
-    vise.log(string.format("%sask %d (%s): %d lines", TAG, i, qs[i], #lines))
+    vise.log(string.format("%sask %d (%s): %d lines", TAG, i, q[1], #lines))
 end
 
 function F.ask_tick(dt: number)
     local a = F.ask
+    local n = #F.ask_list()
+    if a.sel > n then
+        a.sel = 1
+    end
     if a.out ~= nil then
         a.t += dt
-        if hit.back or ((hit.accept or hit.right or hit.act) and a.t > #a.out * 0.25) then
+        if hit.back or ((hit.accept or hit.right or hit.act) and a.t > #a.out * (if F.eco() then 0.5 else 0.25)) then
             a.out = nil
         end
     elseif hit.back then
         screen = "home"
     elseif hit.up then
-        a.sel = if a.sel > 1 then a.sel - 1 else 3
+        a.sel = if a.sel > 1 then a.sel - 1 else n
+        a.sel_at = anim_t
     elseif hit.down then
-        a.sel = if a.sel < 3 then a.sel + 1 else 1
+        a.sel = if a.sel < n then a.sel + 1 else 1
+        a.sel_at = anim_t
     elseif hit.accept or hit.right or hit.act then
         F.ask_run(a.sel)
     end
@@ -3281,7 +3363,26 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
         col = F.LOOK_TINTS[look % #F.LOOK_TINTS + 1]
     end
     local u = h * 0.009
-    F.draw_mascot(x + pad + u + (w - pad * 2 - u * 9) * done, by - u * 6, u, P, col)
+    local mx, my = x + pad + u + (w - pad * 2 - u * 9) * done, by - u * 6
+    if math.min(cpu, ram) <= DRAINED then
+        -- at a quarter or less it carries a weight: one heave for each block of the bar
+        local heave = math.abs(math.sin(done * 24 * math.pi))
+        P.leaf, P.arms, P.limbs, P.walk = false, 1, false, false
+        P.eyes = if heave > 0.6 then "closed" else "angry"
+        P.sq = 0.72 + 0.1 * heave
+        F.draw_mascot(mx, my, u, P, col)
+        local topy = my + u * 4.4 * (1 - P.sq)
+        Draw.rect(mx - u * 1.6, topy - u * 3.6, u * 10.2, u * 3.0, { 120, 126, 134, 1 }) -- the weight
+        Draw.rect(mx - u * 1.6, topy - u * 3.6, u * 10.2, u * 0.6, { 170, 176, 184, 1 })
+        Draw.rect(mx - u * 1.0, topy - u * 0.6, u, u * 1.6, col) -- arms under it
+        Draw.rect(mx + u * 7.0, topy - u * 0.6, u, u * 1.6, col)
+        text("1T", mx + u * 3.5, topy - u * 3.1, u * 2.0, C_INK, nil, "center")
+        if heave < 0.35 then
+            Draw.rect(mx + u * 9.4, topy + u * 0.6, u * 0.6, u * 1.0, { 120, 200, 255, 0.9 }) -- sweat
+        end
+    else
+        F.draw_mascot(mx, my, u, P, col)
+    end
 end
 
 -- The menu is a shell session too: what the tool printed, then the commands.
@@ -4098,7 +4199,7 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
     local top, bottom = F.edge[1], F.edge[2]
     local th = F.win_bar(x, top, w, size * 0.85, "larp ai")
     if a.out ~= nil then
-        F.draw_console(x, top + th - h * 0.02, w, h, a.out, a.t, 0.25)
+        F.draw_console(x, top + th - h * 0.02, w, h, a.out, a.t, if F.eco() then 0.5 else 0.25)
         F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_b", "back" }, C_DIM)
         return
     end
@@ -4107,7 +4208,7 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
     local low = F.low_power()
     local look = math.floor(anim_t / 2.2)
     local col, P = F.mood(if low then "low" else "idle")
-    if not low then
+    if not low and F.opt("looks") == 1 then
         P = F.pose_new()
         P.eyes = F.LOOK_EYES[look % #F.LOOK_EYES + 1]
         P.arms = F.LOOK_ARMS[look % #F.LOOK_ARMS + 1]
@@ -4115,23 +4216,36 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
         P.mouth = if look % 3 == 0 then 0.5 + 0.5 * math.abs(math.sin(anim_t * 6)) else nil
         col = F.LOOK_TINTS[look % #F.LOOK_TINTS + 1]
     end
-    local u = h * 0.021
-    local by = top + th + u * 4.2
-    F.draw_mascot(x + pad + u * 3, by, u, P, col)
-    text("ask me.", x + pad + u * 14.5, by + u * 0.4, size * 1.25, C_TERM, nil, nil, inner * 0.6)
-    text(string.format("each answer costs %d cpu / ram", F.ASK_COST), x + pad + u * 14.5, by + u * 0.4 + size * 1.8, size * 0.95, C_DIM, nil, nil, inner * 0.6)
-    local ly = by + u * 9.5
-    for i, q in ipairs(F.ask_questions()) do
+    -- big, in the middle of the display (its body is seven units wide)
+    local u = h * 0.034
+    local by = top + th + u * 4.0
+    F.draw_mascot(x + w * 0.5 - u * 3.5, by, u, P, col)
+    -- the questions stand as cipher; the one the mark is on is read out letter by letter
+    local list = F.ask_list()
+    local n = #list
+    local rows = 5
+    local first = math.clamp(a.sel - 2, 1, math.max(1, n - rows + 1))
+    local last = math.min(n, first + rows - 1)
+    local tick = math.floor(anim_t * 5)
+    local ly = by + u * 8.0
+    if first > 1 then
+        text("^", x + w - pad, ly - size * 1.3, size * 0.8, C_DIM, nil, "right")
+    end
+    for i = first, last do
         local on = i == a.sel
         if on then
             Draw.rect(x + pad * 0.5, ly - size * 0.1, w - pad, size * 1.25, C_TERM)
         end
-        text((if on then "> " else "  ") .. q, x + pad, ly, size, if on then C_INK else C_TERM, nil, nil, inner)
+        local shown = if on then math.floor((anim_t - (a.sel_at or -9)) * 45) else 0
+        local tag = string.format("%02X: ", (i * 53 + 17) % 256)
+        text(tag .. F.cipher(list[i][1], shown, i, tick), x + pad, ly, size * 0.92, if on then C_INK else C_CYAN, nil, nil, inner)
         ly += size * 2.0
     end
+    if last < n then
+        text("v", x + w - pad, ly - size * 0.6, size * 0.8, C_DIM, nil, "right")
+    end
     if low then
-        ly += size * 0.5
-        text("! low cpu / ram: it cannot think", x + pad, ly, size * 0.9, C_ORANGE, nil, nil, inner)
+        text("! low cpu / ram: it cannot think", x + pad, ly + size * 0.3, size * 0.9, C_ORANGE, nil, nil, inner)
     end
     F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_right", "ask", "btn_b", "back" }, C_DIM)
 end
@@ -4430,7 +4544,6 @@ function F.draw_set(x: number, y: number, w: number, h: number)
     Draw.clip(nil)
     local top, bottom = F.edge[1], F.edge[2]
     local ly = top + F.win_bar(x, top, w, size * 0.85, "larp bot config") + size * 1.6
-    text(string.format("open costs 1 cpu / ram per %d s: cpu %d ram %d", F.SET_EVERY, cpu, ram), x + pad, ly - size * 1.2, size * 0.7, C_ORANGE, nil, nil, inner)
     for i, st in ipairs(F.SET) do
         local on = i == F.set.sel
         if on then
@@ -4440,10 +4553,17 @@ function F.draw_set(x: number, y: number, w: number, h: number)
         text("< " .. st.names[F.opt(st.key)] .. " >", x + w - pad, ly, size, if on then C_INK else C_CYAN, nil, "right")
         ly += size * 2.0
     end
+    -- the button line goes after five seconds and the show moves down into its room
     local hint_y = bottom - size * 2.0
-    F.hint(x + pad, hint_y, size * 0.85, { "btn_dpad_right", "change", "btn_b", "back" }, C_DIM)
-    local u = h * 0.011
-    F.draw_duel(x + pad, hint_y - u * 9, inner, u)
+    if (F.set.open_t or 0) < 5 then
+        F.hint(x + pad, hint_y, size * 0.85, { "btn_dpad_right", "change", "btn_b", "back" }, C_DIM)
+    else
+        hint_y = bottom - size * 0.6
+    end
+    if F.opt("fight") == 2 then
+        local u = h * 0.011
+        F.draw_duel(x + pad, hint_y - u * 9, inner, u)
+    end
 end
 
 function F.draw_home_term(x: number, y: number, w: number, h: number)
@@ -4492,7 +4612,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
         local bh = size * (0.2 + 0.2 * i)
         Draw.rect(bx + (i - 1) * size * 0.42, ly + size * 1.05 - bh, size * 0.3, bh, if i <= net.bars then C_TERM else { 255, 255, 255, 0.16 })
     end
-    text(string.format("%d/4 %s", net.bars, net.name), bx + size * 2.0, ly, size, C_TERM, nil, nil, inner - size * 4.4)
+    text(string.format("%s %s", F.NET_GEN[net.bars] or "LTE", net.name), bx + size * 2.0, ly, size, C_TERM, nil, nil, inner - size * 4.4)
     ly += step
     text(string.format("gps  %d, %d", math.floor(net.x), math.floor(net.y)), x + pad, ly, size, C_DIM, nil, nil, inner)
     ly += step
@@ -4539,7 +4659,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     end
     -- the button line shows for the menu's first seconds only; its letters then go to the log
     F.menu.hint_t += BOT.dt
-    local hint_on = F.menu.hint_t < 8 or not r1_ok
+    local hint_on = F.menu.hint_t < 8 or not r1_ok or F.opt("hints") == 2
     -- the stream: as many of the newest lines as the frame's letters allow.
     -- Off in the settings, and off on little memory (fewer tricks then).
     local log_on = F.opt("log") == 2 and not F.low_power()
@@ -5484,4 +5604,4 @@ vise.on_unload(function()
     end
 end)
 
-vise.log(TAG .. "ready (v88); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v93); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

@@ -6,8 +6,10 @@ tracker off instead of driving to a spray shop.
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.2.1 beta**: it adds a cost for asking the AI and for keeping the settings open, passes
-> the script checks, and has not been played yet. If you want the tried one, take 1.2.0.
+> is **1.2.2 beta**: more questions for the AI shown as cipher, costs for thinking, five more
+> settings with a low power mode, and a 5G UC signal line. It passes the script checks and loads
+> in the game, and has had very little play. If you want the tried one, take 1.2.0. Everything
+> marked *(beta)* below is not in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
 down and its own lock-outs. None of that touches the real phone: calls, camera, map and every
@@ -33,7 +35,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `defrag /dev/mem` | Repair the app by hand with a find-the-gap game. |
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
 | `./autohack` | Hack car: kills the tracker and clones the key, no game. Appears once the bot has grown (see below). |
-| `./ask --ai` | Ask the bot one of three questions about the map around you. It answers and sets the waypoint. |
+| `./ask --ai` | Ask the bot questions about the map around you. It answers and sets the waypoint. |
 | `./config` | Settings, with a little show underneath. |
 | `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
 
@@ -64,8 +66,11 @@ chance of one each minute the menu is open.
 
 ## Ask the AI
 
-`./ask --ai` opens a screen with a large bot that keeps changing its look (over 300
-combinations) and three questions:
+`./ask --ai` opens a screen with a large bot in the middle that keeps changing its look (over
+300 combinations) and a list of questions.
+
+*(beta)* The questions stand as cipher, a tag and a run of code that flickers. Move onto one
+and it decrypts letter by letter. The list scrolls, five at a time:
 
 - **best score near me?** The bot weighs the pawn shops, electronics stores, convenience stores
   and shops the game knows about near you, picks one, says roughly how far and which way, and
@@ -74,12 +79,16 @@ combinations) and three questions:
 - **anything hidden near me?** Looks for collectibles first, then a few other kinds of place,
   within 3 km, and sets the waypoint. If nothing is found it points you to a cash machine
   instead.
-- **A third question that changes each time:** nearest cash machine, nearest pawn shop, nearest
-  tech shop.
+- **nearest cash machine / pawn shop / tech shop**
+- *(beta)* **nearest store, where do i eat, nearest street court, nearest stunt spot, nearest
+  business.** These ask the game for kinds of place that have not all been tried yet; one that
+  the game does not answer comes back as "none".
+- *(beta)* **how are you holding up?** The bot's own state.
 
-*(1.2.1 beta)* Each answered question takes 5 off the app's processor and memory, and the
-answer ends with what is left. Ask too much and the bot is too worn to think until you defrag,
-reformat or visit a tech shop.
+*(beta)* **Thinking costs.** Each answer takes a random 2 to 5 off both processor and memory,
+up to 6 more the farther away the answer lies, and 2 to 6 more for a score by how rich it is.
+The answer's last line shows what it took. Ask too much and the bot is too worn to think until
+you defrag, reformat or visit a tech shop.
 
 All of this comes from the game's own list of places. Nothing else needs to be installed.
 When the app's processor or memory is low the bot says it cannot think, the same as the rest
@@ -89,7 +98,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has four settings. D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has nine settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -98,13 +107,19 @@ is kept between sessions.
 | admin log | off, **on** | Shows or hides the scrolling log window on the menu. Off is the lightest way to run the app. |
 | takeover stake | 10%, **25%**, 50% | Only used by the optional exchange add-on: the share of your money it may put into orders. Does nothing without it. |
 | hack car prompt | off, **on** | Shows or hides the `HACK CAR` line at car doors. Off also stops the small check the app makes for a nearby door. |
+| auto waypoint *(beta)* | off, **on** | Whether an answer from the AI also sets the map waypoint. |
+| bot fight *(beta)* | off, **on** | Shows or hides the fight under the settings. Off draws less. |
+| menu button hints *(beta)* | **fade**, always | Whether the button line on the menu goes away after a few seconds. |
+| ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
+| low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again and answers print at half speed. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
 of round, three backdrops (city at night, server room, beach at sunset), and well over ten ways a
 round can go. It is only there to be watched.
 
-*(1.2.1 beta)* Watching is not free: while the settings screen is open it takes 1 off processor
-and memory every 8 seconds, never below 25. The numbers show at the top of the screen.
+*(beta)* Watching is not free: while the settings screen is open it takes 1 off processor and
+memory every second (every two in low power mode), never below 25. The button line at the
+bottom goes after five seconds and the fight moves down into its room.
 
 ## The bot grows
 
@@ -150,6 +165,9 @@ is cloned, so the car unlocks, counts as yours and starts without hot-wiring.
 - Get them back with a defrag, a reformat, a tech shop visit, or a new game day.
 - They start at a maximum of 100% and can grow to 200% (see "The bot grows").
 - Out of town the signal is weaker and everything runs a little slower.
+- *(beta)* The menu's `net` line names the link: 5G UC at four bars in the city, then 5G, LTE
+  and E as the bars drop. Fewer bars is a slower link, as before.
+- *(beta)* At a quarter or less the bot on the loading screen hauls a weight along the bar.
 
 ## Controls
 
