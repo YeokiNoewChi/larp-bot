@@ -4,6 +4,11 @@ A hacking app for the in-game phone of GTA VI (game build 1.0.2.1, single-player
 little shell bot for a mascot. Sit in a car that has a tracker, open Larp Bot and hack the
 tracker off instead of driving to a spray shop.
 
+> **Versions.** The last stable version is
+> [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
+> is **1.2.1 beta**: it adds a cost for asking the AI and for keeping the settings open, passes
+> the script checks, and has not been played yet. If you want the tried one, take 1.2.0.
+
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
 down and its own lock-outs. None of that touches the real phone: calls, camera, map and every
 other app work exactly as normal, whatever state Larp Bot is in.
@@ -72,6 +77,10 @@ combinations) and three questions:
 - **A third question that changes each time:** nearest cash machine, nearest pawn shop, nearest
   tech shop.
 
+*(1.2.1 beta)* Each answered question takes 5 off the app's processor and memory, and the
+answer ends with what is left. Ask too much and the bot is too worn to think until you defrag,
+reformat or visit a tech shop.
+
 All of this comes from the game's own list of places. Nothing else needs to be installed.
 When the app's processor or memory is low the bot says it cannot think, the same as the rest
 of the app slowing down.
@@ -93,6 +102,9 @@ is kept between sessions.
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
 of round, three backdrops (city at night, server room, beach at sunset), and well over ten ways a
 round can go. It is only there to be watched.
+
+*(1.2.1 beta)* Watching is not free: while the settings screen is open it takes 1 off processor
+and memory every 8 seconds, never below 25. The numbers show at the top of the screen.
 
 ## The bot grows
 

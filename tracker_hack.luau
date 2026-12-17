@@ -1899,8 +1899,18 @@ function F.opt(key: string): number
     return F.set.val[key] or 1
 end
 
-function F.set_tick()
+F.SET_EVERY = 8 -- seconds the settings screen stays open per point of processor and memory it takes
+function F.set_tick(dt: number)
     local g = F.set
+    -- the show under the settings is not free: the longer it is watched, the more it wears the app
+    g.heat = (g.heat or 0) + dt
+    if g.heat >= F.SET_EVERY then
+        g.heat -= F.SET_EVERY
+        if cpu > DRAINED or ram > DRAINED then
+            cpu, ram = math.max(DRAINED, cpu - 1), math.max(DRAINED, ram - 1)
+            F.res_save()
+        end
+    end
     if hit.back then
         screen = "home"
     elseif hit.up then
@@ -1930,6 +1940,7 @@ end
 -- read for finer answers, a fuel question and a stock tip. Every answer that
 -- names a place puts the map waypoint on it.
 F.ask = { sel = 1, out = nil, t = 0.0, turn = 0 }
+F.ASK_COST = 5 -- what each answered question takes off the app's processor and memory
 -- the game's own kinds a score is picked from when there is no shop list
 F.SCORE_KINDS = {
     { "pawn", "pawn shop", 2, "a gun on the owner" }, { "electronics", "electronics store", 2, "a gun, and a van helps" },
@@ -2182,6 +2193,11 @@ function F.ask_run(i: number)
         table.insert(lines, F.L("> defrag, reformat or a tech shop", "term"))
     else
         local ok, px, py, pz = F.here()
+        if ok then
+            -- thinking is not free: every answered question wears the app down a little
+            cpu, ram = math.max(0, cpu - F.ASK_COST), math.max(0, ram - F.ASK_COST)
+            F.res_save()
+        end
         if not ok then
             table.insert(lines, F.L("> no gps fix", "red"))
         elseif i == 1 then
@@ -2210,6 +2226,9 @@ function F.ask_run(i: number)
                 F.ask_short(lines, px, py)
             end
             a.turn += 1
+        end
+        if ok then
+            table.insert(lines, F.L(string.format("> cost %d: cpu %d ram %d left", F.ASK_COST, cpu, ram), "orange"))
         end
     end
     a.out, a.t = lines, 0.0
@@ -4100,7 +4119,7 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
     local by = top + th + u * 4.2
     F.draw_mascot(x + pad + u * 3, by, u, P, col)
     text("ask me.", x + pad + u * 14.5, by + u * 0.4, size * 1.25, C_TERM, nil, nil, inner * 0.6)
-    text("i know this map", x + pad + u * 14.5, by + u * 0.4 + size * 1.8, size * 0.95, C_DIM, nil, nil, inner * 0.6)
+    text(string.format("each answer costs %d cpu / ram", F.ASK_COST), x + pad + u * 14.5, by + u * 0.4 + size * 1.8, size * 0.95, C_DIM, nil, nil, inner * 0.6)
     local ly = by + u * 9.5
     for i, q in ipairs(F.ask_questions()) do
         local on = i == a.sel
@@ -4411,6 +4430,7 @@ function F.draw_set(x: number, y: number, w: number, h: number)
     Draw.clip(nil)
     local top, bottom = F.edge[1], F.edge[2]
     local ly = top + F.win_bar(x, top, w, size * 0.85, "larp bot config") + size * 1.6
+    text(string.format("open costs 1 cpu / ram per %d s: cpu %d ram %d", F.SET_EVERY, cpu, ram), x + pad, ly - size * 1.2, size * 0.7, C_ORANGE, nil, nil, inner)
     for i, st in ipairs(F.SET) do
         local on = i == F.set.sel
         if on then
@@ -5433,7 +5453,7 @@ vise.on_tick(function(dt: number)
         if screen == "ask" then
             oka, erra = pcall(F.ask_tick, dt)
         else
-            oka, erra = pcall(F.set_tick)
+            oka, erra = pcall(F.set_tick, dt)
         end
         if not oka then
             F.say_once("tick-" .. screen, screen .. " faulted: " .. tostring(erra))
