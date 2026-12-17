@@ -74,7 +74,8 @@ fails, processor and memory, the day's brute force) in VISE's script storage.
   the keyboard have not been checked. Whether the sticks are read in the pairs version has not
   been confirmed; the D-pad does the same job there.
 - The phone's own button hints may stay on screen while the app is open. Hiding them needs a
-  text override on the runner's side, which is not part of this mod.
+  small change on the runner's side: see `extras/hide-phone-hints` (a patch for people who build
+  larp themselves, and the text table that goes with it).
 - On the first star the car stays marked as known to the police. That is how the game builds a
   wanted record, and no script call was found that clears it.
 - Not every screen has had the same amount of play: the reformat, brute-force and lock-out

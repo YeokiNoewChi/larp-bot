@@ -1,0 +1,280 @@
+diff --git a/crates/larp-hle/src/settings/pause.rs b/crates/larp-hle/src/settings/pause.rs
+index 5c35d52e..81c17859 100644
+--- a/crates/larp-hle/src/settings/pause.rs
++++ b/crates/larp-hle/src/settings/pause.rs
+@@ -1,6 +1,7 @@
+ //! Adds a native pause menu entry which opens LARP settings.
+ 
+ mod resources;
++mod texts;
+ 
+ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+ use std::sync::{Mutex, OnceLock};
+@@ -212,6 +213,11 @@ unsafe extern "system" fn lookup_text(
+     let original = unsafe {
+         std::mem::transmute::<usize, LookupText>(ORIGINAL_LOOKUP.load(Ordering::Acquire))
+     };
++    if texts::is_switch(key) {
++        // A script's command, not a key of the title: there is no text for it.
++        texts::switch(key);
++        return std::ptr::null();
++    }
+     // SAFETY: the replacement receives the original three arguments. The
+     // stock settings key is valid in the same pause-menu text catalog.
+     let stock = unsafe {
+@@ -226,6 +232,13 @@ unsafe extern "system" fn lookup_text(
+         )
+     };
+     if key != LABEL_KEY {
++        // SAFETY: the title's answer is null or a NUL-terminated string.
++        unsafe { texts::trace(key, policy, stock) };
++        if !stock.is_null()
++            && let Some(words) = texts::replacement(key)
++        {
++            return words;
++        }
+         return stock;
+     }
+     if stock.is_null() {
+diff --git a/crates/larp-hle/src/settings/pause/texts.rs b/crates/larp-hle/src/settings/pause/texts.rs
+new file mode 100644
+index 00000000..60a5ba37
+--- /dev/null
++++ b/crates/larp-hle/src/settings/pause/texts.rs
+@@ -0,0 +1,236 @@
++//! Replacement words for the title's UI text, switched by a script, and a
++//! trace of what the title looks up.
++//!
++//! The pause entry's detour already sees every UI text lookup of the title.
++//! A script mod cannot change the title's words itself while that detour is
++//! in place, so this gives it two things through the same lookup:
++//!
++//! * A table read from `larp-text.ini` beside larp.exe, one `0xKEY = words`
++//!   line a key (`#` starts a comment, quotes keep leading and trailing
++//!   spaces, nothing after `=` is an empty text). The table is only used
++//!   while a script has switched it on.
++//! * Switch keys. A script asks the title whether one of these text keys
++//!   exists (`DOES_TEXT_LABEL_EXIST`), the lookup arrives here, and the key is
++//!   taken as a command. None of them is a key of the title, so the answer
++//!   the script gets is "no" either way.
++//!
++//! `LARP_TEXT_TRACE=1` logs each key the first time it is looked up, with its
++//! words, and for ten seconds after every switch key the keys looked up in
++//! each two-second window, with how often. That shows which keys a screen
++//! asks for and whether it asks again while it stays up.
++
++use std::collections::HashMap;
++use std::ffi::{CStr, CString, c_char};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Mutex, OnceLock};
++use std::time::{Duration, Instant};
++
++/// Table off: the title's own words everywhere.
++pub const SWITCH_OFF: u32 = 0x4c54_5800;
++/// Table on (read from the file first if it has not been read yet).
++pub const SWITCH_ON: u32 = 0x4c54_5801;
++/// Read the file again; the table stays on or off as it was.
++pub const SWITCH_RELOAD: u32 = 0x4c54_5802;
++/// Nothing but a mark in the trace.
++pub const SWITCH_MARK: u32 = 0x4c54_5803;
++
++const FILE_NAME: &str = "larp-text.ini";
++const WATCH: Duration = Duration::from_secs(10);
++const WINDOW: Duration = Duration::from_secs(2);
++const WINDOW_KEYS_LOGGED: usize = 40;
++
++static ON: AtomicBool = AtomicBool::new(false);
++static TABLE: Mutex<Option<HashMap<u32, &'static CStr>>> = Mutex::new(None);
++static TRACE: OnceLock<bool> = OnceLock::new();
++static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
++
++struct Seen {
++    all: HashMap<u32, u32>,
++    window: HashMap<u32, u32>,
++    window_from: Instant,
++    watch_until: Option<Instant>,
++}
++
++/// Whether `key` is one of the switch keys.
++pub fn is_switch(key: u32) -> bool {
++    (SWITCH_OFF..=SWITCH_MARK).contains(&key)
++}
++
++/// Carries out a switch key.
++pub fn switch(key: u32) {
++    match key {
++        SWITCH_OFF => {
++            if ON.swap(false, Ordering::AcqRel) {
++                tracing::info!("text table: off");
++            }
++        }
++        SWITCH_ON => {
++            let mut table = TABLE.lock().unwrap_or_else(|e| e.into_inner());
++            if table.is_none() {
++                *table = Some(read_file());
++            }
++            if !ON.swap(true, Ordering::AcqRel) {
++                tracing::info!(keys = table.as_ref().map_or(0, HashMap::len), "text table: on");
++            }
++        }
++        SWITCH_RELOAD => {
++            let read = read_file();
++            tracing::info!(keys = read.len(), "text table: read again");
++            *TABLE.lock().unwrap_or_else(|e| e.into_inner()) = Some(read);
++        }
++        _ => {}
++    }
++    if tracing_on() {
++        let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++        let seen = seen.get_or_insert_with(Seen::new);
++        let now = Instant::now();
++        seen.watch_until = Some(now + WATCH);
++        seen.window.clear();
++        seen.window_from = now;
++        tracing::info!(key = format_args!("{key:#010x}"), "text trace: switch key, watching for 10 s");
++    }
++}
++
++/// The words to show for `key` in place of the title's, while the table is on.
++pub fn replacement(key: u32) -> Option<*const c_char> {
++    if !ON.load(Ordering::Acquire) {
++        return None;
++    }
++    let table = TABLE.lock().unwrap_or_else(|e| e.into_inner());
++    table.as_ref()?.get(&key).map(|words| words.as_ptr())
++}
++
++/// Notes one lookup of the title for the trace.
++///
++/// # Safety
++///
++/// `stock` must be null or a NUL-terminated string that is live for the call.
++pub unsafe fn trace(key: u32, policy: u32, stock: *const c_char) {
++    if !tracing_on() {
++        return;
++    }
++    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++    let seen = seen.get_or_insert_with(Seen::new);
++    let count = seen.all.entry(key).or_insert(0);
++    *count = count.saturating_add(1);
++    if *count == 1 {
++        let words = if stock.is_null() {
++            String::from("(none)")
++        } else {
++            // SAFETY: the caller passes the title's NUL-terminated answer.
++            let words = unsafe { CStr::from_ptr(stock) }.to_string_lossy();
++            words.chars().take(80).collect()
++        };
++        tracing::info!(key = format_args!("{key:#010x}"), policy, words = %words, "text trace: new key");
++    }
++    let Some(until) = seen.watch_until else {
++        return;
++    };
++    let now = Instant::now();
++    *seen.window.entry(key).or_insert(0) += 1;
++    if now.duration_since(seen.window_from) >= WINDOW {
++        let mut keys: Vec<(u32, u32)> = seen.window.drain().collect();
++        keys.sort_unstable();
++        let total = keys.len();
++        let list: Vec<String> = keys
++            .iter()
++            .take(WINDOW_KEYS_LOGGED)
++            .map(|(key, count)| format!("{key:#010x}x{count}"))
++            .collect();
++        tracing::info!(distinct = total, keys = %list.join(" "), "text trace: looked up in the last 2 s");
++        seen.window_from = now;
++        if now >= until {
++            seen.watch_until = None;
++        }
++    }
++}
++
++impl Seen {
++    fn new() -> Self {
++        Self {
++            all: HashMap::new(),
++            window: HashMap::new(),
++            window_from: Instant::now(),
++            watch_until: None,
++        }
++    }
++}
++
++fn tracing_on() -> bool {
++    *TRACE.get_or_init(|| {
++        let on = std::env::var("LARP_TEXT_TRACE").is_ok_and(|v| v == "1");
++        if on {
++            tracing::info!("text trace: LARP_TEXT_TRACE=1, UI text lookups are logged");
++        }
++        on
++    })
++}
++
++fn read_file() -> HashMap<u32, &'static CStr> {
++    let Some(path) = std::env::current_exe()
++        .ok()
++        .and_then(|exe| exe.parent().map(|dir| dir.join(FILE_NAME)))
++    else {
++        return HashMap::new();
++    };
++    match std::fs::read_to_string(&path) {
++        Ok(text) => parse(&text),
++        Err(error) => {
++            tracing::warn!(path = %path.display(), %error, "text table: file not read");
++            HashMap::new()
++        }
++    }
++}
++
++/// Parses the table. The words are leaked on purpose: the title may keep a
++/// pointer it was given, also across a second read of the file.
++fn parse(text: &str) -> HashMap<u32, &'static CStr> {
++    let mut table = HashMap::new();
++    for line in text.lines() {
++        let line = line.trim_start_matches('\u{feff}').trim();
++        if line.is_empty() || line.starts_with('#') {
++            continue;
++        }
++        let Some((key, words)) = line.split_once('=') else {
++            continue;
++        };
++        let key = key.trim();
++        let Some(key) = key
++            .strip_prefix("0x")
++            .or_else(|| key.strip_prefix("0X"))
++            .and_then(|hex| u32::from_str_radix(hex, 16).ok())
++        else {
++            continue;
++        };
++        let words = words.trim();
++        let words = words
++            .strip_prefix('"')
++            .and_then(|w| w.strip_suffix('"'))
++            .unwrap_or(words);
++        let Ok(words) = CString::new(words) else {
++            continue;
++        };
++        table.insert(key, &*Box::leak(words.into_boxed_c_str()));
++    }
++    table
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn parses_keys_comments_quotes_and_empty_words() {
++        let table = parse("# hints\n0x1707082C = \n0X6DABC317 = \" \"\nbad = x\n0x511CF590=Close\n");
++        assert_eq!(table.len(), 3);
++        assert_eq!(table[&0x1707_082c].to_bytes(), b"");
++        assert_eq!(table[&0x6dab_c317].to_bytes(), b" ");
++        assert_eq!(table[&0x511c_f590].to_bytes(), b"Close");
++    }
++
++    #[test]
++    fn switch_keys_are_a_closed_range() {
++        assert!(is_switch(SWITCH_OFF) && is_switch(SWITCH_MARK));
++        assert!(!is_switch(SWITCH_OFF - 1) && !is_switch(SWITCH_MARK + 1));
++    }
++}
