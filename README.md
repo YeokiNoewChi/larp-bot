@@ -4,6 +4,10 @@ A single-player mod for GTA VI (game build 1.0.2.1) that adds a hacking app to t
 phone. Sit in a car that has a tracker, open **Larp Bot**, and hack the tracker off the car
 instead of driving to a spray shop.
 
+Everything the mod does stays inside the Larp Bot app. The "processor", "memory", overheating
+and lock-outs described below belong to the app only: the rest of the phone (calls, camera,
+map, the other apps) works as it always does, whatever state Larp Bot is in.
+
 The app is a green-on-black shell with a small bot for a mascot. The bot changes colour and
 pose with what is going on, and gets up to things by itself if you leave it alone for a few
 seconds.
@@ -36,10 +40,10 @@ seconds.
 - The app remembers each car.
 - **First failed try on a car:** one star. The law is not told what you look like; only the
   car is marked, so you can leave it and walk away.
-- **Second and later:** three stars with your description, and the phone overheats. The app is
-  shut out for three minutes.
+- **Second and later:** three stars with your description, and the app overheats: Larp Bot is
+  shut out for three minutes. The rest of the phone stays usable.
 - Backing out of a running hack, or putting the phone away, counts as a fail.
-- A brute force drains the phone's processor and memory for the game day. While they are low
+- A brute force drains the app's processor and memory for the game day. While they are low
   the hack is slower and the app takes longer to start (2 seconds when both are full, up to 10
   at the lowest). A reformat, a defrag, a visit to a tech shop or a new game day brings them
   back.
