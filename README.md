@@ -12,7 +12,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 
 1. Get in a car that has a tracker.
 2. Take out the phone and open the **Larp Bot** tile.
-3. Pick `./hack --tracker` and win two quick games.
+3. Pick `./hack --tracker` and win one quick game, drawn at random.
 4. The tracker is removed from the car, the same as a spray shop does.
 
 ## The menu
@@ -25,6 +25,12 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `insmod tracker.ko` | For testing: fits a tracker to the car you are in. |
 | `defrag /dev/mem` | Repair the app by hand with a find-the-gap game. |
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
+
+## On the menu
+
+Under the commands the shell keeps scrolling short lines, the bot holding the police off your
+line. Once in a long while an officer breaks into the channel to say he has your location; he
+is told where to go, in strong language, and logs off.
 
 ## If you fail
 
@@ -53,14 +59,16 @@ is missing from the phone, F7 on the keyboard opens the app.
 - D-pad right or R1: run the selected command
 - Circle: go back / close the app
 
-**Game 1: frequency match**
+A hack is one game: either the frequency match or an AI crack.
+
+**Frequency match**
 
 - D-pad left / right: change the frequency of your wave
 - D-pad up / down: change its height
 - Make your wave sit on top of the target wave and keep it there for about a second to lock.
-  Three locks win. You have 45 seconds.
+  Two locks win. You have 45 seconds.
 
-**Game 2: AI crack** (one of four, picked at random)
+**AI crack** (one of four, picked at random)
 
 - Automatic: the bot cracks by itself. Tap R1 to speed it up. Cannot be lost.
 - Packet lane: press R1 when the packet is inside the gate.
@@ -94,13 +102,15 @@ fails, processor and memory, the day's brute force) in VISE's script storage.
 
 - Checked with a PlayStation-style pad only. Other pads and the keyboard have not been checked.
 - Until the app has seen R1 pressed once it does not trust that button, so the very first hack
-  is a single older game. After one R1 press it is the two games described above.
+  is drawn from the frequency match and an older sums game. After one R1 press it is the games
+  described above.
 - The phone's own button hints may stay on screen while the app is open. Hiding them needs a
   small change on the runner's side: see `extras/hide-phone-hints` (a patch for people who build
   larp themselves, and the text table that goes with it).
 - On the first star the car stays marked as known to the police. That is how the game builds a
   wanted record, and no script call was found that clears it.
-- The defrag game is new and has had no play yet. The reformat, brute-force and lock-out
+- The defrag game, the single random game per hack and the menu's scrolling lines are new and
+  have had little or no play yet. The reformat, brute-force and lock-out
   screens have had less play than the hack itself. The tech shop route has been played once and
   worked.
 - The file still carries a few retired games (snake and others) that are no longer drawn.

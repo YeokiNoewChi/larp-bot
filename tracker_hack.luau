@@ -8,9 +8,9 @@
 --            missing, F7.
 --   Menu:    D-pad up / down moves, D-pad right or R1 runs the command,
 --            B goes back. (X is left to the game while the app is up.)
---   Hack:    two games in a row. First the frequency match: D-pad left /
---            right sets the frequency, up / down the height; hold the match
---            for three locks. Then the AI crack, in one of four ways drawn
+--   Hack:    one game, drawn at random. Either the frequency match: D-pad
+--            left / right sets the frequency, up / down the height; hold the
+--            match for two locks. Or the AI crack, in one of four ways drawn
 --            at random (R1 is the action button).
 --   Stakes:  the app remembers each car. First failed try on a car: one
 --            star, and the law is not told what you look like. Second and
@@ -1008,7 +1008,7 @@ end
 -- WAVE: the carrier. Two waves on a scope; left / right change the frequency
 -- of yours, up / down its height. Lay it on the target's and hold it there
 -- until the lock fills, three times. The target hops if you take too long.
-local WAVE_NEED = 3
+local WAVE_NEED = 2 -- two locks since 2026-12-17 (was three)
 local wave = { f = 1, a = 1, tf = 2, ta = 2, lock = 0.0, done = 0, left = 45.0, phase = 0.0, hop = 0.0 }
 
 function F.wave_next()
@@ -1828,9 +1828,9 @@ function F.home_pick()
     stages = {}
     local count = if F.low_power() then 2 else 1
     if r1_ok then
-        -- since 2026-12-17 every hack is the carrier match, then the ai
-        -- crack in one of its four ways; little power makes the second slower
-        stages = { "wave", "ai" }
+        -- one game a hack, drawn at random: the carrier match, or the ai
+        -- crack in one of its four ways (both in a row until v53)
+        stages = { if math.random() < 0.5 then "wave" else "ai" }
     else
         for _ = 1, count do
             table.insert(stages, table.remove(pool, math.random(1, #pool)))
@@ -2960,6 +2960,72 @@ local SPIN = { "Sniffing", "Spoofing", "Routing", "Brewing", "Leafing", "Tunnell
 -- shell is green; the bot's colour says how things stand (grey on little
 -- power, yellow after a failed try on this car, blue on a weak signal, green
 -- on a clean car). Left alone for eight seconds it starts doing things.
+-- Under the commands the shell never rests: short lines that look like the
+-- bot keeping the police off the line. Once in a long while (about one chance
+-- in twenty for each minute the menu is up) an officer breaks into the
+-- channel, is told where to go, and logs off.
+F.cop = { buf = {}, last = 0.0, next = 0.3, chat = nil, chat_i = 0, chat_in = 0.0, roll_in = 60.0 }
+F.COP_LINES = {
+    "drop vcpd:%d", "null route 10.%d.%d", "jam scanner ch %d", "deny badge %d", "spoof cell 0x%s", "ghost imei ..%s", "burn log %d",
+    "reroute tower %d", "vcpd ping: lost", "fw: unit %d drop", "mask gps +%dm", "kill tap 0x%s", "trace #%d blocked", "scrub plate %s",
+    "hop proxy %d/9", "vcpd auth: denied", "mute dispatch %d", "wipe cam %s", "block warrant %d", "loop feed cam %d",
+}
+F.COP_CHATS = {
+    { "<%s> got ur location", "<you> fuck off", "<you> thugs otw 2 ur wife+kids", "* %s logged off" },
+    { "<%s> we see u. stay put", "<you> fuck off pig", "<you> my boys r at ur house", "* %s logged off" },
+    { "<%s> trace done. got u", "<you> fuck off. i got ur addr", "<you> sending thugs 2 ur fam", "* %s logged off" },
+}
+
+function F.cop_line(): string
+    local t = F.COP_LINES[math.random(1, #F.COP_LINES)]
+    if string.find(t, "%s", 1, true) then
+        return string.format(t, F.hx(4))
+    end
+    return (string.format(t, math.random(2, 99), math.random(2, 254)))
+end
+
+function F.cop_step()
+    local c = F.cop
+    local dt = math.clamp(anim_t - c.last, 0, 0.5)
+    c.last = anim_t
+    if c.chat ~= nil then
+        c.chat_in -= dt
+        if c.chat_in <= 0 then
+            c.chat_i += 1
+            local line = c.chat[c.chat_i]
+            if line == nil then
+                c.chat = nil
+                c.next = 0.6
+            else
+                table.insert(c.buf, line)
+                c.chat_in = if c.chat_i == #c.chat then 2.6 elseif c.chat_i == 1 then 2.2 else 1.3
+            end
+        end
+    else
+        c.next -= dt
+        if c.next <= 0 then
+            c.next = 0.3 + math.random() * 0.5
+            table.insert(c.buf, F.cop_line())
+        end
+        c.roll_in -= dt
+        if c.roll_in <= 0 then
+            c.roll_in = 60.0
+            if math.random() < 0.05 then
+                local who = "ofc_" .. math.random(1000, 9999)
+                c.chat = {}
+                for _, l in ipairs(F.COP_CHATS[math.random(1, #F.COP_CHATS)]) do
+                    table.insert(c.chat, (string.gsub(l, "%%s", who)))
+                end
+                c.chat_i, c.chat_in = 0, 0.4
+                vise.log(TAG .. "an officer broke into the channel (" .. who .. ")")
+            end
+        end
+    end
+    while #c.buf > 3 do
+        table.remove(c.buf, 1)
+    end
+end
+
 function F.draw_home_term(x: number, y: number, w: number, h: number)
     local pad = w * 0.05
     local inner = w - pad * 2
@@ -3035,7 +3101,23 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
         text("! " .. home_note, x + pad, ly, size, C_TERM, nil, nil, inner)
         ly += step
     end
-    text("root@ifruit:~# " .. (if blink < 0.5 then "_" else ""), x + pad, ly, size, C_TERM, nil, nil, inner)
+    -- the stream: as many of the newest lines as the frame's letters allow
+    F.cop_step()
+    local cbuf = F.cop.buf
+    local budget = 62 - (if home_note ~= "" then #home_note + 2 else 0)
+    local take, used = 0, 0
+    for i = #cbuf, 1, -1 do
+        if take >= 3 or used + #cbuf[i] > budget then
+            break
+        end
+        used += #cbuf[i]
+        take += 1
+    end
+    local csize = size * 0.85
+    for i = #cbuf - take + 1, #cbuf do
+        text(cbuf[i], x + pad, ly, csize, if i == #cbuf then C_TERM else C_DIM, nil, nil, inner)
+        ly += csize * 1.4
+    end
     if r1_ok then
         F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_dpad_right", "/ R1 run", "btn_b", "exit" }, C_DIM)
     else
@@ -3891,4 +3973,4 @@ vise.on_unload(function()
     end
 end)
 
-vise.log(TAG .. "ready (v53); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v54); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
