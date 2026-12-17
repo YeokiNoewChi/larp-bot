@@ -6,7 +6,7 @@ tracker off instead of driving to a spray shop.
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.2.2 beta**: more questions for the AI shown as cipher, costs for thinking, five more
+> is **1.2.3 beta**: a fuller start-up screen, more questions for the AI shown as cipher, costs for thinking, five more
 > settings with a low power mode, and a 5G UC signal line. It passes the script checks and loads
 > in the game, and has had very little play. If you want the tried one, take 1.2.0. Everything
 > marked *(beta)* below is not in 1.2.0.
@@ -45,6 +45,10 @@ few seconds to leave room for the log.
 
 On start-up the app replays a few "previous chats" in an admin window and fills a loading bar.
 The mascot on the loading screen is a different one each time.
+
+*(beta)* The start-up log fills the display down to the bot. Its lines come at an uneven pace,
+some in bursts and some slowly, and two or three of them each time load a script or launch
+something, counting up a percentage while they work.
 
 ![The loading screen: an admin boot log, the loading bar and the mascot](media/loading.jpg)
 

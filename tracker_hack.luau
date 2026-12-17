@@ -707,6 +707,13 @@ end
 -- The start-up shell is as long as the memory is short: 4 seconds with all of
 -- it free, 10 seconds at a quarter (what a brute force leaves) or less. With
 -- the processor and the memory both at 100 it is a quick 2 seconds.
+-- what a start-up is seen to load or launch (two or three each time)
+F.BOOT_LOADS = {
+    "load script: sniff.lua", "load script: vpn_hop.sh", "load script: can_fuzz.py", "load script: plates.db", "launch: larpd",
+    "launch: police_scanner", "launch: ai core", "launch: leaf_proxy", "load model: larp-6.0.bin", "start service: stream.d",
+    "insmod can_raw.ko", "import keys: 4096 bit", "launch: mast_hop", "load script: ghost_sim.sh",
+}
+
 function F.boot_start()
     F.res_refresh()
     local fresh = F.full()
@@ -737,6 +744,30 @@ function F.boot_start()
             l = string.gsub(l, "{h}", F.hx(4))
             boot_lines[at + k] = l
         end
+    end
+    -- two or three of the lines load a script or launch something, and take their time
+    F.boot_slow = {}
+    for _ = 1, math.random(2, 3) do
+        local i = math.random(5, math.max(5, #boot_lines - 2))
+        local l = boot_lines[i]
+        local c1 = if l ~= nil then string.sub(l, 1, 1) else "<"
+        if c1 ~= "<" and c1 ~= "*" and c1 ~= "!" and l ~= "tail chat.log" and string.sub(l, 1, 8) ~= "larpbot:" and string.sub(l, 1, 4) ~= "worm" then
+            boot_lines[i] = F.BOOT_LOADS[math.random(1, #F.BOOT_LOADS)]
+            F.boot_slow[i] = true
+        end
+    end
+    -- the pace: most lines at a walk, some in a burst, the loads slow; together they fill the start-up
+    local wt, sum = {}, 0.0
+    for i = 1, #boot_lines do
+        local v = if F.boot_slow[i] then 7 elseif math.random() < 0.3 then 0.3 else 1
+        wt[i] = v
+        sum += v
+    end
+    F.boot_at = {}
+    local acc = 0.0
+    for i = 1, #boot_lines do
+        F.boot_at[i] = acc / sum * BOOT_SECONDS * 0.96
+        acc += wt[i]
     end
     vise.log(string.format("%sstart-up shell: %.1f s with %d%% of the memory free", TAG, BOOT_SECONDS, math.floor(ram)))
 end
@@ -3310,16 +3341,27 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
     local pad = w * 0.05
     local size = h * 0.03
     local step = h * 0.047
-    local shown = math.min(#boot_lines, 1 + math.floor(boot_t / BOOT_LINE_EVERY))
-    local first, letters = shown, 0
-    while first > 1 and shown - first < BOOT_SHOWN - 1 and letters + #boot_lines[first - 1] < 230 do
-        first -= 1
-        letters += #boot_lines[first] + 2
+    -- each line comes at its own time (F.boot_at): bursts, a walk, and slow loads
+    local at = F.boot_at
+    local shown = 1
+    if at ~= nil then
+        while shown < #boot_lines and (at[shown + 1] or math.huge) <= boot_t do
+            shown += 1
+        end
+    else
+        shown = math.min(#boot_lines, 1 + math.floor(boot_t / BOOT_LINE_EVERY))
     end
     -- the window it runs in, then the lines; a small light on each one done
     Draw.clip(nil) -- the whole display: the window on its top edge, the bar near its bottom
     local ly = F.edge[1]
     ly += F.win_bar(x, ly, w, size * 0.85, "admin boot log") + size * 0.9
+    -- the log fills the display from here down to just above the bot on its bar
+    local rows = math.max(6, math.floor((F.edge[2] - h * 0.165 - ly) / step))
+    local first, letters = shown, 0
+    while first > 1 and shown - first < rows - 1 and letters + #boot_lines[first - 1] < 235 do
+        first -= 1
+        letters += #boot_lines[first] + 2
+    end
     for i = first, shown do
         local l = boot_lines[i]
         local c1 = string.sub(l, 1, 1)
@@ -3328,7 +3370,17 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
         elseif c1 == "<" or c1 == "*" or c1 == "!" or string.sub(l, 1, 8) == "larpbot:" or string.sub(l, 1, 4) == "worm" then
             text(l, x + pad, ly, size, C_CYAN, nil, nil, w - pad * 2)
         else
-            text((if i == shown then "# " else "$ ") .. l, x + pad, ly, size, C_TERM, nil, nil, w - pad * 3)
+            local tail = ""
+            if F.boot_slow ~= nil and F.boot_slow[i] then
+                -- a load counts up while it is the line being worked on
+                if i == shown and at ~= nil and i < #boot_lines then
+                    local span = math.max(0.01, (at[i + 1] or BOOT_SECONDS) - at[i])
+                    tail = string.format(" %d%%", math.floor(math.clamp((boot_t - at[i]) / span, 0, 1) * 100))
+                else
+                    tail = " ok"
+                end
+            end
+            text((if i == shown then "# " else "$ ") .. l .. tail, x + pad, ly, size, if tail ~= "" and i == shown then C_ORANGE else C_TERM, nil, nil, w - pad * 3)
             if i < shown then
                 Draw.rect(x + w - pad - size * 0.45, ly + size * 0.4, size * 0.4, size * 0.4, { C_TERM[1], C_TERM[2], C_TERM[3], 0.7 })
             end
@@ -5604,4 +5656,4 @@ vise.on_unload(function()
     end
 end)
 
-vise.log(TAG .. "ready (v93); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v94); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
