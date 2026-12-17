@@ -710,6 +710,7 @@ function F.boot_start()
     local fresh = F.full()
     BOOT_SECONDS = if fresh then 2.0 else 4 + 6 * math.clamp((100 - ram) / 75, 0, 1)
     boot_t = 0
+    F.boot_look = math.random(0, 329) -- which of its looks the bot wears for this start-up
     boot_lines = { "ifruit shell v6.0", "login: root", string.format("mem %d%% free", math.floor(ram)) }
     if fresh then
         table.insert(boot_lines, "chips cool: fast boot")
@@ -718,6 +719,20 @@ function F.boot_start()
         table.insert(boot_lines, F.shell_line())
     end
     boot_lines[#boot_lines] = "./larpbot --run"
+    -- a few lines of the last session's channel, read back late in the start-up
+    local chat = F.CHATS[math.random(1, #F.CHATS)]
+    local at = math.floor(BOOT_SECONDS * 0.55 / BOOT_LINE_EVERY)
+    if chat ~= nil and at >= 4 and at + 4 < #boot_lines then
+        local stems = { "n0va", "lb_", "gh0stpkt", "leaf_", "r00tkid" }
+        local who = stems[math.random(1, #stems)] .. tostring(math.random(11, 99))
+        boot_lines[at] = "tail chat.log"
+        for k = 1, math.min(3, #chat.lines) do
+            local l = string.gsub(chat.lines[k], "{u}", who)
+            l = string.gsub(l, "{a}", "leonida")
+            l = string.gsub(l, "{h}", F.hx(4))
+            boot_lines[at + k] = l
+        end
+    end
     vise.log(string.format("%sstart-up shell: %.1f s with %d%% of the memory free", TAG, BOOT_SECONDS, math.floor(ram)))
 end
 -- After a second failed try the phone overheats and the app is shut out for a
@@ -1756,8 +1771,467 @@ function F.auto_ok(): boolean
     return d ~= F.auto_day
 end
 
+-- Leonida Exchange takeover. When that mod's script runs beside this one (the
+-- copy with the autopilot offers "leonida.autopilot"), the menu gains a last
+-- command that hands the stock exchange to the bot: it trades on its own with
+-- a quarter of the bank until told to stop. A grown bot trades harder:
+-- x2 leverage, x5 from 150% and x10 at 200%.
+F.lx = { has = false, on = false, at = -10.0, calls = 0 }
+
+function F.lx_call(what: string, lev: number?, budget: number?): any
+    local ex = (vise :: any).exports
+    if type(ex) ~= "table" or type(ex.call) ~= "function" then
+        return nil
+    end
+    local ok, st = pcall(ex.call, "leonida.autopilot", what, lev, budget)
+    return if ok and type(st) == "table" then st else nil
+end
+
+function F.lx_here(): boolean
+    -- asked again every 150 looks (a second or two with the menu up): this host has no clock
+    F.lx.calls += 1
+    local now = F.lx.calls / 75
+    if now - F.lx.at >= 2 then
+        F.lx.at = now
+        local ex = (vise :: any).exports
+        local ok, has = false, false
+        if type(ex) == "table" and type(ex.has) == "function" then
+            ok, has = pcall(ex.has, "leonida.autopilot")
+        end
+        F.lx.has = ok and has == true
+        if F.lx.has then
+            local st = F.lx_call("status")
+            F.lx.on = st ~= nil and st.on == true
+        end
+    end
+    return F.lx.has
+end
+
+-- The menu's commands in order: the six every bot has, hack car once it has
+-- grown, the exchange takeover when that mod runs, then the ai and settings.
+function F.row_ids(): { any }
+    local ids: { any } = { 1, 2, 3, 4, 5, 6 }
+    if F.cap() >= 125 then
+        table.insert(ids, 7)
+    end
+    if F.lx_here() then
+        table.insert(ids, "lx")
+    end
+    table.insert(ids, "ask")
+    table.insert(ids, "set")
+    return ids
+end
+
 function F.rows_n(): number
-    return if F.cap() >= 125 then #ROWS_HOME else #ROWS_HOME - 1
+    return #F.row_ids()
+end
+
+F.ROW_WORDS = { lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
+F.menu = { top = 1, hint_t = 0.0 } -- the first command in view; how long the menu has been up
+
+function F.row_label(rows: { string }, i: number): string
+    local id = F.row_ids()[i]
+    if type(id) == "number" then
+        return rows[id]
+    end
+    local wd = F.ROW_WORDS[id]
+    if wd == nil then
+        return "?"
+    end
+    local words = if rows == ROWS_TERM then wd[1] else wd[2]
+    if id == "lx" and F.lx.on then
+        words ..= " [on]"
+    end
+    return words
+end
+
+-- Seven commands are in view at a time; the list moves with the one picked.
+function F.row_window(rows: number): (number, number)
+    local top = F.menu.top
+    if selected < top then
+        top = selected
+    elseif selected > top + 6 then
+        top = selected - 6
+    end
+    top = math.clamp(top, 1, math.max(1, rows - 6))
+    F.menu.top = top
+    return top, math.min(rows, top + 6)
+end
+
+function F.lx_pick()
+    local st = F.lx_call("status")
+    local stake = F.BANK[F.opt("bank")] or 25
+    if st == nil then
+        home_note = "exchange not answering"
+    elseif st.on == true then
+        st = F.lx_call("off")
+        home_note = string.format("bot out: $%d made in all", if st ~= nil and type(st.profit) == "number" then st.profit else 0)
+    elseif st.ready ~= true then
+        home_note = "no bank account to trade"
+    elseif F.low_power() then
+        home_note = "not enough cpu / ram" -- little memory, fewer tricks
+    else
+        local lev = if F.cap() >= 200 then 10 elseif F.cap() >= 150 then 5 else 2
+        st = F.lx_call("on", lev, stake)
+        home_note = if st ~= nil and st.on == true then string.format("bot trading: x%d, %d%% bank", lev, stake) else "exchange said no"
+    end
+    F.lx.at = -1e9
+    vise.log(string.format("%sexchange takeover picked (ai %d): %s", TAG, F.cap(), home_note))
+end
+
+-- Settings, kept between sessions. Each: the stored name, the words on the
+-- row, and what the choices are called.
+F.SET = {
+    { key = "chat", label = "channel chatter", names = { "off", "normal", "busy" }, first = 2 },
+    { key = "log", label = "admin log", names = { "off", "on" }, first = 2 },
+    { key = "bank", label = "takeover stake", names = { "10%", "25%", "50%" }, first = 2 },
+    { key = "door", label = "hack car prompt", names = { "off", "on" }, first = 2 },
+}
+F.BANK = { 10, 25, 50 }
+F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the channel
+F.set = { sel = 1, val = {} }
+for _, st in ipairs(F.SET) do
+    local v = F.stored("set_" .. st.key)
+    F.set.val[st.key] = if v >= 1 and v <= #st.names then v else st.first
+end
+
+function F.opt(key: string): number
+    return F.set.val[key] or 1
+end
+
+function F.set_tick()
+    local g = F.set
+    if hit.back then
+        screen = "home"
+    elseif hit.up then
+        g.sel = if g.sel > 1 then g.sel - 1 else #F.SET
+    elseif hit.down then
+        g.sel = if g.sel < #F.SET then g.sel + 1 else 1
+    elseif hit.left or hit.right or hit.accept or hit.act then
+        local st = F.SET[g.sel]
+        local v = g.val[st.key]
+        if hit.left then
+            v = if v > 1 then v - 1 else #st.names
+        else
+            v = if v < #st.names then v + 1 else 1
+        end
+        g.val[st.key] = v
+        pcall(vise.storage.set, "set_" .. st.key, v)
+        if st.key == "bank" and F.lx.on then
+            F.lx_call("on", nil, F.BANK[v]) -- a running takeover takes the new stake at once
+        end
+        vise.log(string.format("%ssetting %s: %s", TAG, st.key, st.names[v]))
+    end
+end
+
+-- Ask the ai: three questions it answers from the map. Everything works from
+-- the game's own list of places. If the Leonida Exchange mod happens to be
+-- installed (optional, not part of this mod) its shop list (lib/lx_sites) is
+-- read for finer answers, a fuel question and a stock tip. Every answer that
+-- names a place puts the map waypoint on it.
+F.ask = { sel = 1, out = nil, t = 0.0, turn = 0 }
+-- the game's own kinds a score is picked from when there is no shop list
+F.SCORE_KINDS = {
+    { "pawn", "pawn shop", 2, "a gun on the owner" }, { "electronics", "electronics store", 2, "a gun, and a van helps" },
+    { "convenience", "convenience store", 2, "a gun on the clerk" }, { "shops", "shop", 1, "a gun on the clerk" },
+}
+-- what a listed shop is, how much is in it (1 to 3, the bot's guess) and what to bring
+F.SITE_WORDS = {
+    JWX = { "jewelry store", 3, "mask + something for the glass" }, ICE = { "icegem jewelry", 3, "mask + something for the glass" },
+    PNX = { "pawn shop", 2, "a gun on the owner" }, TCX = { "electronics store", 2, "a gun, and a van helps" },
+    CVX = { "convenience store", 2, "a gun on the clerk" }, TFS = { "24/7 till", 2, "a gun on the clerk" },
+    RON = { "gas station till", 1, "a gun on the clerk" }, LTD = { "gas station till", 1, "a gun on the clerk" },
+    XRO = { "gas station till", 1, "a gun on the clerk" }, GLO = { "gas station till", 1, "a gun on the clerk" },
+    RTX = { "corner shop", 1, "a gun on the clerk" }, CLX = { "clothes shop", 1, "a gun on the clerk" },
+    NOL = { "nola store", 1, "a gun on the clerk" }, FTU = { "tucci store", 2, "a gun on the clerk" },
+    FDX = { "food counter", 1, "a gun on the clerk" }, SIP = { "sipster", 1, "a gun on the clerk" },
+    POL = { "pollo diablo", 1, "a gun on the clerk" }, BSH = { "burger shot", 1, "a gun on the clerk" }, PWE = { "peewees", 1, "a gun on the clerk" },
+}
+F.TAKE = { 1, 2.2, 5 }
+F.TAKE_WORDS = { "small", "decent", "big" }
+F.FUEL = { FGX = "no-name fuel", XRO = "xero", MRX = "marina fuel", TFS = "24/7", RON = "ron", ARR = "arrow", GLO = "globe oil", LTD = "ltd" }
+-- kinds of place in the game's own list, the rarest first
+F.HIDDEN = { { "collectibles", "collectible" }, { "stunts", "stunt spot" }, { "stash", "stash" }, { "enterprises", "business" }, { "basketball", "street court" } }
+
+-- The third question changes each time it is asked. The fuel question and the
+-- stock tip are only offered when the optional exchange mod is there.
+function F.ask_q3(): { { string } }
+    local q = { { "nearest cash machine?", "atm" }, { "nearest pawn shop?", "pawn" }, { "nearest tech shop?", "tech" } }
+    if F.sites() then
+        table.insert(q, 1, { "where do i fuel up?", "fuel" })
+        if F.lx.has then
+            table.insert(q, { "what stock do i short?", "short" })
+        end
+    end
+    return q
+end
+
+function F.ask_questions(): { string }
+    local q = F.ask_q3()
+    return { "best score near me?", "anything hidden near me?", q[F.ask.turn % #q + 1][1] }
+end
+
+function F.here(): (boolean, number, number, number)
+    local ok, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+    if not ok or ped == NO_HANDLE then
+        return false, 0, 0, 0
+    end
+    local okc, px, py, pz = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, false)
+    if not okc or type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then
+        return false, 0, 0, 0
+    end
+    return true, px, py, pz
+end
+
+function F.compass(dx: number, dy: number): string
+    local a = math.deg(math.atan2(dx, dy)) % 360 -- 0 north, 90 east
+    local names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
+    return names[math.floor((a + 22.5) % 360 / 45) + 1]
+end
+
+function F.mark(x: number, y: number, z: number): boolean
+    local okw = call("HUD::_SET_NEW_WAYPOINT_AT_COORD", "f32,f32,f32,i32->", x, y, z, 0)
+    return okw == true
+end
+
+function F.sites(): any
+    if F.site_list == nil then
+        local oks, list = pcall(require, "lx_sites")
+        F.site_list = if oks and type(list) == "table" then list else false
+    end
+    return F.site_list
+end
+
+-- The nearest place of one of the game's kinds: its spot and how far, or nil.
+function F.place(kind: string, px: number, py: number, pz: number, reach: number): (number?, number?, number?, number?)
+    local okl, loc = call("MISC::_FIND_CLOSEST_LOCATION_OF_TYPE", "v3,f32,u32->u32", px, py, pz, reach, vise.joaat(kind))
+    if not okl or type(loc) ~= "number" or loc == 0 then
+        return nil
+    end
+    local okb, bx, by, bz = call("MISC::_GET_LOCATION_BLIP_COORDS", "u32,i32->v3", loc, 0)
+    if not okb or type(bx) ~= "number" or type(by) ~= "number" or type(bz) ~= "number" or (bx == 0 and by == 0) then
+        return nil
+    end
+    return bx, by, bz, math.sqrt((px - bx) ^ 2 + (py - by) ^ 2)
+end
+
+function F.ask_way(lines: { Line }, x: number, y: number, z: number)
+    table.insert(lines, if F.mark(x, y, z) then F.L("> waypoint set", "green") else F.L("> gps would not take it", "red"))
+end
+
+-- The nearest place of one kind, named and marked.
+function F.ask_near(lines: { Line }, kind: string, word: string, px: number, py: number, pz: number)
+    local bx, by, bz, d = F.place(kind, px, py, pz, 5000.0)
+    vise.log(string.format("%sask %s: %s", TAG, kind, if d ~= nil then tostring(math.floor(d)) .. " m" else "none"))
+    if bx == nil or by == nil or bz == nil or d == nil then
+        table.insert(lines, F.L("> no " .. word .. " in 5 km", "orange"))
+        return
+    end
+    table.insert(lines, F.L(string.format("> %s %d m %s", word, math.floor(d), F.compass(bx - px, by - py)), "green"))
+    F.ask_way(lines, bx, by, bz)
+end
+
+-- The best score from the game's own places: the nearest of each kind, weighed
+-- by what is likely in it against how far it is.
+function F.ask_score_game(lines: { Line }, px: number, py: number, pz: number)
+    local best, bs, bd, bx, by, bz = nil, -1.0, 0.0, 0.0, 0.0, 0.0
+    local seen = 0
+    for _, k in ipairs(F.SCORE_KINDS) do
+        local x, y, z, d = F.place(k[1], px, py, pz, 4000.0)
+        if x ~= nil and y ~= nil and z ~= nil and d ~= nil then
+            seen += 1
+            local sc = F.TAKE[k[3]] / (1 + d / 600)
+            if sc > bs then
+                best, bs, bd, bx, by, bz = k, sc, d, x, y, z
+            end
+        end
+    end
+    table.insert(lines, F.L(string.format("> %d places weighed", seen), "term"))
+    if best == nil then
+        table.insert(lines, F.L("> nothing worth it within 4 km", "orange"))
+        return
+    end
+    table.insert(lines, F.L("> best: " .. best[2], "green"))
+    table.insert(lines, F.L(string.format("> %d m %s", math.floor(bd), F.compass(bx - px, by - py)), "term"))
+    table.insert(lines, F.L("> take: " .. F.TAKE_WORDS[best[3]] .. " (my guess)", "term"))
+    table.insert(lines, F.L("> bring: " .. best[4], "term"))
+    F.ask_way(lines, bx, by, bz)
+    vise.log(string.format("%sask score: %s at %.0f, %.0f (%d m)", TAG, best[1], bx, by, math.floor(bd)))
+end
+
+function F.ask_score(lines: { Line }, px: number, py: number, pz: number)
+    local sites = F.sites()
+    if not sites then
+        F.ask_score_game(lines, px, py, pz)
+        return
+    end
+    local best, bs, bd = nil, -1.0, 0.0
+    for _, st in ipairs(sites) do
+        local wd = F.SITE_WORDS[st[3]]
+        if wd ~= nil and st[4] ~= "pump" then
+            local d = math.sqrt((st[1] - px) ^ 2 + (st[2] - py) ^ 2)
+            if d <= 4000 then
+                local sc = F.TAKE[wd[2]] * (if st[4] == "till" then 1.2 else 1) / (1 + d / 600)
+                if sc > bs then
+                    best, bs, bd = st, sc, d
+                end
+            end
+        end
+    end
+    table.insert(lines, F.L(string.format("> %d places weighed", #sites), "term"))
+    if best == nil then
+        table.insert(lines, F.L("> nothing worth it within 4 km", "orange"))
+        return
+    end
+    local wd = F.SITE_WORDS[best[3]]
+    table.insert(lines, F.L("> best: " .. wd[1], "green"))
+    table.insert(lines, F.L(string.format("> %d m %s, %s", math.floor(bd), F.compass(best[1] - px, best[2] - py), string.lower(tostring(best[5]))), "term"))
+    table.insert(lines, F.L("> take: " .. F.TAKE_WORDS[wd[2]] .. " (my guess)", "term"))
+    table.insert(lines, F.L("> bring: " .. wd[3], "term"))
+    if F.lx.has then
+        table.insert(lines, F.L("> tip: short " .. tostring(best[3]) .. " first", "term"))
+    end
+    F.ask_way(lines, best[1], best[2], pz)
+    vise.log(string.format("%sask score: %s %s at %.0f, %.0f (%d m)", TAG, tostring(best[3]), tostring(best[4]), best[1], best[2], math.floor(bd)))
+end
+
+function F.ask_fuel(lines: { Line }, px: number, py: number, pz: number)
+    local sites = F.sites()
+    local best, bd = nil, math.huge
+    if sites then
+        for _, st in ipairs(sites) do
+            if st[4] == "pump" then
+                local d = math.sqrt((st[1] - px) ^ 2 + (st[2] - py) ^ 2)
+                if d < bd then
+                    best, bd = st, d
+                end
+            end
+        end
+    end
+    if best == nil then
+        table.insert(lines, F.L("> no pump map on this phone", "orange"))
+        return
+    end
+    table.insert(lines, F.L("> pump: " .. (F.FUEL[best[3]] or "fuel"), "green"))
+    table.insert(lines, F.L(string.format("> %d m %s, %s", math.floor(bd), F.compass(best[1] - px, best[2] - py), string.lower(tostring(best[5]))), "term"))
+    F.ask_way(lines, best[1], best[2], pz)
+end
+
+function F.ask_hidden(lines: { Line }, px: number, py: number, pz: number): boolean
+    local seen = {}
+    for _, kind in ipairs(F.HIDDEN) do
+        local bx, by, bz, d = F.place(kind[1], px, py, pz, 3000.0)
+        table.insert(seen, kind[1] .. "=" .. (if d ~= nil then tostring(math.floor(d)) else "none"))
+        if bx ~= nil and by ~= nil and bz ~= nil and d ~= nil then
+            table.insert(lines, F.L("> signal: " .. kind[2], "green"))
+            table.insert(lines, F.L(string.format("> %d m %s", math.floor(d), F.compass(bx - px, by - py)), "term"))
+            F.ask_way(lines, bx, by, bz)
+            vise.log(TAG .. "ask hidden: " .. table.concat(seen, " "))
+            return true
+        end
+    end
+    vise.log(TAG .. "ask hidden: " .. table.concat(seen, " "))
+    table.insert(lines, F.L("> nothing hidden within 3 km", "orange"))
+    return false
+end
+
+function F.ask_atm(lines: { Line }, px: number, py: number, pz: number)
+    local bx, by, bz, d = F.place("atms", px, py, pz, 5000.0)
+    vise.log(string.format("%sask atm: %s", TAG, if d ~= nil then tostring(math.floor(d)) .. " m" else "none"))
+    if bx == nil or by == nil or bz == nil or d == nil then
+        table.insert(lines, F.L("> no cash machine in 5 km", "orange"))
+        return
+    end
+    table.insert(lines, F.L(string.format("> atm %d m %s", math.floor(d), F.compass(bx - px, by - py)), "green"))
+    F.ask_way(lines, bx, by, bz)
+end
+
+function F.ask_short(lines: { Line }, px: number, py: number)
+    local sites = F.sites()
+    if not sites or not F.lx.has then
+        table.insert(lines, F.L("> no exchange on this phone", "orange"))
+        return
+    end
+    local best, bd = nil, math.huge
+    for _, st in ipairs(sites) do
+        if F.SITE_WORDS[st[3]] ~= nil and st[4] ~= "pump" then
+            local d = math.sqrt((st[1] - px) ^ 2 + (st[2] - py) ^ 2)
+            if d < bd then
+                best, bd = st, d
+            end
+        end
+    end
+    if best == nil then
+        table.insert(lines, F.L("> nothing listed near you", "orange"))
+        return
+    end
+    table.insert(lines, F.L(string.format("> %s, %d m: %s", F.SITE_WORDS[best[3]][1], math.floor(bd), tostring(best[3])), "green"))
+    table.insert(lines, F.L("> short " .. tostring(best[3]) .. ", then rob it", "term"))
+    table.insert(lines, F.L("> the news drops it 5 to 20%", "term"))
+    table.insert(lines, F.L("> close the short, keep both", "term"))
+end
+
+function F.ask_run(i: number)
+    local a = F.ask
+    local qs = F.ask_questions()
+    local lines: { Line } = { F.L("$ ask \"" .. qs[i] .. "\"", "term") }
+    F.res_refresh()
+    if F.low_power() then
+        -- little memory, fewer tricks
+        table.insert(lines, F.L("> not enough cpu / ram to think", "orange"))
+        table.insert(lines, F.L("> defrag, reformat or a tech shop", "term"))
+    else
+        local ok, px, py, pz = F.here()
+        if not ok then
+            table.insert(lines, F.L("> no gps fix", "red"))
+        elseif i == 1 then
+            F.ask_score(lines, px, py, pz)
+        elseif i == 2 then
+            if not F.ask_hidden(lines, px, py, pz) then
+                table.insert(lines, F.L("> but while you are here:", "term"))
+                if F.sites() then
+                    F.ask_fuel(lines, px, py, pz)
+                else
+                    F.ask_atm(lines, px, py, pz)
+                end
+            end
+        else
+            local q = F.ask_q3()
+            local which = q[a.turn % #q + 1][2]
+            if which == "fuel" then
+                F.ask_fuel(lines, px, py, pz)
+            elseif which == "atm" then
+                F.ask_atm(lines, px, py, pz)
+            elseif which == "pawn" then
+                F.ask_near(lines, "pawn", "pawn shop", px, py, pz)
+            elseif which == "tech" then
+                F.ask_near(lines, "electronics", "tech shop", px, py, pz)
+            else
+                F.ask_short(lines, px, py)
+            end
+            a.turn += 1
+        end
+    end
+    a.out, a.t = lines, 0.0
+    vise.log(string.format("%sask %d (%s): %d lines", TAG, i, qs[i], #lines))
+end
+
+function F.ask_tick(dt: number)
+    local a = F.ask
+    if a.out ~= nil then
+        a.t += dt
+        if hit.back or ((hit.accept or hit.right or hit.act) and a.t > #a.out * 0.25) then
+            a.out = nil
+        end
+    elseif hit.back then
+        screen = "home"
+    elseif hit.up then
+        a.sel = if a.sel > 1 then a.sel - 1 else 3
+    elseif hit.down then
+        a.sel = if a.sel < 3 then a.sel + 1 else 1
+    elseif hit.accept or hit.right or hit.act then
+        F.ask_run(a.sel)
+    end
 end
 
 -- What hack car does to the car, for the menu command and the prompt alike.
@@ -1949,7 +2423,7 @@ function F.car_prompt(dt: number)
             vise.log(string.format("%shack car prompt: ai %d (needs 125), free today %s, low power %s", TAG, F.cap(), tostring(F.auto_ok()), tostring(F.low_power())))
         end
         local want = nil
-        if F.cap() >= 125 and F.auto_ok() and not F.low_power() and not visible and not F.phone_out and lock_left <= 0 and F.current_vehicle() == nil then
+        if F.cap() >= 125 and F.opt("door") == 2 and F.auto_ok() and not F.low_power() and not visible and not F.phone_out and lock_left <= 0 and F.current_vehicle() == nil then
             local ok, ped = call("PLAYER::PLAYER_PED_ID", "->h")
             -- not in a cinematic camera, and not once the player is on the way in
             local o1, cine = call("CAMERA::IS_CINEMATIC_CAM_RENDERING", "->b")
@@ -2169,6 +2643,20 @@ end
 
 function F.home_pick()
     home_note = ""
+    local id = F.row_ids()[selected]
+    if id == "lx" then
+        F.lx_pick()
+        return
+    elseif id == "ask" then
+        F.ask.out, F.ask.sel = nil, 1
+        screen = "ask"
+        return
+    elseif id == "set" then
+        screen = "set"
+        return
+    elseif type(id) ~= "number" then
+        return
+    end
     if selected == 5 then
         F.defrag_start()
         return
@@ -2669,6 +3157,54 @@ function F.draw_console(x: number, y: number, w: number, h: number, lines: { Lin
     return ly
 end
 
+-- A window's title bar with the three buttons of a desktop window (for
+-- show): the bar, the title, a dash, two stacked squares and a cross.
+-- Returns its height.
+function F.win_bar(x: number, ty: number, wdt: number, csize: number, title: string): number
+    local th = csize * 1.3
+    Draw.rect(x, ty, wdt, th, { C_TERM[1], C_TERM[2], C_TERM[3], 0.16 })
+    text(title, x + csize * 0.5, ty + th * 0.16, csize * 0.82, C_TERM, nil, nil, wdt * 0.7)
+    local bs = th * 0.5
+    local bx = x + wdt - bs * 1.6
+    local bcy = ty + th * 0.5
+    local edge = { 235, 245, 240, 0.95 }
+    text("x", bx, ty + th * 0.1, csize * 0.85, edge, nil, nil, bs * 2)
+    bx -= bs * 2.2
+    local sy = bcy - bs / 2
+    local d = bs * 0.28 -- how far the back square stands out
+    local fs = bs - d -- the front square
+    Draw.rect(bx, sy + d, fs, 1.5, edge)
+    Draw.rect(bx, sy + bs - 1.5, fs, 1.5, edge)
+    Draw.rect(bx, sy + d, 1.5, fs, edge)
+    Draw.rect(bx + fs - 1.5, sy + d, 1.5, fs, edge)
+    Draw.rect(bx + d, sy, fs, 1.5, edge) -- the back square: only its top and right show
+    Draw.rect(bx + bs - 1.5, sy, 1.5, fs, edge)
+    bx -= bs * 2.2
+    Draw.rect(bx, bcy - 0.75, bs, 1.5, edge)
+    return th
+end
+
+-- The bot's own logo, small, at the start of a line: the app picture (orange
+-- bot with its leaf on black); a drawn face in the same colours if that
+-- fails. Returns the x where the words go on.
+function F.bot_logo(cx: number, ly: number, csize: number): number
+    local m = csize / 6
+    local isz = csize * 1.7
+    local shown = false
+    if icon_key ~= nil then
+        local okp, drawn = pcall(Draw.image, { key = icon_key, name = "icon" }, cx - m * 1.2, ly + csize * 0.55 - isz / 2, isz, isz)
+        shown = okp and drawn ~= false
+    end
+    if not shown then
+        local fy = ly + m * 0.6
+        Draw.rect(cx, fy + m * 1.4, m * 6, m * 3.8, C_BODY)
+        Draw.rect(cx + m * 1.2, fy + m * 2.4, m * 1.1, m * 1.3, C_INK)
+        Draw.rect(cx + m * 3.7, fy + m * 2.4, m * 1.1, m * 1.3, C_INK)
+        Draw.rect(cx + m * 2.9, fy, m * 2.2, m * 1.1, C_LEAF)
+    end
+    return cx + m * 9.5
+end
+
 function F.draw_boot(x: number, y: number, w: number, h: number)
     local pad = w * 0.05
     local size = h * 0.03
@@ -2679,9 +3215,23 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
         first -= 1
         letters += #boot_lines[first] + 2
     end
-    local ly = y + h * 0.04
+    -- the window it runs in, then the lines; a small light on each one done
+    Draw.clip(nil) -- the whole display: the window on its top edge, the bar near its bottom
+    local ly = F.edge[1]
+    ly += F.win_bar(x, ly, w, size * 0.85, "admin boot log") + size * 0.9
     for i = first, shown do
-        text((if i == shown then "# " else "$ ") .. boot_lines[i], x + pad, ly, size, C_TERM, nil, nil, w - pad * 2)
+        local l = boot_lines[i]
+        local c1 = string.sub(l, 1, 1)
+        if string.sub(l, 1, 6) == "<you> " then
+            text(string.sub(l, 7), F.bot_logo(x + pad, ly, size), ly, size, C_TERM, nil, nil, w - pad * 4)
+        elseif c1 == "<" or c1 == "*" or c1 == "!" or string.sub(l, 1, 8) == "larpbot:" or string.sub(l, 1, 4) == "worm" then
+            text(l, x + pad, ly, size, C_CYAN, nil, nil, w - pad * 2)
+        else
+            text((if i == shown then "# " else "$ ") .. l, x + pad, ly, size, C_TERM, nil, nil, w - pad * 3)
+            if i < shown then
+                Draw.rect(x + w - pad - size * 0.45, ly + size * 0.4, size * 0.4, size * 0.4, { C_TERM[1], C_TERM[2], C_TERM[3], 0.7 })
+            end
+        end
         ly += step
     end
     if blink < 0.5 then
@@ -2690,12 +3240,27 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
     -- a progress line along the bottom, the bot walking it: slow and grey on
     -- little memory
     local done = math.min(1, boot_t / BOOT_SECONDS)
-    local by = y + h * 0.93
-    Draw.rect(x + pad, by, w - pad * 2, h * 0.008, { 255, 255, 255, 0.1 })
-    Draw.rect(x + pad, by, (w - pad * 2) * done, h * 0.008, C_TERM)
+    local by = F.edge[2] - h * 0.065
+    -- the bar in twenty-four blocks, lit one by one, and the count beside the memory
+    local seg = (w - pad * 2) / 24
+    local lit = math.floor(done * 24 + 0.001)
+    for k = 1, 24 do
+        Draw.rect(x + pad + (k - 1) * seg, by, seg - 2, h * 0.012, if k <= lit then C_TERM else { 255, 255, 255, 0.1 })
+    end
+    text(string.format("%d%%", math.floor(done * 100)), x + w - pad, by + h * 0.02, size * 0.85, C_TERM, nil, "right")
     -- why it takes as long as it does, where it stays in view
     text(string.format("mem %d%% free", math.floor(ram)), x + pad, by + h * 0.02, size * 0.85, C_DIM, nil, nil, w - pad * 2)
     local col, P = F.mood(if ram < LOW then "low" else "work")
+    if ram >= LOW then
+        -- a different bot each start-up: one of sixty-six faces and arm poses, in five shades
+        local look = F.boot_look or 0
+        P = F.pose_new()
+        P.eyes = F.LOOK_EYES[look % #F.LOOK_EYES + 1]
+        P.arms = F.LOOK_ARMS[look % #F.LOOK_ARMS + 1]
+        P.limbs = look % 2 == 0
+        P.mouth = if look % 3 == 0 then 0.5 + 0.5 * math.abs(math.sin(anim_t * 6)) else nil
+        col = F.LOOK_TINTS[look % #F.LOOK_TINTS + 1]
+    end
     local u = h * 0.009
     F.draw_mascot(x + pad + u + (w - pad * 2 - u * 9) * done, by - u * 6, u, P, col)
 end
@@ -2746,11 +3311,11 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
     ly += step * 1.7
     -- the commands
     local rsize = size * 1.15
+    local hrows = F.rows_n()
     local rstep = rsize * 1.75
-    for i, label in ipairs(ROWS_HOME) do
-        if i > F.rows_n() then
-            break
-        end
+    local htop, hbottom = F.row_window(hrows)
+    for i = htop, hbottom do
+        local label = F.row_label(ROWS_HOME, i)
         local on = i == selected
         if on then
             Draw.rect(x + pad * 0.5, ly - rsize * 0.3, w - pad, rsize * 1.6, C_PINK)
@@ -3481,14 +4046,14 @@ function F.cop_step()
         c.next -= dt
         if c.next <= 0 then
             c.next = 0.3 + math.random() * 0.5
-            table.insert(c.buf, F.cop_line())
+            table.insert(c.buf, "$ " .. F.cop_line())
         end
         c.roll_in -= dt
         if c.roll_in <= 0 then
             c.roll_in = 60.0
             -- one chance in four a minute that somebody is on the channel;
             -- the officer is about one in sixteen of those
-            if math.random() < 0.25 then
+            if math.random() < (F.CHAT_ODDS[F.opt("chat")] or 0.25) then
                 F.cop_chat("by chance")
             end
         end
@@ -3496,6 +4061,369 @@ function F.cop_step()
     while #c.buf > 3 do
         table.remove(c.buf, 1)
     end
+end
+
+-- The ai and settings screens use the whole display: the title bar sits on
+-- its top edge and the button line near its bottom (F.edge, set per frame).
+F.edge = { 0, 0 }
+F.LOOK_EYES = { "auto", "wide", "left", "right", "up", "down", "happy", "sleepy", "angry", "wink", "closed" }
+F.LOOK_ARMS = { 0, 1, -1, 2, 3, 4 }
+F.LOOK_TINTS = { { 218, 119, 86, 1 }, { 232, 150, 70, 1 }, { 226, 96, 110, 1 }, { 240, 180, 90, 1 }, { 200, 110, 160, 1 } }
+
+function F.draw_ask(x: number, y: number, w: number, h: number)
+    local pad = w * 0.05
+    local inner = w - pad * 2
+    local size = h * 0.03
+    local a = F.ask
+    Draw.clip(nil)
+    local top, bottom = F.edge[1], F.edge[2]
+    local th = F.win_bar(x, top, w, size * 0.85, "larp ai")
+    if a.out ~= nil then
+        F.draw_console(x, top + th - h * 0.02, w, h, a.out, a.t, 0.25)
+        F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_b", "back" }, C_DIM)
+        return
+    end
+    -- the bot, big, and never the same for long: eleven faces by six arm
+    -- poses is sixty-six looks, in five shades
+    local low = F.low_power()
+    local look = math.floor(anim_t / 2.2)
+    local col, P = F.mood(if low then "low" else "idle")
+    if not low then
+        P = F.pose_new()
+        P.eyes = F.LOOK_EYES[look % #F.LOOK_EYES + 1]
+        P.arms = F.LOOK_ARMS[look % #F.LOOK_ARMS + 1]
+        P.limbs = look % 4 == 0
+        P.mouth = if look % 3 == 0 then 0.5 + 0.5 * math.abs(math.sin(anim_t * 6)) else nil
+        col = F.LOOK_TINTS[look % #F.LOOK_TINTS + 1]
+    end
+    local u = h * 0.021
+    local by = top + th + u * 4.2
+    F.draw_mascot(x + pad + u * 3, by, u, P, col)
+    text("ask me.", x + pad + u * 14.5, by + u * 0.4, size * 1.25, C_TERM, nil, nil, inner * 0.6)
+    text("i know this map", x + pad + u * 14.5, by + u * 0.4 + size * 1.8, size * 0.95, C_DIM, nil, nil, inner * 0.6)
+    local ly = by + u * 9.5
+    for i, q in ipairs(F.ask_questions()) do
+        local on = i == a.sel
+        if on then
+            Draw.rect(x + pad * 0.5, ly - size * 0.1, w - pad, size * 1.25, C_TERM)
+        end
+        text((if on then "> " else "  ") .. q, x + pad, ly, size, if on then C_INK else C_TERM, nil, nil, inner)
+        ly += size * 2.0
+    end
+    if low then
+        ly += size * 0.5
+        text("! low cpu / ram: it cannot think", x + pad, ly, size * 0.9, C_ORANGE, nil, nil, inner)
+    end
+    F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_right", "ask", "btn_b", "back" }, C_DIM)
+end
+
+-- Under the settings: the bot against its evil twin. Each has its own
+-- shape: the good one orange with its leaf, a halo and a green blade; the
+-- evil one purple with horns, red slit eyes, teeth, a dead leaf and a red
+-- blade. They walk in, the blades meet in sparks, one is thrown back (they
+-- in one of twelve ways), and each has four lives on a bar. All movement
+-- runs on sines of the clock, so it stays smooth at any frame rate.
+-- (twelve different rounds, see F.draw_duel)
+F.duel = { round = -1, g = 4, e = 4 }
+-- who loses a life in each kind of round: 1 the good one, 2 the evil one, 3 both, 0 nobody
+F.DUEL_COST = { [0] = 2, 1, 0, 2, 0, 2, 0, 2, 2, 1, 3, 0 }
+
+function F.duel_tint(c: any, a: number): any
+    return if a >= 1 then c else { c[1], c[2], c[3], (c[4] or 1) * a }
+end
+
+-- The good one, facing right. bx, top: its body's top left when standing; sq
+-- squashes it (the feet stay down), a fades it.
+function F.duel_good(bx: number, top: number, u: number, sq: number, a: number, st: number, lift: number, reach: number, glow: number)
+    local T = F.duel_tint
+    local y = top + u * 4.4 * (1 - sq)
+    Draw.rect(bx + u * (1.5 - glow), y - u * (3.6 + glow), u * (4 + glow * 2), u * 0.5, T({ 255, 236, 140, 0.9 }, a)) -- halo
+    Draw.rect(bx + u * 3.2, y - u * 1.6, u * 0.6, u * 1.6, T(C_LEAF, a)) -- stem
+    Draw.rect(bx + u * 3.6, y - u * 2.5, u * 2.3, u * 1.0, T(C_LEAF, a)) -- leaf
+    Draw.rect(bx, y, u * 7, u * 4.4 * sq, T(C_BODY, a))
+    Draw.rect(bx + u * 2.4, y + u * 1.3 * sq, u, u * 1.4 * sq, T(C_INK, a))
+    Draw.rect(bx + u * 5.1, y + u * 1.3 * sq, u, u * 1.4 * sq, T(C_INK, a))
+    Draw.rect(bx + u * 3.2, y + u * 3.2 * sq, u * 1.9, u * 0.4, T(C_INK, a)) -- a calm mouth
+    Draw.rect(bx + u * 1.2, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.8 else 1.2), T(C_BODY, a))
+    Draw.rect(bx + u * 4.7, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.2 else 1.8), T(C_BODY, a))
+    Draw.rect(bx + u * 7, y + u * 1.8 * sq - lift * 0.5, u * 1.2, u * 1.1, T(C_BODY, a)) -- arm
+    Draw.rect(bx + u * 8.2, y + u * 2.0 * sq - lift, reach, u * 0.6, T({ 160, 255, 170, 1 }, a)) -- leaf blade
+end
+
+-- The evil one. face -1: blade to the left (the usual); 1: to the right.
+-- flash turns it white for a moment (it was hit).
+function F.duel_evil(bx: number, top: number, u: number, sq: number, a: number, st: number, lift: number, reach: number, flash: number, face: number)
+    local T = F.duel_tint
+    local EVIL = if flash > 0.5 then { 245, 235, 255, 1 } else { 104, 40, 150, 1 }
+    local HOT = { 255, 60, 50, 1 }
+    local DARK = { 26, 8, 36, 1 }
+    local DEAD = { 84, 84, 84, 1 }
+    local y = top + u * 4.4 * (1 - sq)
+    Draw.rect(bx + u * 0.3, y - u * 1.5, u * 1.0, u * 1.5, T(EVIL, a)) -- horns
+    Draw.rect(bx + u * 5.7, y - u * 1.5, u * 1.0, u * 1.5, T(EVIL, a))
+    Draw.rect(bx - u * 0.1, y - u * 2.2, u * 0.8, u * 0.8, T(HOT, a)) -- their tips
+    Draw.rect(bx + u * 6.3, y - u * 2.2, u * 0.8, u * 0.8, T(HOT, a))
+    Draw.rect(bx + u * 3.2, y - u * 1.0, u * 0.6, u * 1.0, T(DEAD, a)) -- what is left of its leaf
+    Draw.rect(bx + u * 1.6, y - u * 1.1, u * 1.8, u * 0.6, T(DEAD, a))
+    Draw.rect(bx, y, u * 7, u * 4.4 * sq, T(EVIL, a))
+    Draw.rect(bx + u * 0.7, y + u * 0.8 * sq, u * 1.9, u * 0.45, T(DARK, a)) -- brows
+    Draw.rect(bx + u * 3.5, y + u * 0.8 * sq, u * 1.9, u * 0.45, T(DARK, a))
+    Draw.rect(bx + u * 0.9, y + u * 1.4 * sq, u * 1.4, u * 0.8 * sq, T(HOT, a)) -- slit eyes
+    Draw.rect(bx + u * 3.7, y + u * 1.4 * sq, u * 1.4, u * 0.8 * sq, T(HOT, a))
+    Draw.rect(bx + u * 1.6, y + u * 2.9 * sq, u * 3.2, u * 1.0 * sq, T(DARK, a)) -- mouth
+    Draw.rect(bx + u * 2.0, y + u * 2.9 * sq, u * 0.6, u * 0.5 * sq, T({ 240, 240, 240, 1 }, a)) -- teeth
+    Draw.rect(bx + u * 3.2, y + u * 2.9 * sq, u * 0.6, u * 0.5 * sq, T({ 240, 240, 240, 1 }, a))
+    Draw.rect(bx + u * 1.2, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.2 else 1.8), T(EVIL, a))
+    Draw.rect(bx + u * 4.7, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.8 else 1.2), T(EVIL, a))
+    if face < 0 then
+        Draw.rect(bx - u * 1.2, y + u * 1.8 * sq - lift * 0.5, u * 1.2, u * 1.1, T(EVIL, a)) -- arm
+        Draw.rect(bx - u * 1.2 - reach, y + u * 2.0 * sq - lift, reach, u * 0.6, T(HOT, a)) -- red blade
+    else
+        Draw.rect(bx + u * 7, y + u * 1.8 * sq - lift * 0.5, u * 1.2, u * 1.1, T(EVIL, a))
+        Draw.rect(bx + u * 8.2, y + u * 2.0 * sq - lift, reach, u * 0.6, T(HOT, a))
+    end
+end
+
+-- Where they fight, behind them; it changes every four rounds. 0: the city
+-- at night (skyline, lit windows, a moon, stars); 1: a server room (racks
+-- with blinking lights, a cable tray); 2: the beach at sunset (sun, sea,
+-- two palms). The ground line runs under their feet.
+function F.duel_scene(x: number, base: number, wdt: number, u: number, which: number)
+    local floor_y = base + u * 6.3
+    local sky = base - u * 6
+    if which == 0 then
+        local FAR = { 40, 60, 90, 0.55 }
+        local heights = { 5, 8, 4, 9.5, 6, 3.5, 7.5, 5.5 }
+        local bwd = wdt / #heights
+        for i, hh in ipairs(heights) do
+            Draw.rect(x + (i - 1) * bwd, floor_y - u * hh, bwd - u * 0.4, u * hh, FAR)
+        end
+        for i = 1, 6 do -- windows, a few of them going on and off
+            local on = math.sin(anim_t * 0.7 + i * 2.1) > -0.3
+            if on then
+                local col = (i * 3) % #heights
+                Draw.rect(x + col * bwd + bwd * 0.3, floor_y - u * (heights[col + 1] - 1.2 - (i % 2) * 1.4), u * 0.7, u * 0.7, { 255, 220, 120, 0.75 })
+            end
+        end
+        Draw.rect(x + wdt * 0.78, sky - u * 1.5, u * 2.6, u * 2.6, { 240, 240, 210, 0.85 }) -- moon
+        Draw.rect(x + wdt * 0.78 + u * 1.2, sky - u * 1.5, u * 1.4, u * 1.4, C_BG) -- its bite
+        for i = 1, 4 do
+            Draw.rect(x + wdt * (0.08 + i * 0.15), sky - u * (i % 3), u * 0.35, u * 0.35, { 255, 255, 255, 0.35 + 0.35 * math.sin(anim_t * 3 + i * 1.7) })
+        end
+    elseif which == 1 then
+        local RACK = { 30, 70, 60, 0.6 }
+        local n = 6
+        local rw = wdt / n
+        for i = 1, n do
+            local rx = x + (i - 1) * rw
+            Draw.rect(rx + u * 0.4, floor_y - u * 9, rw - u * 0.8, u * 9, RACK)
+            for k = 0, 2 do
+                local lit = math.sin(anim_t * (3 + i) + k * 2.2 + i) > 0
+                Draw.rect(rx + u * 1.0, floor_y - u * (8 - k * 2.6), u * 0.6, u * 0.5, if lit then { 80, 255, 150, 0.9 } else { 255, 60, 50, 0.5 })
+            end
+        end
+        Draw.rect(x, sky - u * 4, wdt, u * 0.5, { 110, 170, 140, 0.4 }) -- cable tray
+    else
+        Draw.rect(x, floor_y - u * 4.2, wdt, u * 4.2, { 30, 80, 120, 0.45 }) -- sea
+        local sx = x + wdt * 0.5
+        for k = 0, 3 do -- the sun going under, in bands
+            local half = u * (4.2 - k * 0.9)
+            Draw.rect(sx - half, floor_y - u * (4.2 + (k + 1) * 1.0), half * 2, u * 0.8, { 255, 140 + k * 25, 60, 0.8 })
+        end
+        for k = 0, 2 do -- light on the water
+            local wob = math.sin(anim_t * 1.5 + k * 2) * u * 0.8
+            Draw.rect(sx - u * (3 - k) + wob, floor_y - u * (3.4 - k * 1.2), u * (6 - k * 2), u * 0.3, { 255, 200, 120, 0.5 })
+        end
+        for i = 0, 1 do -- palms
+            local px = x + wdt * (0.14 + i * 0.74)
+            local sway = math.sin(anim_t * 1.2 + i * 2) * u * 0.5
+            Draw.rect(px, floor_y - u * 9, u * 0.8, u * 9, { 20, 40, 30, 0.9 })
+            Draw.rect(px - u * 2.6 + sway, floor_y - u * 9.6, u * 3, u * 0.8, { 30, 90, 50, 0.9 })
+            Draw.rect(px + u * 0.4 + sway, floor_y - u * 9.6, u * 3, u * 0.8, { 30, 90, 50, 0.9 })
+            Draw.rect(px - u * 1.4 + sway * 0.5, floor_y - u * 10.3, u * 3.6, u * 0.7, { 30, 90, 50, 0.9 })
+        end
+    end
+    Draw.rect(x, floor_y, wdt, u * 0.4, { 255, 255, 255, 0.25 }) -- the ground
+end
+
+-- Twelve kinds of round, each seen once in every twelve: 0 blades meet, the
+-- evil one is thrown; 1 the good one is thrown; 2 a draw, both bounce; 3 the
+-- good one jumps and lands on the evil one; 4 the evil one fires a beam, the
+-- good one ducks; 5 a thrown leaf hits; 6 a fireball, stopped by a shield;
+-- 7 the evil one swells up and is popped; 8 a spinning blade sends it high;
+-- 9 it vanishes and comes up behind; 10 both go down flat; 11 a rest: the
+-- good one heals, the evil one shakes with rage.
+function F.draw_duel(x: number, base: number, wdt: number, u: number)
+    local T = 2.4
+    local p = (anim_t % T) / T
+    local round = math.floor(anim_t / T)
+    local kind = (round * 7 + math.floor(round / 12) * 5) % 12
+    local D = F.duel
+    if round ~= D.round then
+        -- the round before this one is over: take its lives
+        if D.round >= 0 then
+            local cost = F.DUEL_COST[D.kind or 0] or 0
+            if cost == 1 or cost == 3 then
+                D.g -= 1
+            end
+            if cost == 2 or cost == 3 then
+                D.e -= 1
+            end
+            if D.kind == 11 then
+                D.g = math.min(4, D.g + 1)
+            end
+            if D.g <= 0 or D.e <= 0 then
+                D.g, D.e = 4, 4
+            end
+        end
+        D.round, D.kind = round, kind
+    end
+    local function arc(from: number, to: number): number -- 0, up to 1, back to 0 between two points of the round
+        return math.sin(math.clamp((p - from) / (to - from), 0, 1) * math.pi)
+    end
+    local function ramp(from: number, to: number): number -- 0 to 1 between two points of the round
+        return math.clamp((p - from) / (to - from), 0, 1)
+    end
+    local s = 0.5 - 0.5 * math.cos(p * math.pi * 2) -- 0 apart, 1 blade to blade
+    local far = kind == 4 or kind == 5 or kind == 6 or kind == 11 -- fought from a distance
+    if far then
+        s *= 0.25
+    end
+    local travel = (wdt - u * 23) / 2
+    local clash = if far or kind == 3 or kind == 9 then 0 else math.max(0, (s - 0.82) / 0.18)
+    local thrown = arc(0.5, 1.0)
+    local walk = 1 - s
+    local st = math.floor(anim_t * 6) % 2
+    local gdx, gdy, gsq, ga, glow = 0.0, 0.0, 1.0, 1.0, 0.0
+    local edx, edy, esq, ea, esc, eflash, eface = 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, -1
+    local glift, elift = u * 1.6 * clash, u * 1.6 * clash
+    if kind == 0 then
+        edx, edy = thrown * 2.5, thrown * 3
+    elseif kind == 1 then
+        gdx, gdy = -thrown * 2.5, thrown * 3
+    elseif kind == 2 then
+        gdx, gdy, edx, edy = -thrown * 1.6, thrown * 1.8, thrown * 1.6, thrown * 1.8
+    elseif kind == 3 then
+        local jump = arc(0.2, 0.62)
+        gdy, gdx = jump * 7, ramp(0.2, 0.62) * 5.5 * (1 - ramp(0.8, 1.0))
+        esq = 1 - 0.6 * arc(0.55, 0.95)
+    elseif kind == 4 then
+        gsq = 1 - 0.55 * arc(0.28, 0.75)
+    elseif kind == 5 then
+        eflash = arc(0.6, 0.8)
+        edx = arc(0.6, 0.95) * 2
+    elseif kind == 7 then
+        esc = 1 + 0.7 * arc(0.1, 0.5) - 0.35 * arc(0.5, 0.9)
+        edx = arc(0.5, 0.9) * 2
+    elseif kind == 8 then
+        glift = u * (1.2 + 2.2 * math.sin(p * math.pi * 10)) * ramp(0.25, 0.5) * (1 - ramp(0.7, 0.9))
+        edx, edy = thrown * 3.5, thrown * 8
+    elseif kind == 9 then
+        ea = 1 - arc(0.25, 0.45) - arc(0.78, 0.94)
+        gdy = arc(0.55, 0.75) * 2.5
+    elseif kind == 10 then
+        gsq, esq = 1 - 0.7 * arc(0.5, 0.95), 1 - 0.7 * arc(0.5, 0.95)
+    elseif kind == 11 then
+        glow = 0.5 + 0.5 * math.sin(anim_t * 8)
+        edx = math.sin(anim_t * 40) * 0.35
+    end
+    local gx = x + s * travel + gdx * u
+    local ex = x + wdt - u * 7 - s * travel + edx * u
+    if kind == 9 and p > 0.35 and p < 0.86 then
+        ex = gx - u * 12.5 -- behind the good one
+        eface = 1
+        elift = u * 1.2 * arc(0.5, 0.7)
+    end
+    local gy = base - math.abs(math.sin(anim_t * 9)) * u * 0.6 * walk - gdy * u
+    local ue = u * esc
+    local ey = base + u * 4.4 - ue * 4.4 - math.abs(math.sin(anim_t * 9 + 1.5)) * u * 0.6 * walk - edy * u
+    local reach = u * (1.5 + 2.5 * s)
+
+    F.duel_scene(x, base, wdt, u, math.floor(round / 4) % 3)
+
+    -- lives
+    local bw = u * 7
+    Draw.rect(x, base - u * 7.5, bw, u * 0.6, { 255, 255, 255, 0.12 })
+    Draw.rect(x, base - u * 7.5, bw * D.g / 4, u * 0.6, C_LEAF)
+    Draw.rect(x + wdt - bw, base - u * 7.5, bw, u * 0.6, { 255, 255, 255, 0.12 })
+    Draw.rect(x + wdt - bw * D.e / 4, base - u * 7.5, bw * D.e / 4, u * 0.6, { 255, 60, 50, 1 })
+
+    F.duel_good(gx, gy, u, gsq, ga, st, glift, reach, glow)
+    if ea > 0.03 then
+        F.duel_evil(ex, ey, ue, esq, math.clamp(ea, 0, 1), st, elift, reach * esc, eflash, eface)
+    end
+
+    -- what flies between them
+    local mid_y = base + u * 2.0
+    if kind == 4 then
+        local beam = arc(0.36, 0.66)
+        if beam > 0.05 then
+            Draw.rect(gx - u * 2, ey + u * 1.5, ex - gx + u * 2, u * 0.7, { 255, 60, 50, beam })
+            Draw.rect(gx - u * 2, ey + u * 1.7, ex - gx + u * 2, u * 0.25, { 255, 230, 220, beam })
+        end
+    elseif kind == 5 and p > 0.25 and p < 0.62 then
+        local k = ramp(0.25, 0.62)
+        local lx = gx + u * 8 + (ex - gx - u * 8) * k
+        Draw.rect(lx, mid_y - math.sin(k * math.pi) * u * 3, u * 1.8, u * 0.9, C_LEAF)
+        Draw.rect(lx - u * 0.8, mid_y - math.sin(k * math.pi) * u * 3 + u * 0.3, u * 0.8, u * 0.3, C_LEAF)
+    elseif kind == 6 then
+        local up = arc(0.15, 0.85)
+        if up > 0.05 then
+            Draw.rect(gx + u * 9.5, base - u * 1.5, u * 0.8, u * 7.5, { 120, 255, 170, up * 0.9 }) -- the shield
+        end
+        if p > 0.25 and p < 0.6 then
+            local k = ramp(0.25, 0.6)
+            local fx = ex - u * 2 - (ex - gx - u * 13) * k
+            Draw.rect(fx, mid_y - u * 0.6, u * 1.5, u * 1.5, { 255, 90, 40, 1 })
+            Draw.rect(fx + u * 1.5, mid_y - u * 0.2, u * 1.4, u * 0.7, { 255, 190, 60, 0.8 })
+        end
+        clash = arc(0.58, 0.78) -- sparks on the shield
+    elseif kind == 11 then
+        for k = 0, 2 do
+            local up = (anim_t * 0.9 + k / 3) % 1
+            Draw.rect(gx + u * (0.5 + k * 2.6), gy - up * u * 5, u * 0.9, u * 0.3, { 120, 255, 150, 1 - up })
+            Draw.rect(gx + u * (0.8 + k * 2.6), gy - up * u * 5 - u * 0.3, u * 0.3, u * 0.9, { 120, 255, 150, 1 - up })
+        end
+    end
+    if kind == 3 then
+        clash = arc(0.6, 0.75) -- dust where it lands
+    elseif kind == 9 then
+        clash = arc(0.5, 0.7)
+    end
+    -- sparks
+    if clash > 0.02 then
+        local mx = if kind == 6 then gx + u * 10 elseif kind == 9 then gx - u * 1 elseif kind == 3 then ex + u * 3.5 else (gx + u * 7 + ex) / 2
+        local my = if kind == 3 then base + u * 5 else mid_y - u * 1.6 * clash
+        local out = u * (0.8 + 2.4 * clash)
+        local SPARK = { 255, 230, 120, math.min(1, clash) }
+        Draw.rect(mx - out, my - out, u * 0.6, u * 0.6, SPARK)
+        Draw.rect(mx + out, my - out * 0.7, u * 0.6, u * 0.6, SPARK)
+        Draw.rect(mx - out * 0.6, my + out * 0.8, u * 0.5, u * 0.5, SPARK)
+        Draw.rect(mx + out * 0.5, my + out, u * 0.5, u * 0.5, SPARK)
+        Draw.rect(mx - u * 0.4, my - u * 0.4, u * 0.8, u * 0.8, { 255, 255, 255, math.min(1, clash) })
+    end
+end
+
+function F.draw_set(x: number, y: number, w: number, h: number)
+    local pad = w * 0.05
+    local inner = w - pad * 2
+    local size = h * 0.03
+    Draw.clip(nil)
+    local top, bottom = F.edge[1], F.edge[2]
+    local ly = top + F.win_bar(x, top, w, size * 0.85, "larp bot config") + size * 1.6
+    for i, st in ipairs(F.SET) do
+        local on = i == F.set.sel
+        if on then
+            Draw.rect(x + pad * 0.5, ly - size * 0.1, w - pad, size * 1.25, C_TERM)
+        end
+        text(st.label, x + pad, ly, size, if on then C_INK else C_TERM, nil, nil, inner * 0.62)
+        text("< " .. st.names[F.opt(st.key)] .. " >", x + w - pad, ly, size, if on then C_INK else C_CYAN, nil, "right")
+        ly += size * 2.0
+    end
+    local hint_y = bottom - size * 2.0
+    F.hint(x + pad, hint_y, size * 0.85, { "btn_dpad_right", "change", "btn_b", "back" }, C_DIM)
+    local u = h * 0.011
+    F.draw_duel(x + pad, hint_y - u * 9, inner, u)
 end
 
 function F.draw_home_term(x: number, y: number, w: number, h: number)
@@ -3507,7 +4435,8 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     local kind = if veh ~= nil then F.tracker_on(veh) else nil
     local rec = if veh ~= nil then cars[veh] else nil
     local fails = if rec ~= nil then rec.fails else 0
-    local ly = y + h * 0.045
+    Draw.clip(nil) -- the whole display, from its top edge to near its bottom
+    local ly = F.edge[1] + h * 0.035
     local u = h * 0.0085
     local home_y = ly + u * 2.4
     local mood = if F.low_power() then "low" elseif fails > 0 then "warn" elseif net.bars <= 1 then "weak"
@@ -3517,7 +4446,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
         mood = "angry" -- red, with arms and a mouth, while it eats what came in
     end
     local col, P = F.mood(mood)
-    BOT.band = (y + h * 0.80 - home_y) / u
+    BOT.band = (F.edge[2] - h * 0.14 - home_y) / u
     BOT.maxx = inner / u - 10
     local acting = F.bot_pose(true, 8)
     if eating then
@@ -3564,18 +4493,23 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
     Draw.rect(x + pad, ly, inner, 2, { 255, 255, 255, 0.14 })
     ly += step * 0.55
     -- the commands, nothing beside them
-    local rsize = size * 1.05
     local rows = F.rows_n()
-    local rstep = rsize * (if rows > 6 then 1.38 else 1.6) -- a seventh command once the bot has grown
-    for i, label in ipairs(ROWS_TERM) do
-        if i > rows then
-            break
-        end
+    local rsize = size * 1.05
+    local rstep = rsize * (if rows > 6 then 1.5 else 1.6) -- room for it now that the display's edges are used
+    local top, bottom = F.row_window(rows)
+    for i = top, bottom do
+        local label = F.row_label(ROWS_TERM, i)
         local on = i == selected
         if on then
-            Draw.rect(x + pad * 0.5, ly - rsize * 0.3, w - pad, rstep, C_TERM)
+            Draw.rect(x + pad * 0.5, ly - rsize * 0.08, w - pad, rsize * 1.2, C_TERM) -- just the line's own height
         end
         text((if on then "> " else "  ") .. label, x + pad, ly, rsize, if on then C_INK else C_TERM, nil, nil, inner)
+        -- more commands above or below the seven in view
+        if i == top and top > 1 then
+            text("^", x + w - pad, ly, rsize, if on then C_INK else C_DIM, nil, "right")
+        elseif i == bottom and bottom < rows then
+            text("v", x + w - pad, ly, rsize, if on then C_INK else C_DIM, nil, "right")
+        end
         ly += rstep
     end
     ly += step * 0.2
@@ -3583,10 +4517,17 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
         text("! " .. home_note, x + pad, ly, size, C_TERM, nil, nil, inner)
         ly += step
     end
-    -- the stream: as many of the newest lines as the frame's letters allow
-    F.cop_step()
+    -- the button line shows for the menu's first seconds only; its letters then go to the log
+    F.menu.hint_t += BOT.dt
+    local hint_on = F.menu.hint_t < 8 or not r1_ok
+    -- the stream: as many of the newest lines as the frame's letters allow.
+    -- Off in the settings, and off on little memory (fewer tricks then).
+    local log_on = F.opt("log") == 2 and not F.low_power()
+    if log_on then
+        F.cop_step()
+    end
     local cbuf = F.cop.buf
-    local budget = 62 - (if home_note ~= "" then #home_note + 2 else 0) - (if rows > 6 then 12 else 0)
+    local budget = 56 - (if home_note ~= "" then #home_note + 2 else 0) - (if rows > 6 then 12 else 0) + (if hint_on then 0 else 10)
     local take, used = 0, 0
     for i = #cbuf, 1, -1 do
         if take >= 3 or used + #cbuf[i] > budget then
@@ -3595,15 +4536,56 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
         used += #cbuf[i]
         take += 1
     end
+    -- drawn as a little terminal pane: a rule and a bar down the side, "$" on
+    -- the bot's own commands, a cursor on the newest line, and the bot's face
+    -- where it (or the player through it) answers somebody
     local csize = size * 0.85
+    if not log_on then
+        take = 0
+        if F.opt("log") == 2 then
+            text("log off: low memory", x + pad, ly, csize, C_DIM, nil, nil, inner)
+        end
+    else
+        ly += csize * 0.9 -- a little air under the commands
+        ly += F.win_bar(x + pad, ly - csize * 0.35, inner, csize, "admin server log")
+    end
+    if take > 0 then
+        Draw.rect(x + pad, ly - csize * 0.1, 2, csize * 1.4 * take, { C_TERM[1], C_TERM[2], C_TERM[3], 0.45 })
+    end
+    local cx = x + pad + csize * 0.6
     for i = #cbuf - take + 1, #cbuf do
-        text(cbuf[i], x + pad, ly, csize, if i == #cbuf then C_TERM else C_DIM, nil, nil, inner)
+        local line = cbuf[i]
+        local newest = i == #cbuf
+        local colr = if newest then C_TERM else C_DIM
+        local said = nil
+        if string.sub(line, 1, 6) == "<you> " then
+            said = string.sub(line, 7)
+        elseif string.sub(line, 1, 9) == "larpbot: " then
+            said = string.sub(line, 10)
+        elseif string.sub(line, 1, 2) == "$ " then -- the bot's own commands carry its logo too
+            said = string.sub(line, 3)
+        elseif newest and string.sub(line, 1, 2) == "!!" then
+            colr = C_RED
+        elseif newest and string.sub(line, 1, 1) == "<" then
+            colr = C_CYAN
+        end
+        if newest and math.floor(anim_t * 2) % 2 == 0 then
+            line ..= " _"
+            if said ~= nil then
+                said ..= " _"
+            end
+        end
+        if said ~= nil then
+            text(said, F.bot_logo(cx, ly, csize), ly, csize, colr, nil, nil, inner - csize * 2.3)
+        else
+            text(line, cx, ly, csize, colr, nil, nil, inner - csize * 0.6)
+        end
         ly += csize * 1.4
     end
-    if r1_ok then
-        F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_dpad_right", "/ R1 run", "btn_b", "exit" }, C_DIM)
-    else
-        text("press R1 once to arm it", x + pad, y + h * 0.93, size * 0.85, C_DIM, nil, nil, inner)
+    if not r1_ok then
+        text("press R1 once to arm it", x + pad, F.edge[2] - size * 2.0, size * 0.85, C_DIM, nil, nil, inner)
+    elseif hint_on then
+        F.hint(x + pad, F.edge[2] - size * 2.0, size * 0.85, { "btn_dpad_right", "/ R1 run", "btn_b", "exit" }, C_DIM)
     end
     -- the bot last, over whatever it walks across
     F.draw_mascot(x + pad + u, home_y, u, P, col)
@@ -3971,11 +4953,13 @@ function F.draw_app(dt: number)
         local W, H = Draw.width(), Draw.height()
         Draw.rect(0, 0, W, H, C_BG)
         x, y, w, h = W * 0.04, H * 0.065, W * 0.92, H * 0.87
+        F.edge = { H * 0.012, H * 0.988 }
     else
         local vw, vh = vise.ui.viewport_size()
         Draw.set_screen(vw, vh)
         F.set_tone(false)
         x, y, w, h = F.phone_rect()
+        F.edge = { y, y + h }
         F.draw_glass(C_BG)
     end
     Draw.clip({ x, y, w, h })
@@ -4020,6 +5004,12 @@ function F.draw_app(dt: number)
         local okg, errg = pcall(GAME_DRAW[screen], x, y, w, h)
         if not okg then
             F.say_once("draw-" .. screen, "drawing " .. screen .. " faulted: " .. tostring(errg))
+        end
+    elseif screen == "ask" or screen == "set" then
+        local oka, erra = pcall(if screen == "ask" then F.draw_ask else F.draw_set, x, y, w, h)
+        if not oka then
+            F.say_once("draw-" .. screen, "drawing " .. screen .. " faulted: " .. tostring(erra))
+            screen = "home"
         end
     elseif home_term_ok then
         local okh, errh = pcall(F.draw_home_term, x, y, w, h)
@@ -4349,6 +5339,7 @@ vise.on_tick(function(dt: number)
         boot_t += dt
         if boot_t >= BOOT_SECONDS + 0.25 then -- no button skips it
             screen = "home"
+            F.menu.hint_t = 0.0
         end
     elseif screen == "locked" then
         if crash_in > 0 then
@@ -4437,6 +5428,17 @@ vise.on_tick(function(dt: number)
             end
             return
         end
+    elseif screen == "ask" or screen == "set" then
+        local oka, erra
+        if screen == "ask" then
+            oka, erra = pcall(F.ask_tick, dt)
+        else
+            oka, erra = pcall(F.set_tick)
+        end
+        if not oka then
+            F.say_once("tick-" .. screen, screen .. " faulted: " .. tostring(erra))
+            screen = "home"
+        end
     else
         if hit.up then
             selected = if selected > 1 then selected - 1 else F.rows_n()
@@ -4462,4 +5464,4 @@ vise.on_unload(function()
     end
 end)
 
-vise.log(TAG .. "ready (v74); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v88); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

@@ -26,11 +26,22 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `defrag /dev/mem` | Repair the app by hand with a find-the-gap game. |
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
 | `./autohack` | Hack car: kills the tracker and clones the key, no game. Appears once the bot has grown (see below). |
+| `./ask --ai` | Ask the bot one of three questions about the map around you. It answers and sets the waypoint. |
+| `./config` | Settings, with a little show underneath. |
+| `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
+
+The menu shows seven commands at a time and scrolls, with `^` and `v` marking that there is
+more. The app uses the whole phone display. The button hints at the bottom fade out after a
+few seconds to leave room for the log.
+
+On start-up the app replays a few "previous chats" in an admin window and fills a loading bar.
+The mascot on the loading screen is a different one each time.
 
 ## On the menu
 
-Under the commands the shell keeps scrolling short lines, the bot holding the police off your
-line. Now and then somebody comes over the channel:
+Under the commands sits the **admin server log**, a small terminal window with its own title
+bar. It keeps scrolling short lines, the bot holding the police off your line. Now and then
+somebody comes over the channel:
 
 - **Other Larp Bot users** nearby, asking for tips or passing on what they saw. Some name the
   part of the map you are in.
@@ -39,8 +50,43 @@ line. Now and then somebody comes over the channel:
 - **An officer**, rarely, saying he has your location. He is told where to go, in strong
   language, and logs off.
 
-Chats are short, from one line to seven. There is about a one in four chance of one each
-minute the menu is open.
+Chats are short, from one line to seven. On the normal setting there is about a one in four
+chance of one each minute the menu is open.
+
+## Ask the AI
+
+`./ask --ai` opens a screen with a large bot that keeps changing its look (over 300
+combinations) and three questions:
+
+- **best score near me?** The bot weighs the pawn shops, electronics stores, convenience stores
+  and shops the game knows about near you, picks one, says roughly how far and which way, and
+  sets the waypoint. The "take" and "bring" lines are the bot's guesses, written for flavour.
+  They are not read from the game.
+- **anything hidden near me?** Looks for collectibles first, then a few other kinds of place,
+  within 3 km, and sets the waypoint. If nothing is found it points you to a cash machine
+  instead.
+- **A third question that changes each time:** nearest cash machine, nearest pawn shop, nearest
+  tech shop.
+
+All of this comes from the game's own list of places. Nothing else needs to be installed.
+When the app's processor or memory is low the bot says it cannot think, the same as the rest
+of the app slowing down.
+
+## Settings
+
+`./config` has four settings. D-pad up / down picks one, D-pad left / right changes it, and it
+is kept between sessions.
+
+| Setting | Choices | What it does |
+|---|---|---|
+| channel chatter | off, **normal**, busy | How often somebody comes over the channel: never, about one minute in four, or about six in ten. |
+| admin log | off, **on** | Shows or hides the scrolling log window on the menu. Off is the lightest way to run the app. |
+| takeover stake | 10%, **25%**, 50% | Only used by the optional exchange add-on: the share of your money it may put into orders. Does nothing without it. |
+| hack car prompt | off, **on** | Shows or hides the `HACK CAR` line at car doors. Off also stops the small check the app makes for a nearby door. |
+
+Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
+of round, three backdrops (city at night, server room, beach at sunset), and well over ten ways a
+round can go. It is only there to be watched.
 
 ## The bot grows
 
@@ -126,6 +172,56 @@ A hack is one game: either the frequency match or an AI crack.
 - Each right answer gives back more than the last. A wrong row ends the run and you keep what
   you won.
 
+**Ask the AI**
+
+- D-pad up / down: pick a question
+- R1 or D-pad right: ask, and again to clear the answer
+- Circle: back
+
+**Settings**
+
+- D-pad up / down: pick a setting
+- D-pad left / right: change it
+- Circle: back
+
+## Performance
+
+Good news first: the app does almost nothing while it is closed, and nothing here was seen to
+slow the game in play. An honest note to go with that: **the frame-rate cost has not been
+measured**, so treat the list below as where a cost would come from, not as numbers.
+
+- **While the app is closed** the script only keeps its timers. The one extra is the hack car
+  prompt: once the bot has grown to 125%, it checks for a locked car door near you about five
+  times a second while you are on foot. If you want that gone, turn `hack car prompt` off.
+- **While the app is open** it draws its screen every frame, up to a few hundred small pieces
+  (each letter and each box is one). The busiest screens are the menu with the log on, the ask
+  screen with the big bot, and the settings screen with the fight. On a machine that is already
+  short on frame rate, turn `admin log` off and stay out of `./config` longer than you need.
+- **VISE limits.** VISE 0.6.2 stops a script that does too much in one step and gives each
+  script a fixed amount of memory. Larp Bot stayed inside both in play. Running many heavy
+  scripts side by side is where you would see trouble first, and `vise.log` will say so.
+- **When the app's own memory is low** it drops the extras by itself (no log, a plain loading
+  mascot, no ask answers), so a worn-down bot is also the lightest one.
+
+## Optional: Leonida Exchange
+
+[Leonida Exchange](https://github.com/Geovannisz/leonida-exchange) is a separate stock market
+mod by Geovannisz. **Larp Bot does not need it**, does not include any of its files, and is not
+affiliated with or endorsed by its author. Everything described above works without it.
+
+If it happens to be installed, Larp Bot notices and adds a little:
+
+- The ask screen reads the exchange's shop list for finer answers, adds a "where do i fuel
+  up?" question, and adds a stock tip.
+- `./takeover` appears on the menu **only** when the running exchange script offers a function
+  named `leonida.autopilot` to other scripts. The exchange as its author releases it does not
+  offer that, so with the stock release you will not see this command. It is an experimental
+  hook for people who script their own copy, and it is unsupported. When it is on, the bot
+  places and closes exchange orders by itself using the `takeover stake` share of your in-game
+  money. In-game money can be lost as well as made.
+
+Please do not ask the Leonida Exchange author for help with anything Larp Bot does.
+
 ## Requirements
 
 - Game build **1.0.2.1**, single-player.
@@ -156,9 +252,16 @@ script storage.
 - Hack car has been played a little: the on-foot line and the door unlock worked on the cars
   tried. On a car whose model has no front door handle part, the line is placed by estimate and
   may sit a little off. D-pad left may also do whatever the game gives it on foot.
-- The chats, the growth steps, the defrag game and the single random game per hack are new and
-  have had little or no play yet. The reformat, brute-force and lock-out screens have had less
-  play than the hack itself. The tech shop route has been played once and worked.
+- The chats, the growth steps, the defrag game and the single random game per hack have had
+  little play. The reformat, brute-force and lock-out screens have had less play than the hack
+  itself. The tech shop route has been played once and worked.
+- New in 1.2.0 and lightly played: the scrolling menu, the admin log window, the settings and
+  the ask screen were used in one play session and worked. On the ask screen, "best score" and
+  "anything hidden" answered in play (the first with the exchange's shop list present, the
+  second from the game's list). The answers that use only the game's list for a score, a cash
+  machine, a pawn shop or a tech shop pass the script checks but have not been played yet, and
+  some kinds of place may come back as "none". The fight, the full-display layout and the
+  changing mascots were added at the end and have not been looked over on screen yet.
 - This version also carries a round of fixes from a read-through of the code (hack car guards,
   tech shop counting, the code-crack hint count and others). They pass the script checks but have
   not been played yet.
@@ -170,6 +273,8 @@ script storage.
 - Made by Theos Hachi.
 - [VISE](https://github.com/letilav0/VISE) (MIT) for the script extender, the phone app API and
   the UI kit.
+- [Leonida Exchange](https://github.com/Geovannisz/leonida-exchange) by Geovannisz (MIT) is a
+  separate, optional mod that Larp Bot can talk to. None of it is included here.
 - Native call forms were read from scripts decompiled with OpenRage.
 
 This mod contains no game files and no code from the game. It is not affiliated with or endorsed
