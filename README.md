@@ -17,6 +17,8 @@ other app work exactly as normal, whatever state Larp Bot is in.
 
 ## The menu
 
+![The Larp Bot menu with the admin server log under the commands](media/menu.jpg)
+
 | Command | What it does |
 |---|---|
 | `./hack --tracker` | Start the hack on the car you are in. |
@@ -73,6 +75,8 @@ When the app's processor or memory is low the bot says it cannot think, the same
 of the app slowing down.
 
 ## Settings
+
+![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
 `./config` has four settings. D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
