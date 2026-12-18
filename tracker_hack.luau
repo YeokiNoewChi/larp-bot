@@ -4,40 +4,11 @@
 -- Bot tile and run the hack: win and the tracker is taken off the car, lose
 -- and the tracker phones home.
 --
---   Open:    the "Larp Bot" tile on the phone's home screen. If the tile is
---            missing, F7.
---   Menu:    D-pad up / down moves, D-pad right or R1 runs the command,
---            B goes back. (X is left to the game while the app is up.)
---   Hack:    one game, drawn at random. Either the frequency match: D-pad
---            left / right sets the frequency, up / down the height; hold the
---            match for two locks. Or the AI crack, in one of four ways drawn
---            at random (R1 is the action button).
---   Stakes:  the app remembers each car. First failed try on a car: one
---            star, and the law is not told what you look like. Second and
---            later: three stars with your description, and the phone
---            overheats: the app is shut out for three minutes. Backing out
---            of a running hack is a fail.
---   Phone:   a brute force removes any tracker with no game, as often as
---            the phone can pay for it: 75 of its processor and memory. While they
---            are low the hack is slower and the app takes longer to start
---            (2 s when full, 10 s at the lowest). A reformat (the app
---            is shut for five minutes) or a new game day brings them back.
---            A weak signal out of town slows everything a little.
---            A defrag (find the row with the gap) wins some back by hand,
---            and the nearest tech shop services the phone for free: the app
---            puts the map waypoint on it; walk in and both are full.
---   Growth:  every tech shop service is counted. From the tenth the
---            processor and the memory hold 125, from the fifteenth 150, from
---            the twentieth 200.
---   Hack car: for a bot at 125 or more. Kills the tracker and clones the key
---            (the car unlocks, is the player's, needs no hot-wiring), with
---            no game. On foot at a car's door: a HACK CAR line above the
---            game's own lines, D-pad left. In the car: the menu's
---            ./autohack. Costs 50 of the processor and the memory each time.
---   Channel: under the menu the shell scrolls; now and then another Larp Bot
---            user, a rival hacker, a virus the bot eats, or (rarely) an
---            officer comes over it.
---   Putting the phone away closes the app.
+-- Open: the "Larp Bot" tile on the phone's home screen (if missing, F7).
+-- D-pad up / down moves, D-pad right or R1 runs, B or D-pad left goes back.
+-- How it all plays (stakes, phone power, growth, hack car, the channel) is in
+-- the README. This file is at VISE's size limit (262,144 bytes): new things
+-- go in larp_ram_addon.luau, which this file asks through F.ram_call.
 --
 -- Drawn with VISE's UI kit in the game's own font (lib/ui_kit*.luau and
 -- lib/ui_kit_atlas.png ship with VISE and must be in the scripts folder).
@@ -665,7 +636,15 @@ function F.boot_start()
 	end
 	-- the wizard: one start-up in two it casts haste and the whole load is over in three and a half seconds
 	F.boot_spell = false
-	local skin = if F.set ~= nil then F.set.val.skin else 1
+	F.ram_poll()
+	local skin = F.opt("skin")
+	local note: any = nil
+	if skin > 3 then
+		local r = F.ram_call("boot", skin - 3, BOOT_SECONDS, math.min(cpu, ram) > DRAINED)
+		if type(r) == "table" then
+			BOOT_SECONDS, note = r[1], r[2]
+		end
+	end
 	if skin == 2 and BOOT_SECONDS > 3.6 and math.min(cpu, ram) > DRAINED and math.random() < 0.5 then
 		F.boot_spell = true
 		BOOT_SECONDS = 3.5
@@ -710,6 +689,8 @@ function F.boot_start()
 		local tr = F.tree
 		table.insert(boot_lines, math.min(4, #boot_lines), if tr.growth == 0 then "garden: first seed going in"
 			else string.format("garden: %d plants, load -%d%%", #tr.plants, math.floor((1 - math.max(0.45, 1 - 0.07 * tr.growth)) * 100)))
+	elseif note then
+		table.insert(boot_lines, math.min(4, #boot_lines), note)
 	end
 	-- a few lines of the last session's channel, read back late in the start-up
 	local chat = F.CHATS[math.random(1, #F.CHATS)]
@@ -1773,11 +1754,7 @@ function F.row_ids(): { any }
 	if F.lx_here() then
 		table.insert(ids, "lx")
 	end
-	if anim_t - F.ram.at >= 2 then
-		F.ram.at = anim_t
-		local rows = F.ram_call("rows")
-		F.ram.rows = if type(rows) == "table" then rows else {}
-	end
+	F.ram_poll()
 	for _, r in ipairs(F.ram.rows) do
 		if type(r) == "table" and type(r[1]) == "string" then
 			F.ram.lab["ram:" .. r[1]] = tostring(r[2])
@@ -1814,6 +1791,40 @@ function F.ram_call(...: any): any
 		return nil
 	end
 	return res
+end
+
+-- Every two seconds: its menu rows and its bots.
+function F.ram_poll()
+	if anim_t - F.ram.at < 2 then
+		return
+	end
+	F.ram.at = anim_t
+	local rows = F.ram_call("rows")
+	F.ram.rows = if type(rows) == "table" then rows else {}
+	local sk = F.ram_call("skins")
+	for i = 4, 9 do
+		local b = if type(sk) == "table" then sk[i - 3] else nil
+		F.SET[11].names[i] = if b then b[1] else nil
+		F.SKIN_BODY[i] = if b then { b[2], b[3], b[4], 1 } else nil
+		F.ICON_FILES[i], F.ICON_NAMES[i] = b and b[5], b and b[6]
+	end
+	if sk and not F.ram.sk then
+		F.ram.sk, F.tile_dirty = 1, F.set.val.skin > 3
+	end
+	-- its bot's perk: points of processor and memory given back
+	local g = F.ram_call("perk", F.opt("skin") - 3, F.ram_info(), anim_t)
+	if g then
+		cpu, ram = math.min(F.cap(), cpu + g), math.min(F.cap(), ram + g)
+		F.res_save()
+	end
+end
+
+-- Its picture over a scene (k: which), for a bot of its own.
+function F.ov(k: string, x: number, y: number, w: number, h: number, a: any, b: any, c: any)
+	local sk = F.opt("skin")
+	if sk > 3 then
+		F.ops(F.ram_call("ov", sk - 3, k, anim_t, w / h, a, b, c), x, y, h, h, 1)
+	end
 end
 
 function F.ram_info(): any
@@ -1902,11 +1913,12 @@ F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the
 F.set = { sel = 1, val = {} }
 for _, st in ipairs(F.SET) do
 	local v = F.stored("set_" .. st.key)
-	F.set.val[st.key] = if v >= 1 and v <= #st.names then v else st.first
+	F.set.val[st.key] = if v >= 1 and (v <= #st.names or st.key == "skin") then v else st.first
 end
 
 function F.opt(key: string): number
-	return F.set.val[key] or 1
+	local v = F.set.val[key] or 1
+	return if key == "skin" and not (v < 4 or F.SKIN_BODY[v]) then 1 else v
 end
 
 -- Low power mode: everything the app charges its processor and memory is
@@ -3012,6 +3024,18 @@ function F.fmt_boost(dt: number)
 	local f = F.fmt
 	f.flash = math.max(0, f.flash - dt)
 	local skin = F.opt("skin")
+	local r = if skin > 3 then F.ram_call("fmt", skin - 3, dt, lock_left, lock_total) else nil
+	if type(r) == "table" and lock_left > 8 then
+		lock_left = math.max(1, lock_left - r[1])
+		f.took += r[1]
+		if r[2] then
+			f.n += 1
+			table.insert(fmt_buf, F.L(r[2], "term"))
+			if #fmt_buf > 9 then
+				table.remove(fmt_buf, 1)
+			end
+		end
+	end
 	if skin ~= 2 and skin ~= 3 then
 		return
 	end
@@ -3716,7 +3740,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 	-- the log fills the display from here down to just above the bot on its bar
 	local rows = math.max(6, math.floor((F.edge[2] - h * 0.165 - ly) / step))
 	local first, letters = shown, 0
-	while first > 1 and shown - first < rows - 1 and letters + #boot_lines[first - 1] < (if F.opt("skin") == 3 then 212 else 235) do
+	while first > 1 and shown - first < rows - 1 and letters + #boot_lines[first - 1] < (if F.opt("skin") >= 3 then 212 else 235) do
 		first -= 1
 		letters += #boot_lines[first] + 2
 	end
@@ -3787,6 +3811,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 		walk = if done < 0.35 then spot * done / 0.35 elseif done < 0.6 then spot else spot + (1 - spot) * (done - 0.6) / 0.4
 	end
 	local mx, my = x + pad + u + (w - pad * 2 - u * 9) * walk, by - u * 6
+	F.ov("boot", x, y, w, h, done, (mx - x) / h, (by - y) / h)
 	if F.opt("skin") == 3 and #tr.plants > 0 then
 		-- the garden, behind the bot: each plant grows its stage while the bar fills
 		local sw = math.sin(anim_t * 2.4) * u * 0.5
@@ -4003,6 +4028,9 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 	if skin ~= 1 and F.WARM ~= nil and F.WARM[c] and F.SKIN_BODY[skin] ~= nil then
 		c = F.SKIN_BODY[skin]
 	end
+	-- a bot of the add-on's
+	local X: any = if skin > 3 then F.ram_call("bot", skin - 3, anim_t, P.leaf ~= false, P.limbs == true, P.sq, c == C_TERM) else nil
+	X = if type(X) == "table" then X else {}
 	local leaf_c, ink = C_LEAF, C_INK
 	if a < 1 then
 		c = { c[1], c[2], c[3], a }
@@ -4010,7 +4038,7 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 		ink = { C_INK[1], C_INK[2], C_INK[3], a }
 	end
 	local bob = if P.walk and math.floor(anim_t * 2) % 2 == 1 then u * 0.4 else 0
-	local by = base + bob + (1 - P.sc) * u0 * 5.6 -- the feet stay where they were when it is smaller
+	local by = base + bob + (1 - P.sc) * u0 * 5.6 + (X.oy or 0) * u -- the feet stay where they were when it is smaller
 	local bh = u * 4.4 * P.sq
 	local top = by + u * 4.4 - bh
 	local sway = math.sin(anim_t * 2.4) * u * 0.6
@@ -4034,6 +4062,8 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 		Draw.rect(bx + u * 0.2 + sway, top - u * 3.4, u * 1.9, u * 0.9, leaf_c)
 		Draw.rect(bx + u * 2.6 + sway * 0.7, top - u * 2.5, u * 1.9 * P.ls, u * 1.0, leaf_c)
 		Draw.rect(bx + u * 5.2 + sway, top - u * 3.9, u * 2.0, u * 0.9, leaf_c)
+	elseif X.b then
+		F.ops(X.b, bx, top, u, u, a)
 	elseif P.leaf then
 		local ls = P.ls
 		if math.abs(P.lx) + math.abs(P.ly) < 0.6 then
@@ -4057,8 +4087,8 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 	end
 	-- eyes
 	local e = P.eyes
-	if e == "auto" and anim_t % 3.2 > 3.0 then
-		e = "closed"
+	if e == "auto" then
+		e = if anim_t % 3.2 > 3.0 then "closed" else X.e or e
 	end
 	local ew, eh, dx, dy = 1.0, 1.4, 0.0, 0.0
 	if e == "closed" then eh = 0.3
@@ -4102,6 +4132,10 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 		if fall < 2.6 and P.leaf then
 			Draw.rect(bx + u * 8.0 + math.sin(fall * 3.2) * u, top - u * 3.0 + fall * u * 3.2, u * 0.9, u * 0.5, { C_LEAF[1], C_LEAF[2], C_LEAF[3], a * (1 - fall / 2.6) })
 		end
+	end
+	F.ops(X.f, bx, top, u, u, a)
+	if X.nf then
+		return
 	end
 	local step = math.floor(anim_t * 4) % 2
 	if P.limbs then -- two legs, stamping
@@ -4677,6 +4711,8 @@ function F.duel_good(bx: number, top: number, u: number, sq: number, a: number, 
 	elseif sk == 3 then
 		Draw.rect(bx + u * 0.8, y - u * 1.3, u * 2.0, u * 0.5, T({ 92, 66, 40, 1 }, a))
 		Draw.rect(bx + u * 0.2, y - u * 2.2, u * 1.7, u * 0.9, T(C_LEAF, a))
+	else
+		F.ov("duel", bx, y, u, u, a)
 	end
 	Draw.rect(bx, y, u * 7, u * 4.4 * sq, T(F.skin_body(), a))
 	Draw.rect(bx + u * 2.4, y + u * 1.3 * sq, u, u * 1.4 * sq, T(C_INK, a))
@@ -5498,6 +5534,7 @@ function F.draw_format(x: number, y: number, w: number, h: number)
 		end
 	end
 	F.draw_mascot(mx, bar - u * 6, u, P, col)
+	F.ov("fmt", x, y, w, h, done, (mx - x) / h, (bar - y) / h)
 	local f = F.fmt
 	if f.flash > 0 then
 		-- the hurry just now: the wizard's sparks or the tree's leaves fly out from the bot, and what came off the clock
@@ -5613,14 +5650,14 @@ function F.flood_check(dt: number)
 	vise.log(string.format("%sserver flood (game day %d): scene with sea life %d and ending %d", TAG, d, f.mon, f.fin))
 end
 
-function F.draw_ram(x: number, y: number, w: number, h: number)
-	local o = F.ram.ops
+function F.ops(o: any, x: number, y: number, w: number, h: number, a: number)
 	local pal = { C_TERM, C_DIM, F.C_HI, C_RED, C_INK, C_CYAN, C_ORANGE, C_BG }
 	local i = 1
 	while type(o) == "table" and i + 6 <= #o do
-		local c = pal[o[i + 5]] or C_TERM
+		local n = o[i + 5]
+		local c = if n > 8 then { n // 65536, n // 256 % 256, n % 256, 1 } else pal[n] or C_TERM
 		if o[i] == "r" then
-			Draw.rect(x + o[i + 1] * w, y + o[i + 2] * h, o[i + 3] * w, o[i + 4] * h, { c[1], c[2], c[3], o[i + 6] })
+			Draw.rect(x + o[i + 1] * w, y + o[i + 2] * h, o[i + 3] * w, o[i + 4] * h, { c[1], c[2], c[3], o[i + 6] * a })
 		else
 			Draw.text(tostring(o[i + 1]), x + o[i + 2] * w, y + o[i + 3] * h, { size = o[i + 4] * h, color = c, align = if o[i + 6] == 1 then "right" else nil })
 		end
@@ -5832,6 +5869,7 @@ function F.draw_flood(x: number, y: number, w: number, h: number)
 		end
 		by = y - u * 9 + (by - y + u * 9) * d * d -- in from the top
 		F.draw_mascot(botx, by, u, P, C_TERM)
+		F.ov("flood", x, y, w, h, t, (botx - x) / h, (by - y) / h)
 		if skin == 2 then
 			local c = g(2, 0.5)
 			R(botx - u * 2.5, by - u * 6, u * 12.5, u * 0.4, c)
@@ -5968,7 +6006,7 @@ function F.draw_app(dt: number)
 		F.draw_result(x, y, w, h)
 	elseif screen == "ram" then
 		Draw.clip(nil)
-		local okr, errr = pcall(F.draw_ram, x, F.edge[1], w, F.edge[2] - F.edge[1])
+		local okr, errr = pcall(F.ops, F.ram.ops, x, F.edge[1], w, F.edge[2] - F.edge[1], 1)
 		if not okr then
 			F.say_once("draw-ram", "ram addon draw: " .. tostring(errr))
 			screen = "home"
@@ -6234,7 +6272,7 @@ vise.on_tick(function(dt: number)
 				cpu, ram = F.cap(), F.cap()
 				F.res_save()
 				vise.log(string.format("%sreformat done: processor and memory back to %d (the bot hurried it %d times, %d s off)", TAG, F.cap(), F.fmt.n,
-					F.fmt.took))
+					F.fmt.took // 1))
 			end
 			vise.log(TAG .. "phone has cooled: app open again")
 			if visible and screen == "locked" then
@@ -6464,4 +6502,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v113); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v114); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

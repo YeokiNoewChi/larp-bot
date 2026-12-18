@@ -13,15 +13,16 @@ a spray shop. It has grown into a small pretend operating system on the phone:
   the bot eats and the odd officer.
 - **An AI you can ask:** best score nearby, hidden things, the nearest cash machine, shop or
   food, answered with a waypoint.
-- **Settings and three bots to choose from:** the classic orange one, a blue wizard and a green
-  tree, each with its own start-up trick.
+- **Settings and bots to choose from:** the classic orange one, a blue wizard and a green
+  tree, each with its own start-up trick. *(beta)* Two more come with the Larp RAM Addon: a
+  red brute and a yellow flyer.
 
 ![The three bots: classic, wizard and tree](media/bots.png)
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.4.1 beta**. It passes the script checks and loads in the game, and has had only a
-> little play. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
+> is **1.5.0 beta**. It passes the script checks. 1.4.1 loaded in the game and had a little
+> play; what 1.5.0 adds (the add-on's two bots) has not been loaded in the game yet. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
@@ -180,6 +181,15 @@ and the app's tile on the phone's home screen (the tile changes once you close t
 
 All three keep the warning colours: red when overheated, grey when low, yellow after a fail,
 pale blue on weak signal.
+
+*(beta, 1.5.0)* With `larp_ram_addon.luau` installed, two more bots are on the same setting,
+after the tree. They live in the add-on; Larp Bot draws them wherever the bot shows. If the
+add-on is taken out, the bot shows as the classic one until it is back.
+
+| Bot | Looks | What it does |
+|---|---|---|
+| **brute** | Red and mean: a bristling mohawk, shoulder plates, a scar, gritted teeth, a studded belt, steam off its head. Its leaf is chewed and off to one side. | **Start-up:** it punches every block of the bar in, 40% sooner. **Reformat:** every 20 seconds it throws a wrecking ball at a sector of the loading bar: the sector breaks out, the screen cracks, 3 seconds come off. Then it throws in a juiced battery, and the clock runs three times as fast while the work crosses that sector. **Flood:** it does not swim, it punches the sea. **Perk:** it gets a fifth back of any charge of 20 or more (a brute force is 60, not 75). |
+| **flyer** | Yellow, with beating wings, goggles, a red scarf, and its leaf for a propeller. It never lands. | **Start-up:** a tailwind, 30% sooner, or 60% one time in three. **Reformat:** every 11 seconds a gust crosses the display and takes 6 seconds off. **Flood:** it stays over the water with a rescue ring on a line. **Perk:** air-cooled, it wins a point of processor and memory back every 30 seconds the menu is up. |
 
 ## Cameras and lights
 
@@ -358,12 +368,15 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Larp Bot asks the add-on what commands it has and shows them on its own menu, above
   `./cctv --wipe`. A command can answer with a one-line note or open a screen of its own, which
   Larp Bot draws on the phone from what the add-on describes.
-- Version 0.1 has one command, `./ram --addon`: a small screen that shows the link works.
+- It has one command, `./ram --addon`: a small screen that shows the link works.
+- From version 0.2 (with Larp Bot 1.5.0) it also holds bots: the brute and the flyer, picked in
+  `./config` like the built-in ones, with their own tile pictures, start-up and reformat
+  tricks, flood scenes and perks. See "Choose your bot".
 - It is optional. Without it Larp Bot is exactly as before; without Larp Bot it does nothing.
 - For modders: the calls are written out at the top of `larp_ram_addon.luau`. Add a command by
-  adding an entry to its `COMMANDS` list.
-- Status: both scripts load side by side; the add-on's menu command and screen have not been
-  looked over in play yet.
+  adding an entry to its `COMMANDS` list, a bot by adding one to `BOTS`.
+- Status: the menu command and its screen work in play (0.1). The bots of 0.2 pass the script
+  checks and have not been loaded in the game yet.
 
 ## Requirements
 
@@ -373,8 +386,7 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 
 ## Install
 
-1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the pictures of the three
-   bots) into VISE's `scripts` folder.
+1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
 2. *(beta, optional)* Copy `larp_ram_addon.luau` there too. See "Larp RAM Addon".
 3. Start the game. The scripts load once you are in the world.
 
