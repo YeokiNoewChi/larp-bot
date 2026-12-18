@@ -1,15 +1,27 @@
 # Larp Bot
 
-A hacking app for the in-game phone of GTA VI (game build 1.0.2.1, single-player), with a
-little shell bot for a mascot. Sit in a car that has a tracker, open Larp Bot and hack the
-tracker off instead of driving to a spray shop.
+A hacking app for the in-game phone of GTA VI (game build 1.0.2.1, single-player), run by a
+little shell bot. It started as one thing, hacking the tracker off a car instead of driving to
+a spray shop. It has grown into a small pretend operating system on the phone:
+
+- **Hacks:** take the tracker off a car with a quick game, or clone the key and take the whole
+  car in one press once the bot has grown.
+- **A bot that wears down and grows:** its own processor and memory, repaired by a defrag game,
+  a reformat or a tech shop, and growing to 200% with use.
+- **A live shell:** an admin log that scrolls, chats from other users, rival hackers, viruses
+  the bot eats and the odd officer.
+- **An AI you can ask:** best score nearby, hidden things, the nearest cash machine, shop or
+  food, answered with a waypoint.
+- **Settings and three bots to choose from:** the classic orange one, a blue wizard and a green
+  tree, each with its own start-up trick.
+
+![The three bots: classic, wizard and tree](media/bots.png)
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.2.3 beta**: a fuller start-up screen, more questions for the AI shown as cipher, costs for thinking, five more
-> settings with a low power mode, and a 5G UC signal line. It passes the script checks and loads
-> in the game, and has had very little play. If you want the tried one, take 1.2.0. Everything
-> marked *(beta)* below is not in 1.2.0.
+> is **1.2.4 beta**. It passes the script checks and loads in the game, and has had only a
+> little play. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
+> in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
 down and its own lock-outs. None of that touches the real phone: calls, camera, map and every
@@ -45,6 +57,8 @@ few seconds to leave room for the log.
 
 On start-up the app replays a few "previous chats" in an admin window and fills a loading bar.
 The mascot on the loading screen is a different one each time.
+
+*(beta)* A bot at a quarter or less of its strength hauls a weight along the loading bar.
 
 *(beta)* The start-up log fills the display down to the bot. Its lines come at an uneven pace,
 some in bursts and some slowly, and two or three of them each time load a script or launch
@@ -102,7 +116,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has nine settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has ten settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -115,6 +129,7 @@ is kept between sessions.
 | bot fight *(beta)* | off, **on** | Shows or hides the fight under the settings. Off draws less. |
 | menu button hints *(beta)* | **fade**, always | Whether the button line on the menu goes away after a few seconds. |
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
+| bot *(beta)* | **classic**, wizard, tree | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again and answers print at half speed. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
@@ -124,6 +139,21 @@ round can go. It is only there to be watched.
 *(beta)* Watching is not free: while the settings screen is open it takes 1 off processor and
 memory every second (every two in low power mode), never below 25. The button line at the
 bottom goes after five seconds and the fight moves down into its room.
+
+## Choose your bot
+
+*(beta)* `./config` → `bot` picks one of three. The choice shows everywhere: the menu, the
+loading screen, the ask screen, the small logo beside log lines, the fighter under the settings,
+and the app's tile on the phone's home screen (the tile changes once you close the app).
+
+| Bot | Looks | Start-up trick |
+|---|---|---|
+| **classic** | Orange, with its leaf. Turns green when the car is clean or a hack is won. | None. |
+| **wizard** | Blue, with a pointed hat (a leaf on its tip), a white beard and a staff whose light pulses. | One start-up in two it casts *haste*: sparks circle in, a bolt runs down the bar and the load is over in 3.5 seconds. It does not cast when the load is already short or the bot is worn right down. |
+| **tree** | Green, with bark, branches and three leaves in the wind; now and then one falls. | It plants a seed on its first start-up, a sprout shows on the second, and from the third a tree stands by the bar. While the tree stands, start-ups are 30% quicker and each AI answer costs 2 less. A new game session starts from the seed again. |
+
+All three keep the warning colours: red when overheated, grey when low, yellow after a fail,
+pale blue on weak signal.
 
 ## The bot grows
 
@@ -270,8 +300,8 @@ Please do not ask the Leonida Exchange author for help with anything Larp Bot do
 
 ## Install
 
-1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the tile's icon) into
-   VISE's `scripts` folder.
+1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the pictures of the three
+   bots) into VISE's `scripts` folder.
 2. Start the game. The script loads once you are in the world.
 
 Messages go to `vise.log` with the tag `[tracker-hack]`. The app keeps its counters (hacks,
@@ -279,6 +309,14 @@ fails, processor and memory, tech shop services, the day's brute force and hack 
 script storage.
 
 ## Known issues
+
+- *(beta)* The defrag, the hack games, the result consoles and the lock-out screen now carry
+  the same window title bar as the rest and use the full height of the display. Their insides
+  were stretched to fit, not redrawn, and have not all been looked over.
+- *(beta)* After a change of bot the picture on the `HACK CAR` door line stays the old one until
+  the next game start.
+- The script file is close to the largest VISE will load (262,144 bytes). That is our problem,
+  not yours, but it is why some older, unused games will be removed from the file soon.
 
 - Checked with a PlayStation-style pad only. Other pads and the keyboard have not been checked.
 - Until the app has seen R1 pressed once it does not trust that button, so the very first hack

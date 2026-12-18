@@ -714,12 +714,31 @@ F.BOOT_LOADS = {
     "insmod can_raw.ko", "import keys: 4096 bit", "launch: mast_hop", "load script: ghost_sim.sh",
 }
 
+-- The tree bot plants a seed at its first start-up, it sprouts at the second
+-- and from the third it is a tree, which shades the chips: start-ups are
+-- quicker and the ai's answers cost less. Kept in the script only, so a new
+-- game session starts from the seed again.
+F.tree = { boots = 0 }
+
 function F.boot_start()
     F.res_refresh()
     local fresh = F.full()
     BOOT_SECONDS = if fresh then 2.0 else 4 + 6 * math.clamp((100 - ram) / 75, 0, 1)
     if F.set ~= nil and F.set.val.eco == 2 then
         BOOT_SECONDS *= 1.5 -- low power mode: a slower start
+    end
+    -- the wizard: one start-up in two it casts haste and the whole load is over in three and a half seconds
+    F.boot_spell = false
+    local skin = if F.set ~= nil then F.set.val.skin else 1
+    if skin == 2 and BOOT_SECONDS > 3.6 and math.min(cpu, ram) > DRAINED and math.random() < 0.5 then
+        F.boot_spell = true
+        BOOT_SECONDS = 3.5
+    end
+    if skin == 3 then
+        F.tree.boots += 1
+        if F.tree.boots >= 3 then
+            BOOT_SECONDS *= 0.7
+        end
     end
     boot_t = 0
     F.boot_look = math.random(0, 329) -- which of its looks the bot wears for this start-up
@@ -731,6 +750,12 @@ function F.boot_start()
         table.insert(boot_lines, F.shell_line())
     end
     boot_lines[#boot_lines] = "./larpbot --run"
+    if F.boot_spell then
+        table.insert(boot_lines, math.min(4, #boot_lines), "wizard: cast haste.sh --all")
+    elseif skin == 3 then
+        local n = F.tree.boots
+        table.insert(boot_lines, math.min(4, #boot_lines), if n == 1 then "tree: seed planted (1/3)" elseif n == 2 then "tree: sprout up (2/3)" else "tree: shade on the chips, load -30%")
+    end
     -- a few lines of the last session's channel, read back late in the start-up
     local chat = F.CHATS[math.random(1, #F.CHATS)]
     local at = math.floor(BOOT_SECONDS * 0.55 / BOOT_LINE_EVERY)
@@ -1927,6 +1952,7 @@ F.SET = {
     { key = "hints", label = "menu button hints", names = { "fade", "always" }, first = 1 },
     { key = "looks", label = "ai bot looks", names = { "changing", "classic" }, first = 1 },
     { key = "eco", label = "low power mode", names = { "off", "on" }, first = 1 },
+    { key = "skin", label = "bot", names = { "classic", "wizard", "tree" }, first = 1 },
 }
 F.BANK = { 10, 25, 50 }
 F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the channel
@@ -1974,7 +2000,8 @@ function F.set_tick(dt: number)
         g.sel = if g.sel > 1 then g.sel - 1 else #F.SET
     elseif hit.down then
         g.sel = if g.sel < #F.SET then g.sel + 1 else 1
-    elseif hit.left or hit.right or hit.accept or hit.act then
+    elseif (hit.left or hit.right or hit.accept or hit.act) and anim_t - (g.changed or -9) >= 0.3 then
+        g.changed = anim_t
         local st = F.SET[g.sel]
         local v = g.val[st.key]
         if hit.left then
@@ -1984,6 +2011,9 @@ function F.set_tick(dt: number)
         end
         g.val[st.key] = v
         pcall(vise.storage.set, "set_" .. st.key, v)
+        if st.key == "skin" then
+            F.tile_dirty = true
+        end
         if st.key == "bank" and F.lx.on then
             F.lx_call("on", nil, F.BANK[v]) -- a running takeover takes the new stake at once
         end
@@ -2332,6 +2362,9 @@ function F.ask_run(i: number)
             if F.eco() then
                 c1, c2 = math.ceil(c1 / 2), math.ceil(c2 / 2)
             end
+            if F.opt("skin") == 3 and F.tree.boots >= 3 then
+                c1, c2 = math.max(1, c1 - 2), math.max(1, c2 - 2) -- the grown tree shades the chips
+            end
             cpu, ram = math.max(0, cpu - c1), math.max(0, ram - c2)
             F.res_save()
             table.insert(lines, F.L(string.format("> -%d cpu -%d ram", c1, c2), "orange"))
@@ -2638,7 +2671,7 @@ function F.car_prompt(dt: number)
     if not c.pic_tried and icon_key ~= nil then
         c.pic_tried = true
         -- the tile's picture, as the phone loaded it (a second load of the file is refused)
-        c.pic = if icon_key ~= nil then { key = icon_key, name = "icon" } else nil
+        c.pic = F.icon_pic()
         vise.log(string.format("%shack car prompt: door handle at %.3f, %.3f of the screen (side %d); picture %s", TAG, nx, ny, side, tostring(c.pic ~= nil)))
     end
     Draw.begin_frame(dt)
@@ -3319,17 +3352,48 @@ end
 -- The bot's own logo, small, at the start of a line: the app picture (orange
 -- bot with its leaf on black); a drawn face in the same colours if that
 -- fails. Returns the x where the words go on.
+-- The picture of the bot that is chosen (./config, "bot"): the tile on the
+-- phone's home screen and the small logo wear it. Each has its own file
+-- beside icon.png, loaded the first time it is wanted.
+F.ICON_FILES = { "tracker_hack/icon.png", "tracker_hack/icon_wizard.png", "tracker_hack/icon_tree.png" }
+F.ICON_NAMES = { "icon", "icon_wizard", "icon_tree" }
+F.icon_keys = {}
+
+function F.tile_key(): string?
+    local sk = F.opt("skin")
+    if sk == 1 or F.ICON_FILES[sk] == nil then
+        return icon_key
+    end
+    local k = F.icon_keys[sk]
+    if k == nil then
+        local ok, key, why = pcall(vise.gameui.picture_load, F.ICON_FILES[sk], F.ICON_NAMES[sk])
+        k = if ok and type(key) == "string" then key else false
+        F.icon_keys[sk] = k
+        vise.log(string.format("%spicture %s: %s", TAG, F.ICON_FILES[sk], if k then "loaded" else "not loaded (" .. tostring(if ok then why else key) .. "), the classic one is used"))
+    end
+    return if k then k else icon_key
+end
+
+function F.icon_pic(): any
+    local k = F.tile_key()
+    if k == nil then
+        return nil
+    end
+    return { key = k, name = if k == icon_key then "icon" else F.ICON_NAMES[F.opt("skin")] }
+end
+
 function F.bot_logo(cx: number, ly: number, csize: number): number
     local m = csize / 6
     local isz = csize * 1.7
     local shown = false
-    if icon_key ~= nil then
-        local okp, drawn = pcall(Draw.image, { key = icon_key, name = "icon" }, cx - m * 1.2, ly + csize * 0.55 - isz / 2, isz, isz)
+    local pic = F.icon_pic()
+    if pic ~= nil then
+        local okp, drawn = pcall(Draw.image, pic, cx - m * 1.2, ly + csize * 0.55 - isz / 2, isz, isz)
         shown = okp and drawn ~= false
     end
     if not shown then
         local fy = ly + m * 0.6
-        Draw.rect(cx, fy + m * 1.4, m * 6, m * 3.8, C_BODY)
+        Draw.rect(cx, fy + m * 1.4, m * 6, m * 3.8, F.skin_body())
         Draw.rect(cx + m * 1.2, fy + m * 2.4, m * 1.1, m * 1.3, C_INK)
         Draw.rect(cx + m * 3.7, fy + m * 2.4, m * 1.1, m * 1.3, C_INK)
         Draw.rect(cx + m * 2.9, fy, m * 2.2, m * 1.1, C_LEAF)
@@ -3393,6 +3457,11 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
     -- a progress line along the bottom, the bot walking it: slow and grey on
     -- little memory
     local done = math.min(1, boot_t / BOOT_SECONDS)
+    local spell = F.boot_spell == true
+    if spell then
+        -- a crawl, the cast, then the bar goes all the way in a blink
+        done = if boot_t < 1.2 then boot_t / 1.2 * 0.18 elseif boot_t < 2.6 then 0.18 else math.min(1, 0.18 + (boot_t - 2.6) / 0.35 * 0.82)
+    end
     local by = F.edge[2] - h * 0.065
     -- the bar in twenty-four blocks, lit one by one, and the count beside the memory
     local seg = (w - pad * 2) / 24
@@ -3433,7 +3502,56 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
             Draw.rect(mx + u * 9.4, topy + u * 0.6, u * 0.6, u * 1.0, { 120, 200, 255, 0.9 }) -- sweat
         end
     else
+        if spell and boot_t >= 1.2 then
+            P.arms, P.limbs = 1, false
+            P.walk = boot_t >= 2.6
+            P.eyes = if boot_t < 2.6 then "closed" else "happy"
+        end
         F.draw_mascot(mx, my, u, P, col)
+        if spell and boot_t >= 1.2 then
+            local GLOW = { 160, 230, 255 }
+            local cx, cy = mx + u * 3.5, my + u * 1.5
+            if boot_t < 2.6 then
+                -- the cast: sparks circle in, a light gathers over the hat
+                local q = (boot_t - 1.2) / 1.4
+                for k = 0, 5 do
+                    local ang = anim_t * 6 + k * 1.047
+                    local r = u * (10 - 7 * q)
+                    Draw.rect(cx + math.cos(ang) * r, cy + math.sin(ang) * r * 0.6, u * 0.6, u * 0.6, { GLOW[1], GLOW[2], GLOW[3], 0.5 + 0.5 * q })
+                end
+                Draw.rect(cx - u * (1 + q * 2), my - u * (7 + q * 3), u * (2 + q * 4), u * (1 + q * 2), { GLOW[1], GLOW[2], GLOW[3], 0.3 + 0.5 * q })
+                text("haste", cx, my - u * (11 + q * 3), u * 2.2, C_CYAN, nil, "center")
+            else
+                -- the bolt down the bar, sparks thrown off it, and it fades
+                local q = math.min(1, (boot_t - 2.6) / 0.35)
+                local fade = math.clamp(1 - (boot_t - 2.95) / 0.5, 0, 1)
+                Draw.rect(x + pad, by - h * 0.004, (w - pad * 2) * q, h * 0.02, { GLOW[1], GLOW[2], GLOW[3], 0.8 * fade })
+                for k = 0, 5 do
+                    local f = (q * 0.9 + k * 0.17 + anim_t * 0.7) % 1
+                    Draw.rect(x + pad + (w - pad * 2) * f * q, by - u * (1.5 + (k % 3) * 1.4) - (1 - fade) * u * 3, u * 0.5, u * 0.5, { 255, 255, 255, fade })
+                end
+            end
+        end
+    end
+    if F.opt("skin") == 3 and F.tree.boots >= 1 then
+        -- what the tree bot planted, beside the bar: a seed, a sprout, a tree
+        local n = F.tree.boots
+        local px = x + pad + (w - pad * 2) * 0.8
+        local sw = math.sin(anim_t * 2.4) * u * 0.5
+        local bark = { 92, 66, 40, 1 }
+        if n == 1 then
+            Draw.rect(px, by - u * 0.9, u * 1.2, u * 0.9, bark)
+        elseif n == 2 then
+            Draw.rect(px + u * 0.4, by - u * 3, u * 0.4, u * 3, C_LEAF)
+            Draw.rect(px - u * 0.9 + sw, by - u * 3.6, u * 1.4, u * 0.7, C_LEAF)
+            Draw.rect(px + u * 0.7 + sw, by - u * 4.3, u * 1.4, u * 0.7, C_LEAF)
+        else
+            Draw.rect(px, by - u * 7, u * 1.2, u * 7, bark)
+            Draw.rect(px - u * 3 + sw, by - u * 10, u * 7.2, u * 2.6, C_LEAF)
+            Draw.rect(px - u * 2 + sw * 0.6, by - u * 12, u * 5.2, u * 2.0, C_LEAF)
+            Draw.rect(px - u * 4 + sw, by - u * 8, u * 3.0, u * 1.4, { 86, 170, 78, 1 })
+            Draw.rect(px + u * 2.2 + sw, by - u * 8.2, u * 3.0, u * 1.4, { 86, 170, 78, 1 })
+        end
     end
 end
 
@@ -3711,6 +3829,10 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
         return
     end
     local c = P.col or col or C_BODY
+    local skin = F.opt("skin")
+    if skin ~= 1 and F.WARM ~= nil and F.WARM[c] and F.SKIN_BODY[skin] ~= nil then
+        c = F.SKIN_BODY[skin]
+    end
     local leaf_c, ink = C_LEAF, C_INK
     if a < 1 then
         c = { c[1], c[2], c[3], a }
@@ -3722,7 +3844,27 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
     local bh = u * 4.4 * P.sq
     local top = by + u * 4.4 - bh
     local sway = math.sin(anim_t * 2.4) * u * 0.6
-    if P.leaf then
+    if P.leaf and skin == 2 then
+        -- the wizard's hat: a brim, a cone leaning with the sway, a gold band, and a leaf on the tip
+        local hat, band = { 46, 76, 160, a }, { 235, 200, 90, a }
+        Draw.rect(bx - u * 0.6, top - u * 0.9, u * 8.2, u * 0.9, hat)
+        Draw.rect(bx + u * 1.0, top - u * 2.3, u * 5.0, u * 1.4, hat)
+        Draw.rect(bx + u * 1.0, top - u * 1.4, u * 5.0, u * 0.4, band)
+        Draw.rect(bx + u * 2.2 + sway * 0.3, top - u * 3.6, u * 2.8, u * 1.3, hat)
+        Draw.rect(bx + u * 3.2 + sway * 0.6, top - u * 4.5, u * 1.2, u * 0.9, hat)
+        Draw.rect(bx + u * 3.9 + sway, top - u * 5.2, u * 1.7 * P.ls, u * 0.8, leaf_c)
+    elseif P.leaf and skin == 3 then
+        -- the tree's crown: a trunk, two branches, three leaves in the wind
+        local bark = { 92, 66, 40, a }
+        Draw.rect(bx + u * 3.0, top - u * 1.2, u * 1.0, u * 1.2, bark)
+        Draw.rect(bx + u * 1.0, top - u * 1.6, u * 2.2, u * 0.5, bark)
+        Draw.rect(bx + u * 1.0, top - u * 2.6, u * 0.5, u * 1.0, bark)
+        Draw.rect(bx + u * 3.8, top - u * 1.9, u * 2.6, u * 0.5, bark)
+        Draw.rect(bx + u * 5.9, top - u * 3.0, u * 0.5, u * 1.1, bark)
+        Draw.rect(bx + u * 0.2 + sway, top - u * 3.4, u * 1.9, u * 0.9, leaf_c)
+        Draw.rect(bx + u * 2.6 + sway * 0.7, top - u * 2.5, u * 1.9 * P.ls, u * 1.0, leaf_c)
+        Draw.rect(bx + u * 5.2 + sway, top - u * 3.9, u * 2.0, u * 0.9, leaf_c)
+    elseif P.leaf then
         local ls = P.ls
         if math.abs(P.lx) + math.abs(P.ly) < 0.6 then
             Draw.rect(bx + u * 3.2, top - u * 2, u * 0.6, u * 2, leaf_c) -- stem
@@ -3772,6 +3914,24 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
     end
     if P.mouth ~= nil then
         Draw.rect(bx + u * 2.6, top + u * 3.2 * P.sq, u * 1.8, u * (0.25 + 0.75 * P.mouth) * P.sq, ink)
+    end
+    if skin == 2 then
+        -- beard, and a staff whose light breathes, with a spark going round it
+        Draw.rect(bx + u * 1.5, top + bh - u * 0.9, u * 4.0, u * 1.5, { 236, 240, 248, a })
+        Draw.rect(bx + u * 2.5, top + bh + u * 0.6, u * 2.0, u * 0.8, { 236, 240, 248, a })
+        local sx = bx + u * (if P.limbs then 9.7 else 8.5)
+        Draw.rect(sx, top - u * 1.4, u * 0.5, u * 7.4, { 150, 110, 70, a })
+        Draw.rect(sx - u * 0.4, top - u * 2.5, u * 1.3, u * 1.2, { 160, 230, 255, a * (0.55 + 0.45 * math.abs(math.sin(anim_t * 2.6))) })
+        Draw.rect(sx + u * 0.1 + math.cos(anim_t * 3.4) * u * 1.6, top - u * 2.0 + math.sin(anim_t * 3.4) * u * 1.3, u * 0.4, u * 0.4, { 255, 255, 255, a * 0.9 })
+    elseif skin == 3 then
+        -- bark on the body, and now and then a leaf comes down
+        local dark = { 60, 88, 44, a }
+        Draw.rect(bx + u * 0.9, top + bh * 0.15, u * 0.4, bh * 0.5, dark)
+        Draw.rect(bx + u * 5.8, top + bh * 0.4, u * 0.4, bh * 0.45, dark)
+        local fall = anim_t % 4.5
+        if fall < 2.6 and P.leaf then
+            Draw.rect(bx + u * 8.0 + math.sin(fall * 3.2) * u, top - u * 3.0 + fall * u * 3.2, u * 0.9, u * 0.5, { C_LEAF[1], C_LEAF[2], C_LEAF[3], a * (1 - fall / 2.6) })
+        end
     end
     local step = math.floor(anim_t * 4) % 2
     if P.limbs then -- two legs, stamping
@@ -4242,6 +4402,21 @@ F.LOOK_EYES = { "auto", "wide", "left", "right", "up", "down", "happy", "sleepy"
 F.LOOK_ARMS = { 0, 1, -1, 2, 3, 4 }
 F.LOOK_TINTS = { { 218, 119, 86, 1 }, { 232, 150, 70, 1 }, { 226, 96, 110, 1 }, { 240, 180, 90, 1 }, { 200, 110, 160, 1 } }
 
+-- The bot's other shapes (./config, "bot"): 2 a blue wizard with a pointed
+-- hat, a beard and a staff; 3 a green tree with branches and bark. Each keeps
+-- a leaf. Only its everyday orange changes colour: red, grey and the other
+-- moods stay as they are.
+F.SKIN_BODY = { [2] = { 70, 130, 230, 1 }, [3] = { 104, 150, 72, 1 } }
+-- (the happy green of a clean car or a win is a mood of the classic bot: the others keep their own colour and just smile)
+F.WARM = { [C_BODY] = true, [C_GREEN] = true }
+for _, t in ipairs(F.LOOK_TINTS) do
+    F.WARM[t] = true
+end
+
+function F.skin_body(): any
+    return F.SKIN_BODY[F.opt("skin")] or C_BODY
+end
+
 function F.draw_ask(x: number, y: number, w: number, h: number)
     local pad = w * 0.05
     local inner = w - pad * 2
@@ -4325,13 +4500,21 @@ function F.duel_good(bx: number, top: number, u: number, sq: number, a: number, 
     Draw.rect(bx + u * (1.5 - glow), y - u * (3.6 + glow), u * (4 + glow * 2), u * 0.5, T({ 255, 236, 140, 0.9 }, a)) -- halo
     Draw.rect(bx + u * 3.2, y - u * 1.6, u * 0.6, u * 1.6, T(C_LEAF, a)) -- stem
     Draw.rect(bx + u * 3.6, y - u * 2.5, u * 2.3, u * 1.0, T(C_LEAF, a)) -- leaf
-    Draw.rect(bx, y, u * 7, u * 4.4 * sq, T(C_BODY, a))
+    local sk = F.opt("skin")
+    if sk == 2 then
+        Draw.rect(bx - u * 0.4, y - u * 0.8, u * 7.8, u * 0.8, T({ 46, 76, 160, 1 }, a))
+        Draw.rect(bx + u * 1.4, y - u * 2.2, u * 4.2, u * 1.4, T({ 46, 76, 160, 1 }, a))
+    elseif sk == 3 then
+        Draw.rect(bx + u * 0.8, y - u * 1.3, u * 2.0, u * 0.5, T({ 92, 66, 40, 1 }, a))
+        Draw.rect(bx + u * 0.2, y - u * 2.2, u * 1.7, u * 0.9, T(C_LEAF, a))
+    end
+    Draw.rect(bx, y, u * 7, u * 4.4 * sq, T(F.skin_body(), a))
     Draw.rect(bx + u * 2.4, y + u * 1.3 * sq, u, u * 1.4 * sq, T(C_INK, a))
     Draw.rect(bx + u * 5.1, y + u * 1.3 * sq, u, u * 1.4 * sq, T(C_INK, a))
     Draw.rect(bx + u * 3.2, y + u * 3.2 * sq, u * 1.9, u * 0.4, T(C_INK, a)) -- a calm mouth
-    Draw.rect(bx + u * 1.2, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.8 else 1.2), T(C_BODY, a))
-    Draw.rect(bx + u * 4.7, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.2 else 1.8), T(C_BODY, a))
-    Draw.rect(bx + u * 7, y + u * 1.8 * sq - lift * 0.5, u * 1.2, u * 1.1, T(C_BODY, a)) -- arm
+    Draw.rect(bx + u * 1.2, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.8 else 1.2), T(F.skin_body(), a))
+    Draw.rect(bx + u * 4.7, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.2 else 1.8), T(F.skin_body(), a))
+    Draw.rect(bx + u * 7, y + u * 1.8 * sq - lift * 0.5, u * 1.2, u * 1.1, T(F.skin_body(), a)) -- arm
     Draw.rect(bx + u * 8.2, y + u * 2.0 * sq - lift, reach, u * 0.6, T({ 160, 255, 170, 1 }, a)) -- leaf blade
 end
 
@@ -5133,6 +5316,8 @@ function F.draw_locked(x: number, y: number, w: number, h: number)
     F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_b", "exit" }, C_DIM)
 end
 
+F.WIN_TITLES = { defrag = "larp defrag", result = "larp shell", locked = "larp bot: locked", sync = "larp hack", math = "larp hack", snake = "larp hack" }
+
 function F.draw_app(dt: number)
     local on_phone = not off_phone and F.surface_step(dt)
     Draw.begin_frame(dt)
@@ -5174,6 +5359,14 @@ function F.draw_app(dt: number)
                 table.remove(fmt_buf, 1)
             end
         end
+    end
+    local win = F.WIN_TITLES[screen] or (if GAME_DRAW[screen] ~= nil then "larp hack" else nil)
+    if win ~= nil then
+        -- a title bar on the display's top edge, and the screen laid out in all the room under it
+        Draw.clip(nil)
+        local ny = F.edge[1] + F.win_bar(x, F.edge[1], w, h * 0.0255, win) + h * 0.012
+        y, h = ny, F.edge[2] - ny
+        Draw.clip({ x, y, w, h })
     end
     if screen == "boot" then
         F.draw_boot(x, y, w, h)
@@ -5334,7 +5527,7 @@ vise.on_tick(function(dt: number)
             for _, sid in ipairs({ found.id, found.tile_id }) do
                 if not HINT.stock and type(sid) == "number" then
                     pcall(phone.app_remove, phone_tile)
-                    local ok, id, why = pcall(phone.app_add, "tracker_hack", "Larp Bot", icon_key, sid)
+                    local ok, id, why = pcall(phone.app_add, "tracker_hack", "Larp Bot", F.tile_key(), sid)
                     if ok and type(id) == "number" then
                         phone_tile = id
                         HINT.stock = true
@@ -5342,7 +5535,7 @@ vise.on_tick(function(dt: number)
                         vise.log(string.format("%shints: tile tied to Weather (%d), id %d", TAG, sid, id))
                     else
                         vise.log(string.format("%shints: tile not tied to Weather by %d: %s", TAG, sid, tostring(if ok then why else id)))
-                        local ok2, id2 = pcall(phone.app_add, "tracker_hack", "Larp Bot", icon_key)
+                        local ok2, id2 = pcall(phone.app_add, "tracker_hack", "Larp Bot", F.tile_key())
                         phone_tile = if ok2 and type(id2) == "number" then id2 else nil
                     end
                 end
@@ -5350,6 +5543,14 @@ vise.on_tick(function(dt: number)
         end
     end
 
+    if F.tile_dirty and phone_tile ~= nil and not visible and type(phone) == "table" then
+        -- another bot was chosen: take the tile off and let it be placed again with that bot's picture
+        F.tile_dirty = false
+        pcall(phone.app_remove, phone_tile)
+        phone_tile = nil
+        tile_try_in = 0
+        vise.log(TAG .. "tile taken off to change its picture")
+    end
     -- the home-screen tile; the phone side keeps a request it cannot place yet
     tile_try_in -= dt
     if phone_tile == nil and tile_try_in <= 0 and type(phone) == "table" and vise.gameui.available() then
@@ -5365,11 +5566,11 @@ vise.on_tick(function(dt: number)
         local sid = F.stored("stock_id")
         local ok, id, why = false, nil, nil
         if sid > 0 then
-            ok, id, why = pcall(phone.app_add, "tracker_hack", "Larp Bot", icon_key, sid)
+            ok, id, why = pcall(phone.app_add, "tracker_hack", "Larp Bot", F.tile_key(), sid)
             HINT.stock = ok and type(id) == "number"
         end
         if not HINT.stock then
-            ok, id, why = pcall(phone.app_add, "tracker_hack", "Larp Bot", icon_key)
+            ok, id, why = pcall(phone.app_add, "tracker_hack", "Larp Bot", F.tile_key())
         end
         if ok and type(id) == "number" then
             phone_tile = id
@@ -5656,4 +5857,4 @@ vise.on_unload(function()
     end
 end)
 
-vise.log(TAG .. "ready (v94); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v99); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
