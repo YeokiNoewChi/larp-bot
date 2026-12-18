@@ -1773,6 +1773,17 @@ function F.row_ids(): { any }
 	if F.lx_here() then
 		table.insert(ids, "lx")
 	end
+	if anim_t - F.ram.at >= 2 then
+		F.ram.at = anim_t
+		local rows = F.ram_call("rows")
+		F.ram.rows = if type(rows) == "table" then rows else {}
+	end
+	for _, r in ipairs(F.ram.rows) do
+		if type(r) == "table" and type(r[1]) == "string" then
+			F.ram.lab["ram:" .. r[1]] = tostring(r[2])
+			table.insert(ids, "ram:" .. r[1])
+		end
+	end
 	table.insert(ids, "cam")
 	table.insert(ids, "dark")
 	table.insert(ids, "ask")
@@ -1782,6 +1793,31 @@ end
 
 function F.rows_n(): number
 	return #F.row_ids()
+end
+
+-- The Larp RAM Addon (larp_ram_addon.luau, which documents the calls): this file is near
+-- VISE's size limit, so new things live in a second script that offers "larpbot.ram".
+F.ram = { at = -9.0, rows = {} :: { any }, lab = {} :: { [string]: string }, ops = nil :: any }
+
+function F.ram_call(...: any): any
+	local ex = (vise :: any).exports
+	if type(ex) ~= "table" or type(ex.has) ~= "function" then
+		return nil
+	end
+	local okh, has = pcall(ex.has, "larpbot.ram")
+	if not okh or has ~= true then
+		return nil
+	end
+	local ok, res = pcall(ex.call, "larpbot.ram", ...)
+	if not ok then
+		F.say_once("ram-addon", "ram addon: " .. tostring(res))
+		return nil
+	end
+	return res
+end
+
+function F.ram_info(): any
+	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco() }
 end
 
 F.ROW_WORDS = { cam = { "./cctv --wipe", "loop the cameras" }, dark = { "./lights --kill", "lights out" }, lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
@@ -1794,7 +1830,7 @@ function F.row_label(rows: { string }, i: number): string
 	end
 	local wd = F.ROW_WORDS[id]
 	if wd == nil then
-		return "?"
+		return F.ram.lab[id] or "?"
 	end
 	local words = if rows == ROWS_TERM then wd[1] else wd[2]
 	if id == "lx" and F.lx.on then
@@ -3000,6 +3036,15 @@ function F.home_pick()
 	local id = F.row_ids()[selected]
 	if id == "cam" or id == "dark" then
 		F.side_pick(id)
+		return
+	elseif type(id) == "string" and string.sub(id, 1, 4) == "ram:" then
+		local res = F.ram_call("pick", string.sub(id, 5), F.ram_info())
+		if res == true then
+			F.ram.ops = nil
+			screen = "ram"
+		else
+			home_note = if type(res) == "string" then res else "addon not answering"
+		end
 		return
 	elseif id == "lx" then
 		F.lx_pick()
@@ -5568,6 +5613,21 @@ function F.flood_check(dt: number)
 	vise.log(string.format("%sserver flood (game day %d): scene with sea life %d and ending %d", TAG, d, f.mon, f.fin))
 end
 
+function F.draw_ram(x: number, y: number, w: number, h: number)
+	local o = F.ram.ops
+	local pal = { C_TERM, C_DIM, F.C_HI, C_RED, C_INK, C_CYAN, C_ORANGE, C_BG }
+	local i = 1
+	while type(o) == "table" and i + 6 <= #o do
+		local c = pal[o[i + 5]] or C_TERM
+		if o[i] == "r" then
+			Draw.rect(x + o[i + 1] * w, y + o[i + 2] * h, o[i + 3] * w, o[i + 4] * h, { c[1], c[2], c[3], o[i + 6] })
+		else
+			Draw.text(tostring(o[i + 1]), x + o[i + 2] * w, y + o[i + 3] * h, { size = o[i + 4] * h, color = c, align = if o[i + 6] == 1 then "right" else nil })
+		end
+		i += 7
+	end
+end
+
 F.FLOOD_PAT = string.rep("~^~~-~^~-~", 4)
 
 -- (v111: the whole scene in the shell's greens, the sea's surface a line of
@@ -5906,6 +5966,13 @@ function F.draw_app(dt: number)
 		F.draw_locked(x, y, w, h)
 	elseif screen == "result" then
 		F.draw_result(x, y, w, h)
+	elseif screen == "ram" then
+		Draw.clip(nil)
+		local okr, errr = pcall(F.draw_ram, x, F.edge[1], w, F.edge[2] - F.edge[1])
+		if not okr then
+			F.say_once("draw-ram", "ram addon draw: " .. tostring(errr))
+			screen = "home"
+		end
 	elseif screen == "flood" then
 		if F.flood.ft < 7 then
 			-- the menu itself, for the water to climb
@@ -6300,6 +6367,18 @@ vise.on_tick(function(dt: number)
 			F.close_app("back")
 			return
 		end
+	elseif screen == "ram" then
+		local r = F.ram_call("frame", dt, hit, F.ram_info())
+		if type(r) ~= "table" or r.done == true then
+			screen = "home"
+			home_note = if type(r) == "table" and type(r.note) == "string" then r.note else ""
+		else
+			F.ram.ops = r.ops
+		end
+		if type(r) == "table" and type(r.cost) == "number" and r.cost ~= 0 then
+			cpu, ram = math.clamp(cpu - r.cost, 0, F.cap()), math.clamp(ram - r.cost, 0, F.cap())
+			F.res_save()
+		end
 	elseif screen == "flood" then
 		F.flood.ft += dt
 		if hit.back then
@@ -6385,4 +6464,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v112); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v113); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

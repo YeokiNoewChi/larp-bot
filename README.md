@@ -20,7 +20,7 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.4.0 beta**. It passes the script checks and loads in the game, and has had only a
+> is **1.4.1 beta**. It passes the script checks and loads in the game, and has had only a
 > little play. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
@@ -350,6 +350,21 @@ If it happens to be installed, Larp Bot notices and adds a little:
 
 Please do not ask the Leonida Exchange author for help with anything Larp Bot does.
 
+## Larp RAM Addon
+
+*(beta)* VISE loads a script only up to 262,144 bytes, and Larp Bot has reached that. So new
+things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp Bot:
+
+- Larp Bot asks the add-on what commands it has and shows them on its own menu, above
+  `./cctv --wipe`. A command can answer with a one-line note or open a screen of its own, which
+  Larp Bot draws on the phone from what the add-on describes.
+- Version 0.1 has one command, `./ram --addon`: a small screen that shows the link works.
+- It is optional. Without it Larp Bot is exactly as before; without Larp Bot it does nothing.
+- For modders: the calls are written out at the top of `larp_ram_addon.luau`. Add a command by
+  adding an entry to its `COMMANDS` list.
+- Status: both scripts load side by side; the add-on's menu command and screen have not been
+  looked over in play yet.
+
 ## Requirements
 
 - Game build **1.0.2.1**, single-player.
@@ -360,7 +375,8 @@ Please do not ask the Leonida Exchange author for help with anything Larp Bot do
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the pictures of the three
    bots) into VISE's `scripts` folder.
-2. Start the game. The script loads once you are in the world.
+2. *(beta, optional)* Copy `larp_ram_addon.luau` there too. See "Larp RAM Addon".
+3. Start the game. The scripts load once you are in the world.
 
 Messages go to `vise.log` with the tag `[tracker-hack]`. The app keeps its counters (hacks,
 fails, processor and memory, tech shop services, the day's brute force and hack car) in VISE's
