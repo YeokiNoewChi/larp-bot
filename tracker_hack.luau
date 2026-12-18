@@ -1850,7 +1850,8 @@ F.SET = {
 	{ key = "door", label = "hack car prompt", names = { "off", "on" }, first = 2 },
 	{ key = "way", label = "auto waypoint", names = { "off", "on" }, first = 2 },
 	{ key = "fight", label = "bot fight", names = { "off", "on" }, first = 2 },
-	{ key = "hints", label = "menu button hints", names = { "off", "on" }, first = 1 },
+	{ key = "hint", label = "menu button hints", names = { "off", "on" }, first = 1 }, -- (stored as "hints" until v106)
+	{ key = "keys", label = "screen key panel", names = { "off", "on" }, first = 1 },
 	{ key = "looks", label = "ai bot looks", names = { "changing", "classic" }, first = 1 },
 	{ key = "eco", label = "low power mode", names = { "off", "on" }, first = 1 },
 	{ key = "skin", label = "bot", names = { "classic", "wizard", "tree" }, first = 1 },
@@ -2293,10 +2294,10 @@ function F.ask_tick(dt: number)
 	end
 	if a.out ~= nil then
 		a.t += dt
-		if hit.back or ((hit.accept or hit.right or hit.act) and a.t > #a.out * F.pace()) then
+		if hit.back or hit.left or ((hit.accept or hit.right or hit.act) and a.t > #a.out * F.pace()) then
 			a.out = nil
 		end
-	elseif hit.back then
+	elseif hit.back or hit.left then -- (v107: left is back a page too)
 		screen = "home"
 	elseif hit.up then
 		a.sel = if a.sel > 1 then a.sel - 1 else n
@@ -3171,10 +3172,43 @@ local HINT = {
 	said = {} :: { [string]: boolean },
 }
 
+-- On a build that leaves the game's text lookup to VISE (VODKA and the stock
+-- larp builds: their vise.log says VISE::_SET_TEXT_LABEL is ready), the same
+-- is done from here: the keys of larp-text.ini (every "Reminders" and every
+-- "Select") are given a blank text while the table would be on, and handed
+-- back when it goes off. On our own larp the call is not offered and fails
+-- quietly; the switch below does the work there.
+F.HINT_KEYS = { 0x1707082C, 0x243FDE89, 0x3C95E548, 0xA7AC69F8, 0x6DABC317, 0x6E43D321, 0xA581DCEC, 0xC71A773D, 0xD7ED7F0C, 0xDF9FDD6F, 0xEE2A6A67,
+	0x6106A513, 0x63351E27, 0x6C5C105F }
+
+function F.hints_labels(on: boolean)
+	local done, err = 0, nil
+	for _, key in ipairs(F.HINT_KEYS) do
+		local ok, res
+		if on then
+			ok, res = call("VISE::_SET_TEXT_LABEL", "u32,str->b", key, " ")
+		else
+			ok, res = call("VISE::_CLEAR_TEXT_LABEL", "u32->b", key)
+		end
+		if ok and res == true then
+			done += 1
+		elseif not ok then
+			err = res
+		end
+	end
+	local key = (if on then "blank " else "back ") .. tostring(done) .. (if err ~= nil then " " .. tostring(err) else "")
+	if HINT.said[key] == nil then
+		HINT.said[key] = true
+		vise.log(string.format("%shints: the game's Reminders / Select words %s: %d of %d keys%s", TAG, if on then "blanked through VISE" else "given back", done,
+			#F.HINT_KEYS, if err ~= nil then " (" .. tostring(err) .. ")" else ""))
+	end
+end
+
 function F.hints_put(on: boolean)
 	if on == HINT.up then
 		return
 	end
+	F.hints_labels(on)
 	local ok, err = call("HUD::DOES_TEXT_LABEL_EXIST", "u32->b", if on then 0x4C545801 else 0x4C545800)
 	local key = (if on then "on" else "off") .. (if ok then "" else " failed " .. tostring(err))
 	if HINT.said[key] == nil then
@@ -3438,7 +3472,26 @@ end
 function F.hint(x: number, y: number, size: number, parts: { string }, color: any)
 	local cx = x
 	for _, part in ipairs(parts) do
-		if string.sub(part, 1, 4) == "btn_" then
+		local arm = string.match(part, "^btn_dpad_(%a+)$")
+		if arm ~= nil then
+			-- (the game's own D-pad pictures are all white: which way to press did not show)
+			local s = size * 1.15
+			local t = s * 0.34
+			local ox, oy = cx, y - size * 0.05
+			local dim = { C_TERM[1], C_TERM[2], C_TERM[3], 0.28 }
+			Draw.rect(ox + (s - t) / 2, oy, t, s, dim)
+			Draw.rect(ox, oy + (s - t) / 2, s, t, dim)
+			if arm == "up" then
+				Draw.rect(ox + (s - t) / 2, oy, t, s * 0.4, C_TERM)
+			elseif arm == "down" then
+				Draw.rect(ox + (s - t) / 2, oy + s * 0.6, t, s * 0.4, C_TERM)
+			elseif arm == "left" then
+				Draw.rect(ox, oy + (s - t) / 2, s * 0.4, t, C_TERM)
+			else
+				Draw.rect(ox + s * 0.6, oy + (s - t) / 2, s * 0.4, t, C_TERM)
+			end
+			cx += size * 1.42
+		elseif string.sub(part, 1, 4) == "btn_" then
 			local ok, drawn = pcall(Draw.icon, part, cx, y - size * 0.12, size * 1.3, size * 1.3)
 			if ok and drawn then
 				cx += size * 1.42
@@ -4486,7 +4539,7 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
 	local th = F.win_bar(x, top, w, size * 0.85, "larp ai")
 	if a.out ~= nil then
 		F.draw_console(x, top + th - h * 0.02, w, h, a.out, a.t, F.pace())
-		F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_b", "back" }, C_DIM)
+		F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_left", "btn_b", "back" }, C_DIM)
 		return
 	end
 	-- the bot, big, and never the same for long: eleven faces by six arm
@@ -4533,7 +4586,7 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
 	if low then
 		text("! low cpu / ram: it cannot think", x + pad, ly + size * 0.3, size * 0.9, C_ORANGE, nil, nil, inner)
 	end
-	F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_right", "ask", "btn_b", "back" }, C_DIM)
+	F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_right", "ask", "btn_dpad_left", "btn_b", "back" }, C_DIM)
 end
 
 -- Under the settings: the bot against its evil twin. Each has its own
@@ -4957,7 +5010,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	-- the button line shows for the menu's first seconds only; its letters then go to the log
 	F.menu.hint_t += BOT.dt
 	-- (v106: no button line on the menu any more unless the setting asks for it; the room goes to the log)
-	local hint_on = F.opt("hints") == 2
+	local hint_on = F.opt("hint") == 2
 	-- the stream: as many of the newest lines as the frame's letters allow.
 	-- Off in the settings, and off while the low power mode setting is on.
 	-- (Until v105 it also went off whenever the processor or memory was under
@@ -5552,7 +5605,7 @@ local HOLD_BACK = { "up", "down", "left", "right", "accept" }
 -- They are covered instead: a small console panel with the app's own buttons,
 -- drawn by the overlay, which sits above the game's HUD. Measured on a
 -- 2560 x 1440 screenshot: the hints take x 0.885..0.99, y 0.845..0.985.
-local COVER_HINTS = false -- off 2026-12-16: nothing is to be drawn there, not even a panel
+local COVER_HINTS = false -- off 2026-12-16: nothing is to be drawn there, not even a panel (v107: ./config "screen key panel" turns it on, for builds without the text table)
 local cover_on = false
 -- a console face at a readable size (any monospaced TTF, put under scripts/ because the
 -- overlay loads fonts only from there; not to be shipped with the mod); without it the overlay's small own face
@@ -5578,13 +5631,12 @@ if type(vise.ui) == "table" and type(vise.ui.on_hud) == "function" then
 		local vw, vh = vise.ui.viewport_size()
 		local x, y, w, h = vw * 0.878, vh * 0.838, vw * 0.117, vh * 0.152
 		vise.ui.draw_rect(x, y, w, h, 0.016, 0.024, 0.03, 0.96, 6)
-		vise.ui.draw_rect(x, y, w * 0.5, 3, 1.0, 0.22, 0.58, 1, 0)
-		vise.ui.draw_rect(x + w * 0.5, y, w * 0.5, 3, 1.0, 0.63, 0.19, 1, 0)
+		vise.ui.draw_rect(x, y, w, 3, 0.31, 1.0, 0.59, 1, 0)
 		local lx, ly, step = x + w * 0.06, y + h * 0.1, h * 0.215
 		vise.ui.draw_text(lx, ly, "root@ifruit:~# keys", 0.31, 1.0, 0.59, 1, cover_font)
-		vise.ui.draw_text(lx, ly + step, "> RIGHT    select", 1, 1, 1, 0.95, cover_font)
-		vise.ui.draw_text(lx, ly + step * 2, "> UP/DOWN  move", 1, 1, 1, 0.95, cover_font)
-		vise.ui.draw_text(lx, ly + step * 3, "> B        phone away", 1, 1, 1, 0.95, cover_font)
+		vise.ui.draw_text(lx, ly + step, "> RIGHT/R1 run", 0.31, 1.0, 0.59, 0.95, cover_font)
+		vise.ui.draw_text(lx, ly + step * 2, "> UP/DOWN  move", 0.31, 1.0, 0.59, 0.95, cover_font)
+		vise.ui.draw_text(lx, ly + step * 3, "> LEFT/B   back", 0.31, 1.0, 0.59, 0.95, cover_font)
 	end)
 	if not okh then
 		vise.log(TAG .. "no cover for the phone's button hints: " .. tostring(errh))
@@ -5592,7 +5644,7 @@ if type(vise.ui) == "table" and type(vise.ui.on_hud) == "function" then
 end
 
 vise.on_tick(function(dt: number)
-	cover_on = COVER_HINTS and visible and with_phone
+	cover_on = (COVER_HINTS or F.opt("keys") == 2) and visible and with_phone
 	local phone = if type(vise.gameui) == "table" then vise.gameui.phone else nil
 	local phone_open = false
 	if type(phone) == "table" then
@@ -5958,4 +6010,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v106); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v108); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

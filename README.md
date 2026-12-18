@@ -20,7 +20,7 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.3.1 beta**. It passes the script checks and loads in the game, and has had only a
+> is **1.3.2 beta**. It passes the script checks and loads in the game, and has had only a
 > little play. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
@@ -120,7 +120,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has eleven settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has twelve settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -132,6 +132,7 @@ is kept between sessions.
 | auto waypoint *(beta)* | off, **on** | Whether an answer from the AI also sets the map waypoint. |
 | bot fight *(beta)* | off, **on** | Shows or hides the fight under the settings. Off draws less. |
 | menu button hints *(beta)* | **off**, on | Whether the menu shows a button line at the bottom. |
+| screen key panel *(beta)* | **off**, on | Draws a small panel with the app's keys over the bottom right corner of the screen, where the phone shows its own button words. Only useful if those words still show on your build. |
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
 | bot *(beta)* | **classic**, wizard, tree | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
@@ -240,6 +241,8 @@ is missing from the phone, F7 on the keyboard opens the app.
 - D-pad up / down: move between commands
 - D-pad right or R1: run the selected command
 - Circle: go back / close the app
+- *(beta)* D-pad left: back a page on the ask screens. On the menu it does nothing; Circle closes the app.
+- *(beta)* The D-pad pictures in the app are a dim green cross with the arm to press lit.
 
 **On foot, at a locked car** (bot at 125% or more)
 
@@ -348,8 +351,9 @@ script storage.
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
   and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
   in more ways. See "Cameras and lights".
-- *(beta)* New in 1.3.1 and not yet looked over on screen: the overclock bolt, the hurried
-  reformat, and the new prices for brute force and hack car.
+- *(beta)* New in 1.3.1 and 1.3.2 and not yet looked over on screen: the overclock bolt, the
+  hurried reformat, the new prices for brute force and hack car, D-pad left as back, and the
+  green D-pad pictures.
 - *(beta)* New in 1.3.0 and not yet looked over on screen: overclock, the camera tag game, the
   new defrag wall, the tree's garden and the wizard's haste spell. The hack games were restyled
   as shell windows, and their written how-to lines were taken out; the button prompts stay.
@@ -358,9 +362,12 @@ script storage.
 - Checked with a PlayStation-style pad only. Other pads and the keyboard have not been checked.
 - Until the app has seen R1 pressed once it does not trust that button, so the very first hack
   is always the frequency match. After one R1 press it is the games described above.
-- The phone's own button hints may stay on screen while the app is open. Hiding them needs a
-  small change on the runner's side: see `extras/hide-phone-hints` (a patch for people who build
-  larp themselves, and the text table that goes with it).
+- The phone's own button words (Reminders, Select) at the bottom right of the screen.
+  *(beta)* On a build where VISE can change game text (its `vise.log` says
+  `VISE::_SET_TEXT_LABEL ... ready`), the app blanks them while it is open and gives them back
+  when it closes. This is new in 1.3.2 and not yet confirmed on screen. On a build where larp
+  holds the text itself, hiding them needs a small change on the runner's side: see
+  `extras/hide-phone-hints`. If they still show, the `screen key panel` setting covers them.
 - On the first star the car stays marked as known to the police. That is how the game builds a
   wanted record, and no script call was found that clears it.
 - Hack car has been played a little: the on-foot line and the door unlock worked on the cars
