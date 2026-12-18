@@ -45,7 +45,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 |---|---|
 | `./hack --tracker` | Start the hack on the car you are in. |
 | `sudo ./brute can0` | Remove the tracker with no game. Costs 75 processor and 75 memory, and runs whenever the app holds that much. |
-| `mkfs.ram --cool` | Reformat. The app is shut for five minutes, then it is back to full. *(beta)* Overclock halves the wait, and the wizard and the tree shorten it further. |
+| `mkfs.ram --cool` | Reformat. The app is shut for five minutes, then it is back to full. *(beta)* Overclock halves the wait, and every bot but the classic one shortens it further in its own way. |
 | `insmod tracker.ko` | For testing: fits a tracker to the car you are in. |
 | `defrag /dev/mem` | Repair the app by hand: find the missing block. |
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
@@ -138,7 +138,7 @@ is kept between sessions.
 | task hud *(beta)* | **on**, off | For a separate desktop readout tool that is not part of this mod; without it the setting does nothing. |
 | server flood fix *(beta)* | **off**, on | On: the daily server flood is only a few lines in the admin log (fifty variations of who fixed it and how) instead of the scene. See "The server flood". |
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
-| bot *(beta)* | **classic**, wizard, tree | Which bot you get, everywhere it shows. See "Choose your bot". |
+| bot *(beta)* | **classic**, wizard, tree; with the add-on also brute, flyer | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
 
@@ -159,7 +159,8 @@ twenty-second scene and nothing else: it costs nothing and changes nothing.
   and fade, and `$ wall "your servers are flooding"` types itself along the water's edge.
 - The display becomes a sea in the shell's greens. Your bot comes in from the top: the classic
   bot swims for it, the wizard floats in a bubble and sends sparks into the dark, the tree
-  floats, because wood does.
+  floats, because wood does. The add-on's brute punches the sea, and its flyer stays over the
+  water with a rescue ring on a line.
 - Something large is under it. One of four, at random: sharks and a monster squid; a kraken and
   an anglerfish; a giant eel and jellyfish; a whale, a school of fish and a shark. They are built
   like the bot: a block of a body, eyes that follow you and blink, a mouth, limbs that wave.
@@ -170,7 +171,8 @@ twenty-second scene and nothing else: it costs nothing and changes nothing.
 
 ## Choose your bot
 
-*(beta)* `./config` → `bot` picks one of three. The choice shows everywhere: the menu, the
+*(beta)* `./config` → `bot` picks one of three, or one of five with the Larp RAM Addon
+installed. The choice shows everywhere: the menu, the
 loading screen, the ask screen, the small logo beside log lines, the fighter under the settings,
 and the app's tile on the phone's home screen (the tile changes once you close the app).
 
@@ -254,7 +256,8 @@ is cloned, so the car unlocks, counts as yours and starts without hot-wiring.
 - Get them back with a defrag, a reformat, a tech shop visit, or a new game day.
 - *(beta)* A reformat can be hurried. Overclock halves it. The wizard casts haste every 12
   seconds and takes 6 seconds off; the tree puts out a leaf every 15 seconds and takes 3 off,
-  up to 8 with a grown garden. It works with the app closed too.
+  up to 8 with a grown garden. It works with the app closed too. The add-on's brute and
+  flyer have their own ways (see "Choose your bot").
 - They start at a maximum of 100% and can grow to 200% (see "The bot grows").
 - Out of town the signal is weaker and everything runs a little slower.
 - *(beta)* The menu's `net` line names the link: 5G UC at four bars in the city, then 5G, LTE
@@ -396,7 +399,8 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 3. Start the game. The scripts load once you are in the world.
 
 Messages go to `vise.log` with the tag `[tracker-hack]`. The app keeps its counters (hacks,
-fails, processor and memory, tech shop services, the day's brute force and hack car) in VISE's
+fails, processor and memory, tech shop services, the settings, the day of the last server
+flood) in VISE's
 script storage.
 
 ## Known issues
@@ -404,6 +408,10 @@ script storage.
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
   and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
   in more ways. See "Cameras and lights".
+- *(beta)* New in 1.5.0: the add-on's brute and flyer. Seen in play: both load, can be picked,
+  and show on the menu and the phone's tile. Not yet tried: the wrecking ball and the juiced
+  battery, the flyer's gusts, both bots in the flood, the two perks, and the colour fix of
+  add-on 0.3. Neither bot has an icon in the picture at the top of this page yet.
 - *(beta)* The server flood (1.4.0) has been played through and looked right; its newest
   opening on the real menu and the three bots' own ways into the water are a day old.
 - *(beta)* New in 1.3.1 and 1.3.2 and not yet looked over on screen: the overclock bolt, the
