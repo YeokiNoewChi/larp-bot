@@ -1,5 +1,5 @@
 -- larp_ram_addon.luau  (VISE Luau script, game build 1.0.2.1, single-player)
--- Larp RAM Addon 0.38: more room for Larp Bot.
+-- Larp RAM Addon 0.39: more room for Larp Bot.
 --
 -- Larp Bot (tracker_hack.luau) is one script, and VISE loads a script only up
 -- to 262,144 bytes. Larp Bot is at that limit. This second script is where new
@@ -103,7 +103,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.38"
+local VERSION = "0.39"
 
 local ops: { any } = {}
 
@@ -2890,8 +2890,16 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
         elseif CC.lt >= 0 then
             -- the cameras are read and the player is home: a moment more under the
             -- cover while the first camera's room settles, then its feed
-            CC.lp = 0.8 + 0.2 * math.min(1, (CC.t - CC.lt) / 1.5)
-            if CC.t - CC.lt >= 1.5 then
+            -- (0.38 gave this 1.5 s: the first camera shown still came up with black,
+            -- unloaded textures; the later ones were fine.) The covered camera now
+            -- sits where the first feed will and looks the same way, so the game
+            -- loads what that feed shows; the feed opens when the game says that
+            -- view is loaded, 2.5 s at the least and 6 s at the most.
+            local since = CC.t - CC.lt
+            local okv, vl = call("STREAMING::IS_LOAD_SCENE_LOADED", "->b")
+            CC.lp = 0.8 + 0.2 * math.min(1, since / 2.5)
+            if (since >= 2.5 and okv and vl == true) or since >= 6 then
+                say(string.format("link: first feed opens %.1f s after the cameras were read (view loaded %s)", since, tostring(vl)))
                 call("CAMERA::SET_CAM_ACTIVE", "i32,b->", CC.cam, false)
                 call("CAMERA::DESTROY_CAM", "i32,b->", CC.cam, false)
                 CC.cam, CC.ci, CC.lt = nil, 1, -1.0
@@ -2904,7 +2912,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
             end
         elseif keys.back then
             quit = ""
-        elseif CC.t > 16 then
+        elseif CC.t > 18 then
             quit = "cctv: " .. pl.name .. " has no cameras to reach"
         elseif CC.t - CC.wt >= 0.3 then
             CC.wt = CC.t
@@ -2922,7 +2930,16 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
             -- first visit this session (2 s later), 7 s at the very most.
             local okll, ll = call("STREAMING::IS_LOAD_SCENE_LOADED", "->b")
             local need = if CC.seen[pl.name] then 2.0 else 3.5
-            local ready = (CC.t >= need and okll and ll == true) or CC.t >= 7
+            -- (0.38: the game said "loaded" 3.8 s in, yet the cameras came out under
+            -- a first visit's names again: the room itself was not ready.) The
+            -- interior at the shop must be ready as well.
+            local oki, inr = call("INTERIOR::GET_INTERIOR_AT_COORDS", "v3->i32", pl.x, pl.y, pl.z)
+            local room = true
+            if oki and type(inr) == "number" and inr ~= 0 then
+                local okr, rd = call("INTERIOR::IS_INTERIOR_READY", "i32->b", inr)
+                room = not okr or rd == true
+            end
+            local ready = (CC.t >= need and okll and ll == true and room) or CC.t >= 8
             CC.lp = math.min(0.8, (if n > 0 then 0.3 else 0.0) + 0.5 * math.min(1, CC.t / need))
             if n > 0 and n == CC.wn and ready then
                 CC.seen[pl.name] = true
@@ -2942,8 +2959,11 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
                 if CC.planned then
                     away_back("cameras read")
                     far_hold(CC.cams[1].x, CC.cams[1].y, CC.cams[1].z, 60.0)
-                    say(string.format("link: '%s' is up with %d camera(s), read %.1f s in", pl.name, #CC.cams, CC.t))
+                    say(string.format("link: '%s' is up with %d camera(s), read %.1f s in (room ready %s)", pl.name, #CC.cams, CC.t, tostring(room)))
                     CC.lt = CC.t
+                    local c1 = CC.cams[1]
+                    call("CAMERA::SET_CAM_COORD", "i32,v3,b->", CC.cam, c1.x, c1.y, c1.z, false)
+                    call("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", CC.cam, c1.pitch, 0.0, c1.yaw, ROT_ZYX, false)
                 else
                     quit = "cctv: " .. pl.name .. " has no cameras to reach"
                 end

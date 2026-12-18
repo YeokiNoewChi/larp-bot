@@ -24,7 +24,7 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 > is **1.5.0 beta**. It passes the script checks and loads in the game, and has had only a
 > little play: the add-on's two bots have been picked and seen on the menu and the phone's
 > tile, while their reformat tricks, flood scenes and perks have not been tried yet. The add-on
-> on this page is **0.38**, with the live camera feeds (`./cctv --connect`), played at a handful
+> on this page is **0.39**, with the live camera feeds (`./cctv --connect`), played at a handful
 > of shops only. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
@@ -247,8 +247,10 @@ cameras and shows them live, full screen.
   "ACQUIRING SIGNAL" screen as the feed opens, and is put back exactly where they stood. If the
   game is closed in that moment, the add-on puts them back at the next start. This only happens
   on foot; from a vehicle such a shop reports "can only be reached on foot".
-- The first connection to such a shop in a session can still place a camera badly (inside a
-  wall, or under a wrong name). Connecting a second time has put it right.
+- **A few cameras look wrong.** At some shops, near ones too, one or two cameras show a
+  picture that is off: black or missing surfaces, as if the view sat inside a wall or pointed
+  the wrong way, while the shop's other cameras are fine. This is being worked on. D-pad down
+  keeps an aim you set yourself for such a camera.
 - A place with no cameras of its own (a bar, some small shops) is not listed.
 - Not checked: what the people around your character do while you are away for those seconds.
 
@@ -428,6 +430,8 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.39 waits for a far shop's room, and for the first camera's own view, to load
+  before its first feed opens.
 - Version 0.38 adds `./cctv --connect`. The add-on keeps the camera aims you save, and the
   kind of fixture it found the cameras under, in VISE's script storage.
 
@@ -450,9 +454,9 @@ script storage.
 
 ## Known issues
 
-- *(beta)* `./cctv --connect` (add-on 0.38) is new and has been played at a handful of shops
+- *(beta)* `./cctv --connect` (add-on 0.39) is new and has been played at a handful of shops
   only. See the honest status under "Live cameras": some far shops are read by moving your
-  hidden character there for a few seconds, and a first connection can place one camera badly.
+  hidden character there for a few seconds, and a few cameras show a wrong picture.
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
   and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
   in more ways. See "Cameras and lights".
