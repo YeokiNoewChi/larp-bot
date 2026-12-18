@@ -1811,7 +1811,7 @@ function F.ram_poll()
 	if sk and not F.ram.sk then
 		F.ram.sk, F.tile_dirty = 1, F.set.val.skin > 3
 	end
-	-- its bot's perk: points of processor and memory given back
+	-- its bot's perk
 	local g = F.ram_call("perk", F.opt("skin") - 3, F.ram_info(), anim_t)
 	if g then
 		cpu, ram = math.min(F.cap(), cpu + g), math.min(F.cap(), ram + g)
@@ -1819,7 +1819,7 @@ function F.ram_poll()
 	end
 end
 
--- Its picture over a scene (k: which), for a bot of its own.
+-- Its bot's picture over a scene.
 function F.ov(k: string, x: number, y: number, w: number, h: number, a: any, b: any, c: any)
 	local sk = F.opt("skin")
 	if sk > 3 then
@@ -4029,8 +4029,9 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 		c = F.SKIN_BODY[skin]
 	end
 	-- a bot of the add-on's
-	local X: any = if skin > 3 then F.ram_call("bot", skin - 3, anim_t, P.leaf ~= false, P.limbs == true, P.sq, c == C_TERM) else nil
+	local X: any = if skin > 3 then F.ram_call("bot", skin - 3, anim_t, P.leaf ~= false, P.limbs == true, P.sq, c == C_TERM, P.eyes == "sleepy") else nil
 	X = if type(X) == "table" then X else {}
+	c = X.c or c
 	local leaf_c, ink = C_LEAF, C_INK
 	if a < 1 then
 		c = { c[1], c[2], c[3], a }

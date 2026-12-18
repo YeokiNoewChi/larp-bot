@@ -187,8 +187,10 @@ pale blue on weak signal.
 
 *(beta, 1.5.0)* With `larp_ram_addon.luau` installed, two more bots are on the same setting,
 after the tree. They live in the add-on; Larp Bot draws them wherever the bot shows, and each
-has its own picture for the app's tile on the phone's home screen. If the add-on is taken out,
-the bot shows as the classic one until it is back.
+has its own picture for the app's tile on the phone's home screen. They keep their own colour
+in every mood (the classic bot, the wizard and the tree go grey when the app is worn down); a
+worn-down brute or flyer is only a little dimmer. If the add-on is taken out, the bot shows as
+the classic one until it is back.
 
 | Bot | Looks | What it does |
 |---|---|---|
@@ -383,8 +385,9 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Status: the menu command and its screen work in play. The bots load, can be picked in
   `./config` and show on the menu and the phone's tile; their reformat tricks, flood scenes
   and perks have not been tried in play yet.
-- Version 0.3 fixes the bots' colours: on the phone's display the red came out pink and the
-  yellow pale. That fix passes the script checks and has not been seen in the game yet.
+- Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
+  own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
+  Seen in play on the menu and the loading screen.
 
 ## Requirements
 
@@ -410,8 +413,7 @@ script storage.
   in more ways. See "Cameras and lights".
 - *(beta)* New in 1.5.0: the add-on's brute and flyer. Seen in play: both load, can be picked,
   and show on the menu and the phone's tile. Not yet tried: the wrecking ball and the juiced
-  battery, the flyer's gusts, both bots in the flood, the two perks, and the colour fix of
-  add-on 0.3. Neither bot has an icon in the picture at the top of this page yet.
+  battery, the flyer's gusts, both bots in the flood, and the two perks. Neither bot has an icon in the picture at the top of this page yet.
 - *(beta)* The server flood (1.4.0) has been played through and looked right; its newest
   opening on the real menu and the three bots' own ways into the water are a day old.
 - *(beta)* New in 1.3.1 and 1.3.2 and not yet looked over on screen: the overclock bolt, the

@@ -1,5 +1,5 @@
 -- larp_ram_addon.luau  (VISE Luau script, game build 1.0.2.1, single-player)
--- Larp RAM Addon 0.3: more room for Larp Bot.
+-- Larp RAM Addon 0.4: more room for Larp Bot.
 --
 -- Larp Bot (tracker_hack.luau) is one script, and VISE loads a script only up
 -- to 262,144 bytes. Larp Bot is at that limit. This second script is where new
@@ -48,14 +48,18 @@
 --        charge of 20 or more (it bullies the big jobs: a brute force is 60,
 --        not 75); the flyer is air-cooled and wins a point back every thirty
 --        seconds.
---   "bot", n, t, leaf, limbs, sq, mono -> { oy, nf, e, b = ops, f = ops }
+--   "bot", n, t, leaf, limbs, sq, mono, low -> { oy, nf, e, c, b = ops, f = ops }
 --        Every time the bot is drawn. Larp Bot draws the body, arms, eyes,
 --        mouth and feet; b is drawn behind the body and f in front, in the
 --        bot's own units from the body's top left corner (the body is 7 wide
 --        and 4.4 * sq high, the eyes at x 1.5 and 4.5). oy lifts the bot (in
 --        units, negative is up), nf = true leaves the feet out, e is the eyes
 --        to wear when the pose has none of its own. t is the clock, leaf false
---        means "no leaf now", mono true means an all-green scene.
+--        means "no leaf now", mono true means an all-green scene. c, a
+--        colour { r, g, b, 1 }, is worn in place of Larp Bot's own choice (its
+--        mood colours: grey when worn down, red to blue through a reformat).
+--        This script's bots always wear their own, a little dimmer when low is
+--        true (in 0.3 a drained brute or flyer was grey like the classic bot).
 --   "boot", n, seconds, ok    -> { seconds, line }
 --        A start-up begins. Give back how long it takes and a line for its log.
 --   "fmt", n, dt, left, total -> { cut, line }
@@ -80,7 +84,7 @@
 -- Larp Bot's frame holds about 360 drawn pieces where every letter is one.
 
 local TAG = "[larp-ram] "
-local VERSION = "0.3"
+local VERSION = "0.4"
 
 local ops: { any } = {}
 
@@ -570,7 +574,14 @@ local function bot_call(what: string, a: any, b: any, c: any, d: any, e: any, f:
     elseif what == "bot" then
         local back, front = {}, {}
         local oy, nf, eyes = bot.bot(num(b, 0), c ~= false, d == true, num(e, 1), f == true, back, front)
-        return { oy = oy, nf = nf, e = eyes, b = back, f = front }
+        -- its own colour whatever Larp Bot's mood colour is (grey when worn down, red to
+        -- blue through a reformat): only a little dimmer when it is worn down
+        local own: any = nil
+        if f ~= true then
+            local k = if g == true then 0.75 else 1
+            own = { tone(bot.body[1]) * k, tone(bot.body[2]) * k, tone(bot.body[3]) * k, 1 }
+        end
+        return { oy = oy, nf = nf, e = eyes, c = own, b = back, f = front }
     elseif what == "boot" then
         local secs, line = bot.boot(num(b, 4), c == true)
         return { secs, line }
