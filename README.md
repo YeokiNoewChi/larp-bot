@@ -21,8 +21,9 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.5.0 beta**. It passes the script checks. 1.4.1 loaded in the game and had a little
-> play; what 1.5.0 adds (the add-on's two bots) has not been loaded in the game yet. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
+> is **1.5.0 beta**. It passes the script checks and loads in the game, and has had only a
+> little play: the add-on's two bots have been picked and seen on the menu and the phone's
+> tile, while their reformat tricks, flood scenes and perks have not been tried yet. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
@@ -183,8 +184,9 @@ All three keep the warning colours: red when overheated, grey when low, yellow a
 pale blue on weak signal.
 
 *(beta, 1.5.0)* With `larp_ram_addon.luau` installed, two more bots are on the same setting,
-after the tree. They live in the add-on; Larp Bot draws them wherever the bot shows. If the
-add-on is taken out, the bot shows as the classic one until it is back.
+after the tree. They live in the add-on; Larp Bot draws them wherever the bot shows, and each
+has its own picture for the app's tile on the phone's home screen. If the add-on is taken out,
+the bot shows as the classic one until it is back.
 
 | Bot | Looks | What it does |
 |---|---|---|
@@ -375,8 +377,9 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - It is optional. Without it Larp Bot is exactly as before; without Larp Bot it does nothing.
 - For modders: the calls are written out at the top of `larp_ram_addon.luau`. Add a command by
   adding an entry to its `COMMANDS` list, a bot by adding one to `BOTS`.
-- Status: the menu command and its screen work in play (0.1). The bots of 0.2 pass the script
-  checks and have not been loaded in the game yet.
+- Status: the menu command and its screen work in play. The bots of 0.2 load, can be picked
+  in `./config` and show on the menu and the phone's tile; their reformat tricks, flood scenes
+  and perks have not been tried in play yet.
 
 ## Requirements
 
