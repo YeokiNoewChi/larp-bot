@@ -5,7 +5,8 @@ little shell bot. It started as one thing, hacking the tracker off a car instead
 a spray shop. It has grown into a small pretend operating system on the phone:
 
 - **Hacks:** take the tracker off a car with a quick game, or clone the key and take the whole
-  car in one press once the bot has grown.
+  car in one press once the bot has grown. New in the beta: a store-camera hack and a lights
+  hack.
 - **A bot that wears down and grows:** its own processor and memory, repaired by a defrag game,
   a reformat or a tech shop, and growing to 200% with use.
 - **A live shell:** an admin log that scrolls, chats from other users, rival hackers, viruses
@@ -19,7 +20,7 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.2.4 beta**. It passes the script checks and loads in the game, and has had only a
+> is **1.3.0 beta**. It passes the script checks and loads in the game, and has had only a
 > little play. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
@@ -44,9 +45,11 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `sudo ./brute can0` | Remove the tracker with no game. Once per game day, and it drains the app. |
 | `mkfs.ram --cool` | Reformat. The app is shut for five minutes, then it is back to full. |
 | `insmod tracker.ko` | For testing: fits a tracker to the car you are in. |
-| `defrag /dev/mem` | Repair the app by hand with a find-the-gap game. |
+| `defrag /dev/mem` | Repair the app by hand: find the missing block. |
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
 | `./autohack` | Hack car: kills the tracker and clones the key, no game. Appears once the bot has grown (see below). |
+| `./cctv --wipe` | *(beta)* Near a store with cameras: win a game and the bot keeps wiping what the cameras caught for three minutes. See "Cameras and lights". |
+| `./lights --kill` | *(beta)* Win a game and the distant lights and the lights of cars near you go out for a minute and a half. See "Cameras and lights". |
 | `./ask --ai` | Ask the bot questions about the map around you. It answers and sets the waypoint. |
 | `./config` | Settings, with a little show underneath. |
 | `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
@@ -116,7 +119,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has ten settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has eleven settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -131,6 +134,7 @@ is kept between sessions.
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
 | bot *(beta)* | **classic**, wizard, tree | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again and answers print at half speed. |
+| overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
 of round, three backdrops (city at night, server room, beach at sunset), and well over ten ways a
@@ -150,10 +154,26 @@ and the app's tile on the phone's home screen (the tile changes once you close t
 |---|---|---|
 | **classic** | Orange, with its leaf. Turns green when the car is clean or a hack is won. | None. |
 | **wizard** | Blue, with a pointed hat (a leaf on its tip), a white beard and a staff whose light pulses. | One start-up in two it casts *haste*: sparks circle in, a bolt runs down the bar and the load is over in 3.5 seconds. It does not cast when the load is already short or the bot is worn right down. |
-| **tree** | Green, with bark, branches and three leaves in the wind; now and then one falls. | It plants a seed on its first start-up, a sprout shows on the second, and from the third a tree stands by the bar. While the tree stands, start-ups are 30% quicker and each AI answer costs 2 less. A new game session starts from the seed again. |
+| **tree** | Green, with bark, branches and three leaves in the wind; now and then one falls. | It keeps a garden along the loading bar. At every start-up it walks ahead of the bar, bends and plants a seed, and everything planted before grows a stage: seed, sprout, sapling, tree. Up to five plants. The more that has grown, the less shell code the start-up loads and the sooner it reaches 100% (down to a little under half the time). Once a full tree stands, each AI answer costs 2 less. A new game session starts from bare ground. |
 
 All three keep the warning colours: red when overheated, grey when low, yellow after a fail,
 pale blue on weak signal.
+
+## Cameras and lights
+
+*(beta)* Two side hacks on the menu. Each costs 15 processor and 15 memory to start and is one
+game, the same as a tracker hack.
+
+- **`./cctv --wipe`** needs a store with cameras within 50 m. Win and for three minutes the bot
+  keeps clearing, twice a second, what witnesses and cameras have on you. **Honest status:** the
+  first version of this did not stop the police getting a description in play. This version
+  uses a different, stronger method that has not been tried in play yet. Treat it as an
+  experiment.
+- **`./lights --kill`** turns off the game's distant lights and the lights of cars near you for
+  a minute and a half, then puts them back. There is no game call for street lamps, so those
+  stay on. It has not been run in play yet.
+
+Both show the seconds left on their menu line and need a cool-down before the next use.
 
 ## The bot grows
 
@@ -202,6 +222,8 @@ is cloned, so the car unlocks, counts as yours and starts without hot-wiring.
 - *(beta)* The menu's `net` line names the link: 5G UC at four bars in the city, then 5G, LTE
   and E as the bars drop. Fewer bars is a slower link, as before.
 - *(beta)* At a quarter or less the bot on the loading screen hauls a weight along the bar.
+- *(beta)* **Overclock** (`./config`) runs everything twice as fast and makes everything that
+  drains cost twice as much. See "Settings".
 
 ## Controls
 
@@ -218,7 +240,7 @@ is missing from the phone, F7 on the keyboard opens the app.
 
 - D-pad left: hack car
 
-A hack is one game: either the frequency match or an AI crack.
+A hack is one game, drawn at random: the frequency match, an AI crack or *(beta)* camera tag.
 
 **Frequency match**
 
@@ -235,12 +257,20 @@ A hack is one game: either the frequency match or an AI crack.
   marker, R1 links the pair.
 - Pick the command: D-pad up / down to choose the command that fits the goal, R1 to confirm.
 
-**Defrag**
+**Camera tag** *(beta)*
 
-- The screen shows rows of the same code. One row has a gap.
-- D-pad up / down: move to that row. R1: confirm. Circle: stop.
-- Each right answer gives back more than the last. A wrong row ends the run and you keep what
-  you won.
+- Twelve camera feeds. The suspect, the one carrying a bag, hops from feed to feed.
+- D-pad: move to a feed. R1: tag it. Three tags win. Two wrong tags or 30 seconds lose.
+
+**Defrag** *(beta: new game)*
+
+- The whole display is a wall of green blocks with one block missing. The wall is a different
+  size every pass, from a few big blocks to many small ones, and some blocks are nearly as dark
+  as the hole.
+- D-pad: move. R1: pick. Circle: stop.
+- Each block found gives back 1 processor and 1 memory (2 with overclock). A run is four or
+  five passes. A wrong block or 15 seconds without a pick ends the run and you keep what you
+  won.
 
 **Ask the AI**
 
@@ -310,18 +340,16 @@ script storage.
 
 ## Known issues
 
-- *(beta)* The defrag, the hack games, the result consoles and the lock-out screen now carry
-  the same window title bar as the rest and use the full height of the display. Their insides
-  were stretched to fit, not redrawn, and have not all been looked over.
+- *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
+  and `./lights --kill` has not been run in play. See "Cameras and lights".
+- *(beta)* New in 1.3.0 and not yet looked over on screen: overclock, the camera tag game, the
+  new defrag wall, the tree's garden and the wizard's haste spell. The hack games were restyled
+  as shell windows, and their written how-to lines were taken out; the button prompts stay.
 - *(beta)* After a change of bot the picture on the `HACK CAR` door line stays the old one until
   the next game start.
-- The script file is close to the largest VISE will load (262,144 bytes). That is our problem,
-  not yours, but it is why some older, unused games will be removed from the file soon.
-
 - Checked with a PlayStation-style pad only. Other pads and the keyboard have not been checked.
 - Until the app has seen R1 pressed once it does not trust that button, so the very first hack
-  is drawn from the frequency match and an older sums game. After one R1 press it is the games
-  described above.
+  is always the frequency match. After one R1 press it is the games described above.
 - The phone's own button hints may stay on screen while the app is open. Hiding them needs a
   small change on the runner's side: see `extras/hide-phone-hints` (a patch for people who build
   larp themselves, and the text table that goes with it).
@@ -343,7 +371,7 @@ script storage.
 - This version also carries a round of fixes from a read-through of the code (hack car guards,
   tech shop counting, the code-crack hint count and others). They pass the script checks but have
   not been played yet.
-- The file still carries a few retired games (snake and others) that are no longer drawn.
+- *(beta)* The retired games (snake, sync and sums) are gone from the file.
 - Other game builds are not supported.
 
 ## Credits
