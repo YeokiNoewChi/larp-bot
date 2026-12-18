@@ -1,5 +1,5 @@
 -- larp_ram_addon.luau  (VISE Luau script, game build 1.0.2.1, single-player)
--- Larp RAM Addon 0.45: more room for Larp Bot.
+-- Larp RAM Addon 0.46: more room for Larp Bot.
 --
 -- Larp Bot (tracker_hack.luau) is one script, and VISE loads a script only up
 -- to 262,144 bytes. Larp Bot is at that limit. This second script is where new
@@ -128,7 +128,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.45"
+local VERSION = "0.46"
 
 local ops: { any } = {}
 
@@ -494,8 +494,20 @@ local BOTS: { Bot } = {
 					words("hmph.", b + u * 9, c - u * 4, 0.024, 3)
 				end
 			elseif kind == "duel" then
+				-- (0.46: b its weapon's reach, c how far it is lifted, when Larp Bot gives them)
+				local horn = rgb(52, 10, 16)
 				for i = 0, 4 do
-					rect(0.5 + i * 1.05, -(if i % 2 == 0 then 1.6 else 1.1), 0.75, 1.6, rgb(52, 10, 16), a)
+					rect(0.5 + i * 1.05, -(if i % 2 == 0 then 1.6 else 1.1), 0.75, 1.6, horn, a)
+				end
+				rect(1.9, 0.8, 1.9, 0.45, horn, a) -- a scowl
+				rect(4.7, 0.8, 1.9, 0.45, horn, a)
+				rect(2.9, 3.3, 0.45, 0.9, WHITE, a) -- tusks
+				rect(5.0, 3.3, 0.45, 0.9, WHITE, a)
+				if type(b) == "number" then
+					local l = if type(c) == "number" then c else 0
+					rect(8.2, 2.0 - l, b, 0.7, rgb(120, 74, 40), a) -- a club
+					rect(8.2 + b - 1.3, 1.3 - l, 1.7, 2.1, horn, a)
+					rect(8.2 + b - 0.9, 0.9 - l, 0.5, 0.5, WHITE, a)
 				end
 			end
 		end,
@@ -624,7 +636,18 @@ local BOTS: { Bot } = {
 			elseif kind == "duel" then
 				local flap = math.sin(t * 17)
 				rect(-3.2, 0.5 + flap, 3.2, 0.8, pale, a)
-				rect(7.0, 0.5 + flap, 3.2, 0.8, pale, a)
+				rect(7.0, 0.5 + flap - 1.4, 3.2, 0.8, pale, a)
+				rect(2.6, -0.9, 0.5, 0.9, pale, a) -- a crest of three feathers
+				rect(3.4, -1.4, 0.5, 1.4, pale, a)
+				rect(4.2, -0.9, 0.5, 0.9, pale, a)
+				rect(1.9, 1.0, 4.7, 0.3, rgb(110, 80, 20), a) -- goggles
+				rect(-1.3, 2.7, 1.3, 0.45, pale, a) -- tail
+				if type(b) == "number" then
+					local l = if type(c) == "number" then c else 0
+					rect(8.2, 2.1 - l, b, 0.35, pale, a) -- a bolt, with a spark running along it
+					rect(8.2 + b - 0.5, 1.75 - l, 0.9, 1.0, YELLOW, a)
+					rect(8.2 + b * ((t * 3) % 1), 1.85 - l, 0.5, 0.8, WHITE, a * 0.9)
+				end
 			end
 		end,
 	},
@@ -731,6 +754,19 @@ local BOTS: { Bot } = {
 			elseif kind == "duel" then
 				rect(0.3, -1.6, 0.6, 1.1, NB.ice, a)
 				rect(6.1, -1.6, 0.6, 1.1, NB.ice, a)
+				for i = 0, 3 do -- fur
+					rect(1.1 + i * 1.35, -(if i % 2 == 0 then 0.7 else 0.45), 0.9, 0.7, WHITE, a)
+				end
+				rect(-0.5, 0.5, 0.5, 1.8, WHITE, a)
+				rect(1.9, 0.75, 4.7, 0.4, NB.ice, a) -- a brow of ice
+				local q = (t * 1.1) % 1
+				rect(7.3 + q * 2.4, 3.3 - q * 1.0, 0.6, 0.6, WHITE, a * 0.8 * (1 - q)) -- its breath
+				if type(b) == "number" then
+					local l = if type(c) == "number" then c else 0
+					rect(8.2, 1.9 - l, b * 0.7, 0.8, NB.ice, a) -- an icicle
+					rect(8.2 + b * 0.7, 2.05 - l, b * 0.3, 0.5, NB.ice, a)
+					rect(8.2 + b, 2.2 - l, 0.6, 0.25, WHITE, a)
+				end
 			end
 		end,
 	},
@@ -842,7 +878,21 @@ local BOTS: { Bot } = {
 					words("...", b + u * 9, c - u * 4, 0.024, 3)
 				end
 			elseif kind == "duel" then
-				rect(-0.4, -0.7, 7.8, 0.9, NB.dark, a)
+				rect(-0.4, -0.7, 7.8, 0.9, NB.dark, a) -- a hood
+				rect(0.7, -1.5, 5.6, 0.9, NB.dark, a)
+				rect(-1.7, 0.3, 1.2, 3.8, NB.dark, a * 0.4) -- where it was a moment ago
+				rect(-3.1, 0.9, 0.9, 2.8, NB.dark, a * 0.2)
+				local pulse = 0.65 + 0.35 * math.sin(t * 6)
+				rect(2.4, 1.3, 1.0, 1.4, NB.vio, a * pulse) -- lit eyes
+				rect(5.1, 1.3, 1.0, 1.4, NB.vio, a * pulse)
+				local q = (t * 0.9) % 1
+				rect(1.2 + q * 0.6, -1.9 - q * 1.6, 0.4, 0.4, NB.vio, a * 0.7 * (1 - q))
+				if type(b) == "number" then
+					local l = if type(c) == "number" then c else 0
+					rect(8.2, 2.0 - l, b, 0.6, NB.vio, a) -- a blade of dusk
+					rect(8.2, 2.2 - l, b * 0.7, 0.2, NB.dark, a)
+					rect(8.2 + b, 2.15 - l, 0.5, 0.3, NB.vio, a * 0.6)
+				end
 			end
 		end,
 	},
@@ -902,7 +952,7 @@ local CC = {
 	woke = false, wt = 0.0, wn = -1, planned = false, hold = nil :: any,
 	away = nil :: any, awayno = false, thaw = 0, homed = false, link = false, roomless = false, roomseen = false, hops = {} :: { [string]: boolean }, wl = false, lt = -1.0, lp = 0.0, seen = {} :: { [string]: boolean }, nav = {} :: { [string]: boolean },
 	tu = 0, tsub = "", want = nil :: any, rooms = {} :: { any }, rsave = false,
-	clock = 0.0, idle = 0, stick_seen = false, fx = {} :: { any }, ev = {} :: { [string]: any }, aims = {} :: { any }, flash = "", ft = 0.0, camtype = nil :: number?, preview = false, tags = {} :: { any }, skin = 1, hud = "", sub = "", models = {} :: { any }, guessed = false,
+	clock = 0.0, idle = 0, stick_seen = false, fx = {} :: { any }, ev = {} :: { [string]: any }, aims = {} :: { any }, flash = "", ft = 0.0, camtype = 0 :: number?, preview = false, tags = {} :: { any }, skin = 1, hud = "", sub = "", models = {} :: { any }, guessed = false,
 }
 
 -- the game's kinds of place a business is looked for under, and what to call it
@@ -1621,60 +1671,13 @@ local function plan_raw(place: any, ped: any)
 				end
 			end
 			say(string.format("the site's own camera list (kind %d) added %d more", CC.camtype, added))
-		else
-			say("which fixture kind is the cameras is not known yet: connect at a place with a tagged or found camera")
 		end
 	end
-	if #CC.cams > 0 then
-		say("real cameras here: no mounts are made up")
-		return
-	end
-	-- the floor under the place's point, then is there a roof over it?
-	local down = ray(sx, sy, sz + 1.2, sx, sy, sz - 4, ped)
-	local fz = if down ~= nil then sz + 1.2 - down else sz
-	local up = ray(sx, sy, fz + 1.0, sx, sy, fz + 9, ped)
-	if up ~= nil and up > 1.0 then
-		say(string.format("the place's point is indoors (ceiling %.1f m up)", up + 1.0))
-		room_cams(sx, sy, fz, fz + 1.0 + up, ped, "floor")
-	else
-		local ds, ni, nd, fi, fd, hits = fan(sx, sy, fz + 1.5, 16, 30, ped)
-		say(string.format("the place's point is outdoors: nearest wall %.1f m, most open %.1f m, %d of 16 rays hit", nd, fd, hits))
-		if nd < 9 then
-			local dx, dy = dirv(ni, 16)
-			-- on that wall over the door, looking out along the street
-			add_cam("front", sx + dx * (nd - 0.45), sy + dy * (nd - 0.45), fz + 3.1, sx - dx * 8, sy - dy * 8, fz + 0.5, 0.7)
-			-- through the wall: the first point with a roof over it is the shop floor
-			for _, k in ipairs({ 2.5, 4.5, 7.0, 10.0 }) do
-				local qx, qy = sx + dx * (nd + k), sy + dy * (nd + k)
-				local c = ray(qx, qy, fz + 1.0, qx, qy, fz + 8, ped)
-				if c ~= nil and c > 1.0 then
-					say(string.format("a roof %.1f m through the wall: taken as the shop floor", k))
-					room_cams(qx, qy, fz, fz + 1.0 + c, ped, "inside")
-					break
-				end
-			end
-		end
-		-- a second one on the wall next to that one (a quarter turn round, the nearer side)
-		local si, sd = -1, 20.0
-		for _, k in ipairs({ 3, 4, 5, -3, -4, -5 }) do
-			local j = (ni + k) % 16
-			if nd < 9 and ds[j] < sd and ds[j] > 1.2 then
-				si, sd = j, ds[j]
-			end
-		end
-		if si >= 0 then
-			local ax, ay = dirv(si, 16)
-			add_cam("side", sx + ax * (sd - 0.45), sy + ay * (sd - 0.45), fz + 3.1, sx - ax * 6, sy - ay * 6, fz + 0.5, 0.6)
-		end
-		if #CC.cams == 0 then
-			-- nothing to hang one on: a pole out where it is most open, looking back at the place
-			local ox, oy = dirv(fi, 16)
-			local r = math.max(2, math.min(fd - 0.8, 13))
-			add_cam("lot", sx + ox * r, sy + oy * r, fz + 4.6, sx, sy, fz + 1.0, 0.45)
-		end
-		if hits == 0 then
-			say("no walls found: the place may be too far for its walls to be loaded")
-		end
+	-- (0.46) Only the building's own cameras. Until 0.45 a place without any got
+	-- mounts made up on its walls and ceiling; on a new install, where the
+	-- cameras' fixture kind had not been learned yet, every place got those.
+	if #CC.cams == 0 then
+		say("no camera of its own found here: none are made up")
 	end
 end
 
@@ -4281,6 +4284,10 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 							say("naming faulted: " .. tostring(errn))
 						end
 					end
+					if #CC.cams == 0 and not CC.place.hop then
+						CC.stage = "off"
+						return true, "cctv: " .. CC.place.name .. " has no cameras to reach", nil
+					end
 					say(string.format("in at %s: %d camera(s)", CC.place.name, #CC.cams))
 					CC.stage, CC.t, CC.ci = "breach", 0.0, 1
 					AN.name, AN.count = CC.place.name, if CC.place.hop and not CC.planned then -1 else #CC.cams
@@ -5196,7 +5203,7 @@ local function selftest()
 			if n > 0 then
 				for _, kind in ipairs({ "boot", "fmt", "flood", "duel" }) do
 					for a = 0, 4 do
-						local ok, err = pcall(bot_call, "ov", n, kind, 2.0 + a, 0.46, if kind == "flood" then 6 + a * 3 else a / 4, 0.2, 0.5)
+						local ok, err = pcall(bot_call, "ov", n, kind, 2.0 + a, 0.46, if kind == "flood" then 6 + a * 3 else a / 4, if kind == "duel" then 3.0 else 0.2, 0.5)
 						calls += 1
 						if not ok then
 							note(string.format("bot %d over %s", n, kind), err)

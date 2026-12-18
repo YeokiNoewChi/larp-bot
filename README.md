@@ -21,12 +21,14 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.5.1 beta**, and the add-on on this page is **0.45**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.5.1-beta). The beta
+> is **1.5.2 beta**, and the add-on on this page is **0.46**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.5.2-beta). The beta
 > passes the script checks and loads in the game. Its live camera feeds (`./cctv --connect`)
-> have been played at a handful of shops. New in add-on 0.45 and **not yet played**: the yeti
-> and the shadow, five more loading-scene moves for every bot, the looks of a grown bot, and
-> the camera tuning that replaces the wrong-picture cameras (see "Known issues"). If you want
+> have been played at a handful of shops. **If you have add-on 0.45, take 0.46:** on a new
+> install 0.45 showed made-up cameras instead of a shop's own (see "Known issues"). New since
+> 0.45 and **hardly played yet**: the yeti and the shadow, five more loading-scene moves for
+> every bot, the looks of a grown bot, the camera tuning, and each add-on bot's own look in
+> the fight under `./config`. If you want
 > the tried one, take 1.2.0. Everything marked *(beta)* below is not in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
@@ -452,6 +454,12 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.46: only a building's own cameras are shown. 0.45 and earlier made cameras up
+  for a place where none was found, and on a new install that was every place, because the
+  add-on had not yet learned which of a building's fixtures are its cameras. It now knows
+  from the start, and a place with no camera of its own says so and costs nothing. In the
+  fight under `./config` (with Larp Bot 1.5.2) the brute, the flyer, the yeti and the shadow
+  each have their own head, face and weapon.
 - Version 0.45: the yeti and the shadow; ten loading-scene moves a bot with six ends for the
   star, scenery and watchers; the looks of a grown bot; camera tuning before a building's
   first feed; new prices for `./cctv --connect`. It also runs a self test once for each
@@ -482,10 +490,15 @@ script storage.
 
 ## Known issues
 
+- *(beta, fixed in add-on 0.46)* Add-on 0.45 and earlier, on a new install, did not use a
+  shop's own cameras: it hung made-up ones ("floor", "front", "side") in the building
+  instead. Seen in play at a food mart, where two such cameras were listed. 0.46 passed the
+  self test in the game; its camera list at that shop has not been looked at again yet.
 - *(beta)* `./cctv --connect` is new and has been played at a handful of shops only. See the
   honest status under "Live cameras": some far shops are read by moving your hidden character
   there for a few seconds.
-- *(beta)* New in add-on 0.45 and not yet played: the yeti and the shadow, the five new
+- *(beta)* New in add-on 0.45 and hardly played: the yeti and the shadow (one yeti loading
+  scene was played, and the tuning ran once, at a shop with two cameras), the five new
   loading-scene moves for each bot with the new ends, scenery and watchers, the looks of a
   grown bot, and the camera tuning. All of it passed the add-on's own self test in the game
   (seventy moves and every bot call run through with no fault), which shows the code runs,

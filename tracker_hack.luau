@@ -4702,18 +4702,18 @@ end
 function F.duel_good(bx: number, top: number, u: number, sq: number, a: number, st: number, lift: number, reach: number, glow: number)
 	local T = F.duel_tint
 	local y = top + u * 4.4 * (1 - sq)
-	Draw.rect(bx + u * (1.5 - glow), y - u * (3.6 + glow), u * (4 + glow * 2), u * 0.5, T({ 255, 236, 140, 0.9 }, a)) -- halo
-	Draw.rect(bx + u * 3.2, y - u * 1.6, u * 0.6, u * 1.6, T(C_LEAF, a)) -- stem
-	Draw.rect(bx + u * 3.6, y - u * 2.5, u * 2.3, u * 1.0, T(C_LEAF, a)) -- leaf
 	local sk = F.opt("skin")
+	if sk < 4 then
+		Draw.rect(bx + u * (1.5 - glow), y - u * (3.6 + glow), u * (4 + glow * 2), u * 0.5, T({ 255, 236, 140, 0.9 }, a))
+		Draw.rect(bx + u * 3.2, y - u * 1.6, u * 0.6, u * 1.6, T(C_LEAF, a))
+		Draw.rect(bx + u * 3.6, y - u * 2.5, u * 2.3, u * 1.0, T(C_LEAF, a))
+	end
 	if sk == 2 then
 		Draw.rect(bx - u * 0.4, y - u * 0.8, u * 7.8, u * 0.8, T({ 46, 76, 160, 1 }, a))
 		Draw.rect(bx + u * 1.4, y - u * 2.2, u * 4.2, u * 1.4, T({ 46, 76, 160, 1 }, a))
 	elseif sk == 3 then
 		Draw.rect(bx + u * 0.8, y - u * 1.3, u * 2.0, u * 0.5, T({ 92, 66, 40, 1 }, a))
 		Draw.rect(bx + u * 0.2, y - u * 2.2, u * 1.7, u * 0.9, T(C_LEAF, a))
-	else
-		F.ov("duel", bx, y, u, u, a)
 	end
 	Draw.rect(bx, y, u * 7, u * 4.4 * sq, T(F.skin_body(), a))
 	Draw.rect(bx + u * 2.4, y + u * 1.3 * sq, u, u * 1.4 * sq, T(C_INK, a))
@@ -4722,7 +4722,11 @@ function F.duel_good(bx: number, top: number, u: number, sq: number, a: number, 
 	Draw.rect(bx + u * 1.2, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.8 else 1.2), T(F.skin_body(), a))
 	Draw.rect(bx + u * 4.7, top + u * 4.4, u * 1.1, u * (if st == 0 then 1.2 else 1.8), T(F.skin_body(), a))
 	Draw.rect(bx + u * 7, y + u * 1.8 * sq - lift * 0.5, u * 1.2, u * 1.1, T(F.skin_body(), a)) -- arm
-	Draw.rect(bx + u * 8.2, y + u * 2.0 * sq - lift, reach, u * 0.6, T({ 160, 255, 170, 1 }, a)) -- leaf blade
+	if sk > 3 then
+		F.ov("duel", bx, y, u, u, a, reach / u, lift / u)
+	else
+		Draw.rect(bx + u * 8.2, y + u * 2.0 * sq - lift, reach, u * 0.6, T({ 160, 255, 170, 1 }, a))
+	end
 end
 
 -- The evil one. face -1: blade to the left (the usual); 1: to the right.
@@ -6503,4 +6507,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v115); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v116); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
