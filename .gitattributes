@@ -1,5 +1,4 @@
 * text=auto
-*.luau text eol=crlf
 *.png binary
 *.patch text eol=lf
 *.jpg binary
