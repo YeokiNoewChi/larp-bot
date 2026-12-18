@@ -4029,7 +4029,7 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 		c = F.SKIN_BODY[skin]
 	end
 	-- a bot of the add-on's
-	local X: any = if skin > 3 then F.ram_call("bot", skin - 3, anim_t, P.leaf ~= false, P.limbs == true, P.sq, c == C_TERM, P.eyes == "sleepy") else nil
+	local X: any = F.ram_call("bot", skin - 3, anim_t, P.leaf ~= false, P.limbs == true, P.sq, c == C_TERM, P.eyes == "sleepy")
 	X = if type(X) == "table" then X else {}
 	c = X.c or c
 	local leaf_c, ink = C_LEAF, C_INK
@@ -6503,4 +6503,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v114); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v115); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

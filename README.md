@@ -14,19 +14,20 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 - **An AI you can ask:** best score nearby, hidden things, the nearest cash machine, shop or
   food, answered with a waypoint.
 - **Settings and bots to choose from:** the classic orange one, a blue wizard and a green
-  tree, each with its own start-up trick. *(beta)* Two more come with the Larp RAM Addon: a
-  red brute and a yellow flyer.
+  tree, each with its own start-up trick. *(beta)* Four more come with the Larp RAM Addon: a
+  red brute, a yellow flyer, a white yeti and a dark shadow.
 
 ![The three bots: classic, wizard and tree](media/bots.png)
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.5.0 beta**. It passes the script checks and loads in the game, and has had only a
-> little play: the add-on's two bots have been picked and seen on the menu and the phone's
-> tile, while their reformat tricks, flood scenes and perks have not been tried yet. The add-on
-> on this page is **0.39**, with the live camera feeds (`./cctv --connect`), played at a handful
-> of shops only. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
-> in 1.2.0.
+> is **1.5.1 beta**, and the add-on on this page is **0.45**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.5.1-beta). The beta
+> passes the script checks and loads in the game. Its live camera feeds (`./cctv --connect`)
+> have been played at a handful of shops. New in add-on 0.45 and **not yet played**: the yeti
+> and the shadow, five more loading-scene moves for every bot, the looks of a grown bot, and
+> the camera tuning that replaces the wrong-picture cameras (see "Known issues"). If you want
+> the tried one, take 1.2.0. Everything marked *(beta)* below is not in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
 down and its own lock-outs. None of that touches the real phone: calls, camera, map and every
@@ -141,7 +142,7 @@ is kept between sessions.
 | task hud *(beta)* | **on**, off | For a separate desktop readout tool that is not part of this mod; without it the setting does nothing. |
 | server flood fix *(beta)* | **off**, on | On: the daily server flood is only a few lines in the admin log (fifty variations of who fixed it and how) instead of the scene. See "The server flood". |
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
-| bot *(beta)* | **classic**, wizard, tree; with the add-on also brute, flyer | Which bot you get, everywhere it shows. See "Choose your bot". |
+| bot *(beta)* | **classic**, wizard, tree; with the add-on also brute, flyer, yeti, shadow | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
 
@@ -174,7 +175,7 @@ twenty-second scene and nothing else: it costs nothing and changes nothing.
 
 ## Choose your bot
 
-*(beta)* `./config` → `bot` picks one of three, or one of five with the Larp RAM Addon
+*(beta)* `./config` → `bot` picks one of three, or one of seven with the Larp RAM Addon
 installed. The choice shows everywhere: the menu, the
 loading screen, the ask screen, the small logo beside log lines, the fighter under the settings,
 and the app's tile on the phone's home screen (the tile changes once you close the app).
@@ -188,8 +189,8 @@ and the app's tile on the phone's home screen (the tile changes once you close t
 All three keep the warning colours: red when overheated, grey when low, yellow after a fail,
 pale blue on weak signal.
 
-*(beta, 1.5.0)* With `larp_ram_addon.luau` installed, two more bots are on the same setting,
-after the tree. They live in the add-on; Larp Bot draws them wherever the bot shows, and each
+*(beta, 1.5.0; the yeti and the shadow from add-on 0.45)* With `larp_ram_addon.luau` installed,
+four more bots are on the same setting, after the tree. They live in the add-on; Larp Bot draws them wherever the bot shows, and each
 has its own picture for the app's tile on the phone's home screen. They keep their own colour
 in every mood (the classic bot, the wizard and the tree go grey when the app is worn down); a
 worn-down brute or flyer is only a little dimmer. If the add-on is taken out, the bot shows as
@@ -199,6 +200,8 @@ the classic one until it is back.
 |---|---|---|
 | **brute** | Red and mean: a bristling mohawk, shoulder plates, a scar, gritted teeth, a studded belt, steam off its head. Its leaf is chewed and off to one side. | **Start-up:** it punches every block of the bar in, 40% sooner. **Reformat:** every 20 seconds it throws a wrecking ball at a sector of the loading bar: the sector breaks out, the screen cracks, 3 seconds come off. Then it throws in a juiced battery, and the clock runs three times as fast while the work crosses that sector. **Flood:** it does not swim, it punches the sea. **Perk:** it gets a fifth back of any charge of 20 or more (a brute force is 60, not 75). |
 | **flyer** | Yellow, with beating wings, goggles, a red scarf, and its leaf for a propeller. It never lands. | **Start-up:** a tailwind, 30% sooner, or 60% one time in three. **Reformat:** every 11 seconds a gust crosses the display and takes 6 seconds off. **Flood:** it stays over the water with a rescue ring on a line. **Perk:** air-cooled, it wins a point of processor and memory back every 30 seconds the menu is up. |
+| **yeti** *(0.45, not yet played)* | White fur, horns of ice, a frosted belly, its leaf frozen stiff, snow coming down round it and its breath on the air. | **Start-up:** a cold start, 25% sooner, worn down or not. **Reformat:** the clock runs three tenths faster all the way, and every 15 seconds a cold snap takes 4 more seconds off. **Flood:** the sea freezes under it and it stands on the floe. **Perk:** cold-blooded: under half strength it wins 2 points back every 30 seconds the menu is up. |
+| **shadow** *(0.45, not yet played)* | Dark violet and hooded, with no feet: it trails off into smoke, an after-image hangs behind it, and its lit eyes are the only light on it. Its leaf is a small cold flame. | **Start-up:** one time in three it "was already inside" and the load takes 2 seconds; otherwise 20% sooner. **Reformat:** every 12 seconds it eats 5 seconds of the clock (one time in five, 9). **Flood:** it lies on the water as a shadow does. **Perk:** it works unseen: three tenths of any charge under 20 comes back. |
 
 ## Cameras and lights
 
@@ -229,13 +232,25 @@ cameras and shows them live, full screen.
   textures, the people in them) and lets it go again when you leave `./cctv` or put the phone
   away.
 - **Getting in.** A handshake game: stop the moving mark inside the window, twice. Three
-  misses and the line drops. Then a loading scene in which your bot deals with a star, one of
-  five moves for each bot, picked at random. For a far shop the scene runs longer and shows
-  what is being loaded.
+  misses and the line drops. Then a loading scene in which your bot deals with a star. For a
+  far shop the scene runs longer and shows what is being loaded.
+- **The loading scene** *(0.45, not yet played)*. Each bot has ten moves of its own (five
+  until 0.45), picked at random. What becomes of the star is drawn by lot too: blown to
+  sparks, broken into small stars that bounce, fireworks, melted to a puddle, turned into the
+  bot's own kind of thing that drifts off (bits, runes, leaves, rubble, feathers, snow,
+  wisps), or gone as a shooting star. So is the scenery (mountains, a skyline, pines, a moon
+  and clouds, or open sky; each bot gets its own favourite more often, with its own weather in
+  the air) and who is watching: nobody, a bird, a cat, or a small bot that cheers. Each bot
+  also reaches a far shop in its own words, with its own aerial.
+- **Tuning** *(0.45, not yet played)*. Before a building's first feed, every camera is checked
+  under the covered screen: is its picture inside a room? A camera that is not gets moved, a
+  little at a time, until it is; one that no place within 2.2 m puts in a room is left out of
+  the list. What is found is kept, so this happens once for each building.
 - **In the feed.** D-pad left and right change camera, the right stick looks around, R1 zooms,
   D-pad up is night vision, D-pad down keeps the aim you have set for that camera, B
   disconnects. Your character stands frozen while a feed is up.
-- **Cost.** 15 processor and 15 memory for a connection, 8 for a failed handshake.
+- **Cost.** *(0.45)* 15 processor and 15 memory for a building in range, 20 for a far one, 30
+  for one reached through the map; twice that while overclocked. 10 for a failed handshake.
 
 **Honest status.**
 
@@ -247,10 +262,12 @@ cameras and shows them live, full screen.
   "ACQUIRING SIGNAL" screen as the feed opens, and is put back exactly where they stood. If the
   game is closed in that moment, the add-on puts them back at the next start. This only happens
   on foot; from a vehicle such a shop reports "can only be reached on foot".
-- **A few cameras look wrong.** At some shops, near ones too, one or two cameras show a
-  picture that is off: black or missing surfaces, as if the view sat inside a wall or pointed
-  the wrong way, while the shop's other cameras are fine. This is being worked on. D-pad down
-  keeps an aim you set yourself for such a camera.
+- **A few cameras looked wrong** up to 0.44: black or missing surfaces at one or two cameras of
+  a shop, while its other cameras were fine. The cause was found in play: the game drew those
+  pictures from outside any room. 0.43 moved one such camera into its room in front of the
+  player and its picture came right; 0.45 does that for every camera before the first feed
+  (see "Tuning") and leaves out a camera it cannot place. 0.45's version has not been played
+  yet. D-pad down still keeps an aim you set yourself.
 - A place with no cameras of its own (a bar, some small shops) is not listed.
 - Not checked: what the people around your character do while you are away for those seconds.
 
@@ -268,6 +285,11 @@ Every time a tech shop services the app, it counts.
 - A new game day, a defrag and a reformat all fill to the new maximum.
 - A grown bot keeps what it has above 100% through a brute force.
 - A message tells you when the bot grows and how many services are left to the next step.
+- *(beta, add-on 0.45 with Larp Bot 1.5.1, not yet played)* A grown bot shows it, whichever bot
+  it is. At 125%: a lit power cell on its chest and one thing of its own (a second leaf for
+  the classic, a spell book for the wizard, a flower for the tree, spikes for the brute, tail
+  feathers for the flyer, icicles for the yeti, wisps for the shadow). At 150%: two sparks in
+  orbit round it. At 200%: four sparks, a glow, and a crown or a halo of gold.
 
 ## Hack car
 
@@ -430,6 +452,12 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.45: the yeti and the shadow; ten loading-scene moves a bot with six ends for the
+  star, scenery and watchers; the looks of a grown bot; camera tuning before a building's
+  first feed; new prices for `./cctv --connect`. It also runs a self test once for each
+  version, off screen in the first seconds of a session: every loading scene and every bot
+  call is run through, and one line in `vise.log` (`[larp-ram] self test ...`) says how it
+  went. Code that is no longer used (an older loading scene) is gone from the file.
 - Version 0.39 waits for a far shop's room, and for the first camera's own view, to load
   before its first feed opens.
 - Version 0.38 adds `./cctv --connect`. The add-on keeps the camera aims you save, and the
@@ -454,15 +482,23 @@ script storage.
 
 ## Known issues
 
-- *(beta)* `./cctv --connect` (add-on 0.39) is new and has been played at a handful of shops
-  only. See the honest status under "Live cameras": some far shops are read by moving your
-  hidden character there for a few seconds, and a few cameras show a wrong picture.
+- *(beta)* `./cctv --connect` is new and has been played at a handful of shops only. See the
+  honest status under "Live cameras": some far shops are read by moving your hidden character
+  there for a few seconds.
+- *(beta)* New in add-on 0.45 and not yet played: the yeti and the shadow, the five new
+  loading-scene moves for each bot with the new ends, scenery and watchers, the looks of a
+  grown bot, and the camera tuning. All of it passed the add-on's own self test in the game
+  (seventy moves and every bot call run through with no fault), which shows the code runs,
+  not how it looks.
+- *(beta)* Camera tuning (0.45) leaves a camera out when no place within 2.2 m of it is inside
+  a room, so a shop can list one camera fewer than it has. On a first visit the tuning adds a
+  few seconds under the "ACQUIRING SIGNAL" screen.
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
   and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
   in more ways. See "Cameras and lights".
 - *(beta)* New in 1.5.0: the add-on's brute and flyer. Seen in play: both load, can be picked,
   and show on the menu and the phone's tile. Not yet tried: the wrecking ball and the juiced
-  battery, the flyer's gusts, both bots in the flood, and the two perks. Neither bot has an icon in the picture at the top of this page yet.
+  battery, the flyer's gusts, both bots in the flood, and the two perks. None of the add-on's bots is in the picture at the top of this page yet.
 - *(beta)* The server flood (1.4.0) has been played through and looked right; its newest
   opening on the real menu and the three bots' own ways into the water are a day old.
 - *(beta)* New in 1.3.1 and 1.3.2 and not yet looked over on screen: the overclock bolt, the
