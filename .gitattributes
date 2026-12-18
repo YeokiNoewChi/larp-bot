@@ -3,3 +3,5 @@
 *.png binary
 *.patch text eol=lf
 *.jpg binary
+# VISE will not load a script over 262144 bytes; CRLF line ends would push this one past it
+*.luau text eol=lf
