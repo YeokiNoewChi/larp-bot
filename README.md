@@ -20,7 +20,7 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.3.2 beta**. It passes the script checks and loads in the game, and has had only a
+> is **1.4.0 beta**. It passes the script checks and loads in the game, and has had only a
 > little play. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
@@ -120,7 +120,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has twelve settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has fourteen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -133,6 +133,8 @@ is kept between sessions.
 | bot fight *(beta)* | off, **on** | Shows or hides the fight under the settings. Off draws less. |
 | menu button hints *(beta)* | **off**, on | Whether the menu shows a button line at the bottom. |
 | screen key panel *(beta)* | **off**, on | Draws a small panel with the app's keys over the bottom right corner of the screen, where the phone shows its own button words. Only useful if those words still show on your build. |
+| task hud *(beta)* | **on**, off | For a separate desktop readout tool that is not part of this mod; without it the setting does nothing. |
+| server flood fix *(beta)* | **off**, on | On: the daily server flood is only a few lines in the admin log (fifty variations of who fixed it and how) instead of the scene. See "The server flood". |
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
 | bot *(beta)* | **classic**, wizard, tree | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
@@ -145,6 +147,24 @@ round can go. It is only there to be watched.
 *(beta)* Watching is not free: while the settings screen is open it takes 1 off processor and
 memory every second (every two in low power mode), never below 25. The button line at the
 bottom goes after five seconds and the fight moves down into its room.
+
+## The server flood
+
+*(beta)* Once a game day, a few seconds after the menu comes up, your servers flood. It is a
+twenty-second scene and nothing else: it costs nothing and changes nothing.
+
+- It starts on the menu itself. Water climbs from the bottom, the menu's lines let go, drop in
+  and fade, and `$ wall "your servers are flooding"` types itself along the water's edge.
+- The display becomes a sea in the shell's greens. Your bot comes in from the top: the classic
+  bot swims for it, the wizard floats in a bubble and sends sparks into the dark, the tree
+  floats, because wood does.
+- Something large is under it. One of four, at random: sharks and a monster squid; a kraken and
+  an anglerfish; a giant eel and jellyfish; a whale, a school of fish and a shark. They are built
+  like the bot: a block of a body, eyes that follow you and blink, a mouth, limbs that wave.
+- Then `$ sudo jesus_bot --fix-all`. He comes down a shaft of light, and one of four endings
+  puts everything right: a flash, the plug pulled, the sea parted, or the water turned to wifi.
+- Circle closes the app at any point. `server flood fix` in `./config` swaps the scene for a
+  short note in the admin log.
 
 ## Choose your bot
 
@@ -351,6 +371,8 @@ script storage.
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
   and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
   in more ways. See "Cameras and lights".
+- *(beta)* The server flood (1.4.0) has been played through and looked right; its newest
+  opening on the real menu and the three bots' own ways into the water are a day old.
 - *(beta)* New in 1.3.1 and 1.3.2 and not yet looked over on screen: the overclock bolt, the
   hurried reformat, the new prices for brute force and hack car, D-pad left as back, and the
   green D-pad pictures.
@@ -365,7 +387,8 @@ script storage.
 - The phone's own button words (Reminders, Select) at the bottom right of the screen.
   *(beta)* On a build where VISE can change game text (its `vise.log` says
   `VISE::_SET_TEXT_LABEL ... ready`), the app blanks them while it is open and gives them back
-  when it closes. This is new in 1.3.2 and not yet confirmed on screen. On a build where larp
+  when it closes. As of 1.4.0 the words go but the key pictures beside them stay: the game's text system
+  has refused an empty text so far. On a build where larp
   holds the text itself, hiding them needs a small change on the runner's side: see
   `extras/hide-phone-hints`. If they still show, the `screen key panel` setting covers them.
 - On the first star the car stays marked as known to the police. That is how the game builds a

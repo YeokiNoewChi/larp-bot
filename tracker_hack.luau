@@ -1856,6 +1856,10 @@ F.SET = {
 	{ key = "eco", label = "low power mode", names = { "off", "on" }, first = 1 },
 	{ key = "skin", label = "bot", names = { "classic", "wizard", "tree" }, first = 1 },
 	{ key = "oc", label = "overclock", names = { "off", "on" }, first = 1 },
+	-- the session readout window on the desktop (tools\hud.ps1): it reads this choice from the stored settings and hides itself
+	{ key = "hud", label = "task hud", names = { "on", "off" }, first = 1 },
+	-- on: the day's server flood is only a few lines in the admin log, not the fifteen-second scene
+	{ key = "flood", label = "server flood fix", names = { "off", "on" }, first = 1 },
 }
 F.BANK = { 10, 25, 50 }
 F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the channel
@@ -3182,11 +3186,20 @@ F.HINT_KEYS = { 0x1707082C, 0x243FDE89, 0x3C95E548, 0xA7AC69F8, 0x6DABC317, 0x6E
 	0x6106A513, 0x63351E27, 0x6C5C105F }
 
 function F.hints_labels(on: boolean)
-	local done, err = 0, nil
+	local done, err, empty = 0, nil, 0
 	for _, key in ipairs(F.HINT_KEYS) do
 		local ok, res
 		if on then
-			ok, res = call("VISE::_SET_TEXT_LABEL", "u32,str->b", key, " ")
+			-- an empty text, as a buffer holding only its end mark (v111's empty string was refused for every key)
+			ok, res = call("VISE::_SET_TEXT_LABEL", "u32,buf->b", key, buffer.create(1))
+			if not (ok and res == true) then
+				ok, res = call("VISE::_SET_TEXT_LABEL", "u32,str->b", key, "")
+			end
+			if ok and res == true then
+				empty += 1
+			else
+				ok, res = call("VISE::_SET_TEXT_LABEL", "u32,str->b", key, " ")
+			end
 		else
 			ok, res = call("VISE::_CLEAR_TEXT_LABEL", "u32->b", key)
 		end
@@ -3196,10 +3209,10 @@ function F.hints_labels(on: boolean)
 			err = res
 		end
 	end
-	local key = (if on then "blank " else "back ") .. tostring(done) .. (if err ~= nil then " " .. tostring(err) else "")
+	local key = (if on then "blank " else "back ") .. tostring(done) .. "/" .. tostring(empty) .. (if err ~= nil then " " .. tostring(err) else "")
 	if HINT.said[key] == nil then
 		HINT.said[key] = true
-		vise.log(string.format("%shints: the game's Reminders / Select words %s: %d of %d keys%s", TAG, if on then "blanked through VISE" else "given back", done,
+		vise.log(string.format("%shints: the game's Reminders / Select words %s: %d of %d keys%s", TAG, if on then string.format("blanked through VISE (%d as an empty text)", empty) else "given back", done,
 			#F.HINT_KEYS, if err ~= nil then " (" .. tostring(err) .. ")" else ""))
 	end
 end
@@ -4891,7 +4904,15 @@ function F.draw_set(x: number, y: number, w: number, h: number)
 	Draw.clip(nil)
 	local top, bottom = F.edge[1], F.edge[2]
 	local ly = top + F.win_bar(x, top, w, size * 0.85, "larp bot config") + size * 1.6
-	for i, st in ipairs(F.SET) do
+	-- nine settings in view at a time, the list moving with the one picked (thirteen
+	-- rows of letters and the fight under them would be more pieces than a frame holds)
+	local n = #F.SET
+	local first = math.clamp(F.set.top or 1, math.max(1, F.set.sel - 8), F.set.sel)
+	first = math.clamp(first, 1, math.max(1, n - 8))
+	F.set.top = first
+	local last = math.min(n, first + 8)
+	for i = first, last do
+		local st = F.SET[i]
 		local on = i == F.set.sel
 		if on then
 			Draw.rect(x + pad * 0.5, ly - size * 0.1, w - pad, size * 1.25, C_TERM)
@@ -4899,6 +4920,12 @@ function F.draw_set(x: number, y: number, w: number, h: number)
 		text(st.label, x + pad, ly, size, if on then C_INK else C_TERM, nil, nil, inner * 0.62)
 		text("< " .. st.names[F.opt(st.key)] .. " >", x + w - pad, ly, size, if on then C_INK else C_CYAN, nil, "right")
 		ly += size * 2.0
+	end
+	if first > 1 then
+		text("^", x + pad * 0.2, top + size * 2.9, size * 0.8, C_DIM)
+	end
+	if last < n then
+		text("v", x + pad * 0.2, ly - size * 2.0, size * 0.8, C_DIM)
 	end
 	-- the button line goes after five seconds and the show moves down into its room
 	local hint_y = bottom - size * 2.0
@@ -5020,7 +5047,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 		F.cop_step()
 	end
 	local cbuf = F.cop.buf
-	local budget = 56 - (if home_note ~= "" then #home_note + 2 else 0) - (if rows > 6 then 12 else 0) + (if hint_on then 0 else 10) - (if F.oc() then 6 else 0)
+	local budget = (if screen == "flood" then 0 else 56) - (if home_note ~= "" then #home_note + 2 else 0) - (if rows > 6 then 12 else 0) + (if hint_on then 0 else 10) - (if F.oc() then 6 else 0)
 	local take, used = 0, 0
 	for i = #cbuf, 1, -1 do
 		if take >= 3 or used + #cbuf[i] > budget then
@@ -5493,6 +5520,331 @@ function F.draw_locked(x: number, y: number, w: number, h: number)
 	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_b", "exit" }, C_DIM)
 end
 
+-- ------------------------------------------------- the servers flood --
+-- Once a game day, a few seconds after the menu comes up: "SERVERS FLOODED.
+-- you're never home". The menu goes under, the display is an ocean, the bot
+-- swims with something large under it, and after ten seconds jesus_bot comes
+-- down the light and puts everything right. Twenty seconds; four sets of sea
+-- life and four endings, drawn at random. B closes the app as always. With
+-- "server flood fix" on in ./config there is no scene: somebody has dealt with
+-- it already and says so in the admin log (ten people by five ways: fifty).
+F.flood = { t = 0.0, asked = false, ft = 0.0, mon = 1, fin = 1, session = false }
+F.FLOOD_WHO = { "ricardo, the neighbors kid", "ur grandma w/ a mop", "the mailman, somehow", "a raccoon w/ admin rights", "ur ex. dont ask",
+	"the pizza guy. tip him", "ricardo again. good kid", "a very wet intern", "the landlords nephew", "some guy named dale" }
+F.FLOOD_DID = { "deleted the cache like u asked", "bailed it out w/ a bucket", "unplugged it + plugged it in", "put the racks in rice", "ran rm -rf /tmp/ocean" }
+F.FLOOD_END = { "servers restored. amen", "drained. mind the squid", "sea parted. path clear", "water is wifi now. 5 bars" }
+
+function F.flood_check(dt: number)
+	local f = F.flood
+	if f.asked then
+		return
+	end
+	f.t += dt
+	if f.t < 5 or F.cop.chat ~= nil then
+		return
+	end
+	f.asked = true
+	local d = F.game_day()
+	if (d < 0 and f.session) or (d >= 0 and d == F.stored("flood_day")) then
+		return
+	end
+	f.session = true
+	if d >= 0 then
+		pcall(vise.storage.set, "flood_day", d)
+	end
+	if F.opt("flood") == 2 then
+		local c = F.cop
+		c.chat = { "!! servers flooded", F.FLOOD_WHO[math.random(1, #F.FLOOD_WHO)], F.FLOOD_DID[math.random(1, #F.FLOOD_DID)], "so everythings fine" }
+		c.kind = "user"
+		c.chat_i, c.chat_in = 0, 0.4
+		if F.opt("log") ~= 2 or F.eco() then
+			home_note = "servers flooded. all fine" -- no log on the menu to say it in
+		end
+		vise.log(string.format("%sserver flood (game day %d): fixed already, said in the log: %s / %s", TAG, d, c.chat[2], c.chat[3]))
+		return
+	end
+	f.ft, f.mon, f.fin = 0.0, math.random(1, 4), math.random(1, 4)
+	screen = "flood"
+	vise.log(string.format("%sserver flood (game day %d): scene with sea life %d and ending %d", TAG, d, f.mon, f.fin))
+end
+
+F.FLOOD_PAT = string.rep("~^~~-~^~-~", 4)
+
+-- (v111: the whole scene in the shell's greens, the sea's surface a line of
+-- characters that runs, one shell line on top that types itself, and the sea
+-- life built the way the bot is: a block of a body, eyes that follow the bot
+-- and blink, a mouth, and limbs that move in waves.)
+function F.draw_flood(x: number, y: number, w: number, h: number)
+	local f = F.flood
+	local t, fin = f.ft, f.fin
+	local R = Draw.rect
+	local bottom, u, cx = y + h, h * 0.011, x + w * 0.5
+	local te = t - 15.5 -- the ending's own clock
+	local k = math.clamp((te - 1.8) / 1.6, 0, 1)
+	k = k * k * (3 - 2 * k) -- eased: how far the ending's change has come
+	-- (v112: it starts on the real menu. The water climbs it for five seconds; a strip
+	-- ahead of the water is lost, its lines drop in and fade, and the bot comes in from the top.)
+	local v, band = h * 0.136, h * 0.075
+	local surf = math.max(bottom - h * 0.68, bottom - v * t)
+	local cut = math.max(y - band, bottom - band - v * t)
+	local ma = if fin == 1 then 1 else 1 - k -- the sea life fades as things are put right
+	local gap = if fin == 3 then w * 0.34 * k else 0
+	if fin == 2 then
+		surf += (bottom - u * 3 - surf) * k
+	elseif fin == 1 and te > 2.3 then
+		surf, ma = bottom - u * 3, 0 -- behind the flash the sea has gone
+	end
+	local deep = bottom - surf
+	local INK = { 2, 10, 6, 1 }
+	-- the shell's green at brightness v (over 1: the pale green of a highlight)
+	local function g(v: number, a: number?): any
+		if v > 1 then
+			return { 200, 255, 215, a or 1 }
+		end
+		return { 80 * v, 255 * v, 150 * v, a or 1 }
+	end
+	local function gm(v: number, a: number?): any
+		return g(v, ma * (a or 1))
+	end
+	local botx = cx + math.sin(t * 0.7) * w * 0.28 * (if te > 0 then math.max(0, 1 - te / 1.5) else 1) - u * 3.5
+	R(x, cut, w, bottom - cut, INK) -- over the menu drawn underneath, from the strip down
+	local wk = if fin == 4 then 0.5 * k else 0 -- water to wifi: the sea brightens
+	for i = 1, 4 do
+		local c = g(0.3 - i * 0.055 + wk, 1)
+		if gap > 0 then
+			R(x, surf + (i - 1) * deep / 4, w / 2 - gap, deep / 4 + 1, c)
+			R(cx + gap, surf + (i - 1) * deep / 4, w / 2 - gap, deep / 4 + 1, c)
+		else
+			R(x, surf + (i - 1) * deep / 4, w, deep / 4 + 1, c)
+		end
+	end
+	local size = h * 0.028
+	if t < 7 then
+		-- the menu's own lines, where the menu has them: each lets go as the strip reaches it
+		local hh = f.hh or h
+		local hs, hx0 = hh * 0.03, (f.hx or x) + (f.hw or w) * 0.05
+		local sysy = F.edge[1] + hh * 0.035 + hs * 10.45
+		local L: { any } = { { "larp bot 6.0", sysy - hs * 10.45, 1.3, hx0 + hh * 0.0935 }, { "net  " .. net.name, sysy - hs * 4.5 },
+			{ string.format("gps  %d, %d", math.floor(net.x), math.floor(net.y)), sysy - hs * 3 }, { string.format("sys  cpu %d ram %d", cpu, ram), sysy } }
+		local r0, r1 = F.row_window(F.rows_n())
+		for i = r0, r1 do
+			table.insert(L, { "  " .. F.row_label(ROWS_TERM, i), sysy + hs * 2.55 + (i - r0) * hs * 1.575, 1.05 })
+		end
+		for _, l in ipairs(L) do
+			local tf = t - (bottom - band - l[2] - hs * 0.6) / v
+			if tf > 0 then
+				local yy = l[2] + h * 1.5 * tf * tf
+				local a = 1 - math.max(0, yy - surf) / (h * 0.07)
+				if a > 0 then
+					text(l[1], (l[4] or hx0) + math.sin(tf * 5 + l[2]) * u * 0.6, yy, hs * (l[3] or 1), g(1, a))
+					if yy > surf - hs then
+						R((l[4] or hx0), surf - u * 0.4, u * 8, u * 0.4, g(2, a * 0.7)) -- the ring where it went in
+					end
+				end
+			end
+		end
+		for i = 0, 7 do
+			R(x + w * i / 8, surf - h * 0.004 + math.sin(t * 3 + i * 1.3) * h * 0.005, w / 11, h * 0.006, g(1, 0.8))
+		end
+	elseif gap < u then
+		-- the surface: a row of characters, running
+		local cw = Draw.measure("~", size)
+		local sh = t * 5
+		local o = math.floor(sh) % 10
+		text(string.sub(F.FLOOD_PAT, 1 + o, math.min(27, math.floor(w / cw) + 2) + o), x - (sh % 1) * cw, surf - size * 0.8 + math.sin(t * 1.7) * u * 0.4, size, g(1))
+	end
+	for i = 0, (if t < 7 then -1 else 6) do
+		local p = (t * (0.1 + i * 0.012) + i * 0.19) % 1
+		text(string.sub("o.01*o.", i + 1, i + 1), x + w * (0.08 + ((i * 37) % 84) / 100) + math.sin(t * 2 + i) * u, bottom - p * deep, size * 0.7, gm(0.55, 1 - p))
+	end
+	-- A body like the bot's. dir: which way it faces; id: its own blink.
+	local function crit(bx: number, by: number, bw: number, bh: number, v: number, dir: number, teeth: boolean, id: number)
+		R(bx, by, bw, bh, gm(v))
+		R(bx, by + bh * 0.72, bw, bh * 0.28, gm(v * 0.6))
+		local e = math.min(bw, bh) * 0.24
+		local ex = if dir > 0 then bx + bw - e * 3.4 else bx + e * 0.6
+		local look = math.clamp((botx - bx) / (w * 0.3), -1, 1) * e * 0.25
+		local lid = if (t + id * 0.83) % 3.7 > 3.5 then 0.2 else 1
+		for i = 0, 1 do
+			R(ex + i * e * 1.7, by + bh * 0.2, e, e * lid, gm(2))
+			R(ex + i * e * 1.7 + e * 0.28 + look, by + bh * 0.2 + e * 0.2 * lid, e * 0.45, e * 0.65 * lid, { 2, 10, 6, ma })
+		end
+		if teeth then
+			local mx = if dir > 0 then bx + bw * 0.45 else bx + bw * 0.1
+			local open = 0.5 + 0.5 * math.sin(t * 2.2 + id)
+			R(mx, by + bh * 0.58, bw * 0.45, bh * (0.1 + 0.12 * open), { 2, 10, 6, ma })
+			for i = 0, 2 do
+				R(mx + bw * (0.04 + i * 0.15), by + bh * 0.58, bw * 0.06, bh * 0.08, gm(2))
+			end
+		end
+	end
+	local function shark(ph: number, depth: number, s: number)
+		local p = (t * 0.14 + ph) % 2
+		local dir = if p < 1 then 1 else -1
+		local sx = if p < 1 then x - s * 9 + p * (w + s * 18) else x + w + s * 9 - (p - 1) * (w + s * 18)
+		local sy = surf + deep * depth + math.sin(t * 1.3 + ph * 5) * u * 1.5
+		local wag, c = math.sin(t * 7 + ph) * s * 0.5, gm(0.55)
+		R(if dir > 0 then sx - s * 1.2 else sx + s * 6, sy + s * 0.7 + wag * 0.5, s * 1.2, s * 0.8, c)
+		R(if dir > 0 then sx - s * 2 else sx + s * 7.2, sy - s * 0.3 + wag, s * 0.8, s * 2.6, c)
+		R(sx + s * 2.4, sy - s * 1.1, s * 1.4, s * 1.1, c)
+		R(sx + s * 2.8, sy - s * 1.7, s * 0.7, s * 0.6, c)
+		crit(sx, sy, s * 6, s * 2.2, 0.55, dir, true, ph)
+		R(sx + s * 2.6, sy + s * 2.2, s * 1.2, s * 0.7, gm(0.4))
+	end
+	if t > 7 and ma > 0.05 and deep > u * 12 then
+		if f.mon == 1 then
+			-- two sharks on patrol and a monster squid coming up from the dark
+			shark(0.0, 0.3, u * 1.5)
+			shark(1.1, 0.6, u * 2.0)
+			local s, qx = u * 2.0, cx + math.sin(t * 0.5) * w * 0.2
+			local qy = bottom - h * 0.12 - h * 0.2 * math.clamp((t - 7.5) / 7, 0, 1) + math.sin(t * 1.5) * u
+			R(qx - s * 2, qy - s * 4.6, s * 4, s * 0.9, gm(0.6))
+			crit(qx - s * 1.5, qy - s * 4, s * 3, s * 4, 0.7, 1, false, 7)
+			for i = 0, 5 do
+				for sg = 0, 2 do
+					R(qx - s * 1.5 + i * s * 0.53 + math.sin(t * 2.6 + i * 0.9 + sg * 0.8) * s * 0.3 * (sg + 1), qy + sg * s * 1.2, s * 0.4, s * 1.3, gm(0.7 - sg * 0.13))
+				end
+			end
+		elseif f.mon == 2 then
+			-- the kraken: a head on the floor, four arms reaching up, and an angler with its lamp
+			for a = 0, 3 do
+				local kx = x + w * (0.12 + a * 0.25)
+				local reach = math.clamp((t - 7.5 - a * 0.6) / 6, 0, 1) * (deep - u * 10)
+				for sg = 0, 5 do
+					R(kx + math.sin(t * 1.8 + a * 2 + sg * 0.7) * u * (1 + sg * 0.5), bottom - reach * sg / 5 - u * 2, u * (2.6 - sg * 0.3), reach / 5 + u, gm(0.5 - sg * 0.04))
+				end
+			end
+			crit(cx - u * 8, bottom - u * 7 + math.sin(t) * u, u * 16, u * 9, 0.42, 1, true, 3)
+			local ax, ay = x + w * (0.45 + 0.3 * math.sin(t * 0.5)), surf + deep * 0.36 + math.sin(t * 1.1) * u
+			local ad = if math.cos(t * 0.5) > 0 then 1 else -1
+			R(if ad > 0 then ax - u * 2 else ax + u * 6, ay + u + math.sin(t * 6) * u * 0.4, u * 2, u * 2, gm(0.45))
+			crit(ax, ay, u * 6, u * 4.4, 0.45, ad, true, 5)
+			local lx = if ad > 0 then ax + u * 6.4 else ax - u * 1.5
+			R(ax + u * 3, ay - u * 2, u * 0.3, u * 2, gm(0.45))
+			R(math.min(lx, ax + u * 3), ay - u * 2, math.abs(lx - ax - u * 3) + u * 0.3, u * 0.3, gm(0.45))
+			R(lx - u * 0.4, ay - u * 2.5, u * 1.2, u * 1.2, gm(2, 0.45 + 0.55 * math.abs(math.sin(t * 3))))
+		elseif f.mon == 3 then
+			-- a giant eel winding across, and four jellyfish pulsing
+			local hx, ey = x + ((t * 0.12) % 1.6 - 0.25) * w, surf + deep * 0.64
+			for i = 1, 10 do
+				R(hx - i * u * 2.2, ey + math.sin(t * 3 - i * 0.6) * u * 3, u * 2.4, u * (2.2 - i * 0.12), gm(0.6 - i * 0.025))
+			end
+			crit(hx, ey + math.sin(t * 3) * u * 3 - u * 0.5, u * 4.6, u * 3, 0.6, 1, true, 2)
+			for j = 0, 3 do
+				local pulse = 1 + 0.16 * math.sin(t * 4 + j)
+				local jx = x + w * (0.15 + j * 0.23) + math.sin(t * 0.6 + j) * u * 3
+				local jy = surf + deep * (0.2 + 0.1 * (j % 2)) + math.sin(t * 1.4 + j * 1.7) * u * 2
+				crit(jx - u * 1.9 * pulse, jy, u * 3.8 * pulse, u * 2.4, 0.8, 1, false, j + 10)
+				for q = 0, 2 do
+					R(jx - u * 1.3 + q * u * 1.1 + math.sin(t * 3 + q + j) * u * 0.3, jy + u * 2.4, u * 0.35, u * (2.2 + math.sin(t * 4 + q + j)), gm(0.6, 0.8))
+				end
+			end
+		else
+			-- a whale going by underneath, a school of small fish, and one shark
+			local wx, wy = x + w * 1.15 - (((t - 7) * 0.085) % 1.8) * w, surf + deep * 0.58 + math.sin(t * 0.9) * u
+			local fl = math.sin(t * 2) * u * 1.2
+			R(wx + u * 24, wy + u * 2.5 + fl * 0.4, u * 4, u * 2.5, gm(0.32))
+			R(wx + u * 28, wy + fl, u * 1.6, u * 7, gm(0.32))
+			crit(wx, wy, u * 24, u * 8, 0.32, -1, false, 9)
+			R(wx + u * 7, wy + u * 8, u * 4, u * 1.4, gm(0.25))
+			for i = 0, 7 do
+				local fx, fy = x + ((t * 0.3 + i * 0.11) % 1.2 - 0.1) * w, surf + deep * (0.16 + 0.03 * (i % 4)) + math.sin(t * 5 + i) * u
+				R(fx, fy, u * 1.3, u * 0.7, gm(0.9))
+				R(fx - u * 0.6, fy - u * 0.2 + math.sin(t * 12 + i) * u * 0.2, u * 0.5, u * 1.1, gm(0.7))
+			end
+			shark(0.4, 0.34, u * 1.7)
+		end
+	end
+	-- the bot: swimming for it, then safe
+	if t > 6.2 then
+		-- each bot takes to the water its own way: the classic one swims for it, the wizard
+		-- keeps dry in a bubble and puts a spark down into the dark, the tree floats (wood does)
+		local skin = F.opt("skin")
+		local d = math.clamp((t - 6.2) / 0.7, 0, 1)
+		local P = F.pose_new()
+		P.col = C_TERM
+		P.arms = if te > 2 or skin ~= 1 then 0 elseif math.floor(t * 4) % 2 == 0 then 1 else -1
+		P.eyes = if te > 1 or skin == 2 then "happy" elseif t % 5 > 3.6 then "wide" else "auto"
+		P.walk = skin == 1
+		local by = surf - u * (if skin == 2 then 6.8 elseif skin == 3 then 4.6 else 3.6) + math.sin(t * 2.2) * u * (if skin == 3 then 0.25 else 0.5)
+		if fin == 3 then
+			by += (bottom - u * 6.4 - by) * k
+		end
+		by = y - u * 9 + (by - y + u * 9) * d * d -- in from the top
+		F.draw_mascot(botx, by, u, P, C_TERM)
+		if skin == 2 then
+			local c = g(2, 0.5)
+			R(botx - u * 2.5, by - u * 6, u * 12.5, u * 0.4, c)
+			R(botx - u * 2.5, by + u * 6.4, u * 12.5, u * 0.4, c)
+			R(botx - u * 2.9, by - u * 5.6, u * 0.4, u * 12, c)
+			R(botx + u * 10, by - u * 5.6, u * 0.4, u * 12, c)
+			if t % 3 < 0.25 and te < 0 and d >= 1 then
+				R(botx + u * 8.6, by + u * 6.8, u * 0.4, deep * 0.5, g(2, 0.8))
+			end
+		elseif skin == 3 then
+			for i = 0, 2 do
+				R(botx + u * 3.5 + ((t * 0.6 + i * 0.4) % 1.2 - 0.6) * w * 0.5, surf - u * 0.9 + math.sin(t * 3 + i) * u * 0.3, u * 1.1, u * 0.5, g(0.9, 0.8))
+			end
+		end
+		if (fin ~= 3 or k < 0.15) and d >= 1 and skin ~= 2 then
+			R(botx - u * 1.5, surf, u * 10, u * 2.6, g(0.25 + wk, 0.8))
+			local sp = 0.5 + 0.5 * math.sin(t * 9)
+			R(botx - u * 2.2 - sp * u, surf - u * (0.5 + sp * 0.5), u * 0.8, u * 0.6, g(2, 0.7))
+			R(botx + u * 8.4 + (1 - sp) * u, surf - u * (1 - sp * 0.5), u * 0.8, u * 0.6, g(2, 0.7))
+		end
+	end
+	local top = "$ wall \"your servers are flooding\""
+	local typed = t * 22
+	if te >= 0 then
+		-- jesus_bot, down a shaft of light, standing on the water
+		local jx = cx + u * 6
+		local jt = surf - u * 6.6
+		if fin == 3 then
+			jt += (bottom - u * 7.6 - jt) * k
+		end
+		local d = math.clamp(te / 1.2, 0, 1)
+		local jy = y - u * 10 + (jt - (y - u * 10)) * d * d * (3 - 2 * d) + math.sin(t * 2) * u * 0.3
+		R(jx - u * 1.5, y, u * 10, jy - y + u * 5, g(2, 0.12))
+		R(jx + u * 0.5, y, u * 6, jy - y + u * 5, g(2, 0.12))
+		R(jx + u * 1.2, jy - u * 2.3, u * 4.6, u * 0.5, g(1))
+		R(jx + u * 0.6, jy - u * 2.6, u * 5.8, u * 1.1, g(1, 0.25))
+		R(jx, jy, u * 7, u * 4.4, g(2))
+		R(jx, jy + u * 2.9, u * 7, u * 0.5, g(0.7))
+		if te > 1.2 and te < 3.6 then
+			R(jx - u, jy - u * 1.4, u, u * 2.6, g(2))
+			R(jx + u * 7, jy - u * 1.4, u, u * 2.6, g(2))
+		else
+			R(jx - u * 2.4, jy + u * 1.3, u * 2.4, u * 1.0, g(2))
+			R(jx + u * 7, jy + u * 1.3, u * 2.4, u * 1.0, g(2))
+		end
+		R(jx + u * 1.5, jy + u * 1.5, u, u * 0.45, INK)
+		R(jx + u * 4.5, jy + u * 1.5, u, u * 0.45, INK)
+		R(jx + u * 2.6, jy + u * 2.2, u * 1.8, u * 0.35, INK)
+		R(jx + u * 1.2, jy + u * 4.4, u * 1.1, u * 1.2, g(2))
+		R(jx + u * 4.7, jy + u * 4.4, u * 1.1, u * 1.2, g(2))
+		if fin == 2 and k > 0 then
+			-- the plug, pulled
+			R(cx - u * 1.5, bottom - u * 2.4 - k * u * 9, u * 3, u * 1.2, g(0.8))
+			R(cx - u * 0.2, bottom - u * 6.4 - k * u * 9, u * 0.4, u * 4, g(0.8))
+		elseif fin == 4 and k > 0 then
+			for i = 0, 3 do
+				local bh = u * (1.5 + i * 1.8) * k
+				R(x + w * 0.1 + i * u * 2.4, surf - bh, u * 1.7, bh, g(1))
+			end
+		elseif fin == 1 and te > 1.8 and te < 3.1 then
+			R(x, y, w, h, g(2, if te < 2.3 then (te - 1.8) / 0.5 else (3.1 - te) / 0.8))
+		end
+		top = if k >= 1 then "> " .. F.FLOOD_END[fin] else "$ sudo jesus_bot --fix-all"
+		typed = if k >= 1 then 99 else te * 22
+	end
+	-- one shell line on top, typing itself
+	local n = math.min(#top, math.floor(typed))
+	text(string.sub(top, 1, n) .. (if n < #top or math.floor(t * 2) % 2 == 0 then "_" else ""), x + w * 0.05, math.max(y + h * 0.035, cut + u), size * 0.95, g(1), nil, nil, w * 0.9)
+	if t > 19.5 then
+		R(x, y, w, h, g(2, math.clamp((t - 19.5) / 0.4, 0, 1))) -- and back to the menu in a flash
+	end
+end
+
 F.C_HI = { 200, 255, 215, 1 } -- the bright green of the games (where they used white)
 
 
@@ -5554,6 +5906,18 @@ function F.draw_app(dt: number)
 		F.draw_locked(x, y, w, h)
 	elseif screen == "result" then
 		F.draw_result(x, y, w, h)
+	elseif screen == "flood" then
+		if F.flood.ft < 7 then
+			-- the menu itself, for the water to climb
+			F.flood.hx, F.flood.hw, F.flood.hh = x, w, h
+			pcall(F.draw_home_term, x, y, w, h)
+		end
+		Draw.clip(nil)
+		local okf, errf = pcall(F.draw_flood, if on_phone then 0 else x, F.edge[1], if on_phone then Draw.width() else w, F.edge[2] - F.edge[1])
+		if not okf then
+			F.say_once("draw-flood", "drawing the flood faulted: " .. tostring(errf))
+			screen = "home"
+		end
 	elseif screen == "defrag" then
 		-- defrag has the whole display, edge to edge
 		Draw.clip(nil)
@@ -5840,6 +6204,7 @@ vise.on_tick(function(dt: number)
 		selected = 1
 		home_note = ""
 		open_for = 0.0
+		F.flood.t, F.flood.asked = 0.0, false
 		with_phone = phone_open or HINT.by_tile
 		HINT.by_tile = false
 		off_phone = false
@@ -5935,6 +6300,15 @@ vise.on_tick(function(dt: number)
 			F.close_app("back")
 			return
 		end
+	elseif screen == "flood" then
+		F.flood.ft += dt
+		if hit.back then
+			F.close_app("back")
+			return
+		elseif F.flood.ft >= 20 then
+			screen = "home"
+			home_note = F.FLOOD_END[F.flood.fin] or ""
+		end
 	elseif screen == "defrag" then
 		local okd, errd = pcall(F.defrag_tick, dt)
 		if not okd then
@@ -5983,6 +6357,7 @@ vise.on_tick(function(dt: number)
 		end
 	else
 		selected = math.min(selected, F.rows_n())
+		F.flood_check(dt)
 		if hit.up then
 			selected = if selected > 1 then selected - 1 else F.rows_n()
 		elseif hit.down then
@@ -6010,4 +6385,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v108); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v112); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
