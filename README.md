@@ -6,7 +6,7 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 - **Hacks:** take the tracker off a car with a quick game, or clone the key and take the whole
   car in one press once the bot has grown. New in the beta: a store-camera hack and a lights
-  hack.
+  hack, and with the Larp RAM Addon a way into a shop's security cameras to watch them live.
 - **A bot that wears down and grows:** its own processor and memory, repaired by a defrag game,
   a reformat or a tech shop, and growing to 200% with use.
 - **A live shell:** an admin log that scrolls, chats from other users, rival hackers, viruses
@@ -23,7 +23,9 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
 > is **1.5.0 beta**. It passes the script checks and loads in the game, and has had only a
 > little play: the add-on's two bots have been picked and seen on the menu and the phone's
-> tile, while their reformat tricks, flood scenes and perks have not been tried yet. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
+> tile, while their reformat tricks, flood scenes and perks have not been tried yet. The add-on
+> on this page is **0.38**, with the live camera feeds (`./cctv --connect`), played at a handful
+> of shops only. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
@@ -51,6 +53,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
 | `./autohack` | Hack car: kills the tracker and clones the key, no game. Appears once the bot has grown (see below). |
 | `./cctv --wipe` | *(beta)* Near a store with cameras: win a game and the bot keeps wiping what the cameras caught for three minutes. See "Cameras and lights". |
+| `./cctv --connect` | *(beta, needs the Larp RAM Addon)* Break into a shop's security cameras and watch them live, near you or at a shop marked on the map. See "Live cameras". |
 | `./lights --kill` | *(beta)* Win a game and the distant lights and the lights of cars near you go out for a minute and a half. See "Cameras and lights". |
 | `./ask --ai` | Ask the bot questions about the map around you. It answers and sets the waypoint. |
 | `./config` | Settings, with a little show underneath. |
@@ -212,6 +215,42 @@ game, the same as a tracker hack.
   stay on. It has not been run in play yet.
 
 Both show the seconds left on their menu line and need a cool-down before the next use.
+
+## Live cameras
+
+*(beta, in the Larp RAM Addon from 0.38)* `./cctv --connect` gets you into a shop's own security
+cameras and shows them live, full screen.
+
+- **Which shops.** It scans for buildings whose cameras the game has loaded, and lists them by
+  their real names (Fleeca, Lombank, the gun shops and so on) with the distance. With one
+  building in range it goes straight in. Each shop shows only its own cameras.
+- **Any shop on the map.** Set a marker on a shop on the map and it is added at the top of the
+  list as `map`, at any distance. The bot loads that area for the feed (the rooms, the
+  textures, the people in them) and lets it go again when you leave `./cctv` or put the phone
+  away.
+- **Getting in.** A handshake game: stop the moving mark inside the window, twice. Three
+  misses and the line drops. Then a loading scene in which your bot deals with a star, one of
+  five moves for each bot, picked at random. For a far shop the scene runs longer and shows
+  what is being loaded.
+- **In the feed.** D-pad left and right change camera, the right stick looks around, R1 zooms,
+  D-pad up is night vision, D-pad down keeps the aim you have set for that camera, B
+  disconnects. Your character stands frozen while a feed is up.
+- **Cost.** 15 processor and 15 memory for a connection, 8 for a failed handshake.
+
+**Honest status.**
+
+- Tried in play on one PC at a handful of shops: banks, gun shops and small stores near the
+  player, and shops marked on the map from about 250 m to 2.8 km away.
+- **Some far shops are reached with a trick.** The game makes a shop's camera list only while a
+  character is standing at the shop. When a marked shop gives no list from where you are, your
+  character is taken there, hidden, frozen and unhurtable, for a few seconds under a dark
+  "ACQUIRING SIGNAL" screen as the feed opens, and is put back exactly where they stood. If the
+  game is closed in that moment, the add-on puts them back at the next start. This only happens
+  on foot; from a vehicle such a shop reports "can only be reached on foot".
+- The first connection to such a shop in a session can still place a camera badly (inside a
+  wall, or under a wrong name). Connecting a second time has put it right.
+- A place with no cameras of its own (a bar, some small shops) is not listed.
+- Not checked: what the people around your character do while you are away for those seconds.
 
 ## The bot grows
 
@@ -375,7 +414,8 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Larp Bot asks the add-on what commands it has and shows them on its own menu, above
   `./cctv --wipe`. A command can answer with a one-line note or open a screen of its own, which
   Larp Bot draws on the phone from what the add-on describes.
-- It has one command, `./ram --addon`: a small screen that shows the link works.
+- It has two commands: `./ram --addon`, a small screen that shows the link works, and from
+  0.38 `./cctv --connect`, the live camera feeds (see "Live cameras").
 - From version 0.2 (with Larp Bot 1.5.0) it also holds bots: the brute and the flyer, picked in
   `./config` like the built-in ones, with their own tile pictures, start-up and reformat
   tricks, flood scenes and perks. See "Choose your bot".
@@ -388,6 +428,8 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.38 adds `./cctv --connect`. The add-on keeps the camera aims you save, and the
+  kind of fixture it found the cameras under, in VISE's script storage.
 
 ## Requirements
 
@@ -408,6 +450,9 @@ script storage.
 
 ## Known issues
 
+- *(beta)* `./cctv --connect` (add-on 0.38) is new and has been played at a handful of shops
+  only. See the honest status under "Live cameras": some far shops are read by moving your
+  hidden character there for a few seconds, and a first connection can place one camera badly.
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
   and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
   in more ways. See "Cameras and lights".
