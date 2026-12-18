@@ -20,7 +20,7 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.3.0 beta**. It passes the script checks and loads in the game, and has had only a
+> is **1.3.1 beta**. It passes the script checks and loads in the game, and has had only a
 > little play. If you want the tried one, take 1.2.0. Everything marked *(beta)* below is not
 > in 1.2.0.
 
@@ -42,8 +42,8 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | Command | What it does |
 |---|---|
 | `./hack --tracker` | Start the hack on the car you are in. |
-| `sudo ./brute can0` | Remove the tracker with no game. Once per game day, and it drains the app. |
-| `mkfs.ram --cool` | Reformat. The app is shut for five minutes, then it is back to full. |
+| `sudo ./brute can0` | Remove the tracker with no game. Costs 75 processor and 75 memory, and runs whenever the app holds that much. |
+| `mkfs.ram --cool` | Reformat. The app is shut for five minutes, then it is back to full. *(beta)* Overclock halves the wait, and the wizard and the tree shorten it further. |
 | `insmod tracker.ko` | For testing: fits a tracker to the car you are in. |
 | `defrag /dev/mem` | Repair the app by hand: find the missing block. |
 | `route --techshop` | Sets a waypoint to the nearest electronics store. Walk in and the app is back to full. |
@@ -55,8 +55,9 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
 
 The menu shows seven commands at a time and scrolls, with `^` and `v` marking that there is
-more. The app uses the whole phone display. The button hints at the bottom fade out after a
-few seconds to leave room for the log.
+more. The app uses the whole phone display. *(beta)* The menu has no button line, so the log gets
+the room; `./config` can turn it back on. With overclock on, a yellow lightning bolt runs in
+the top right corner.
 
 On start-up the app replays a few "previous chats" in an admin window and fills a loading bar.
 The mascot on the loading screen is a different one each time.
@@ -130,11 +131,11 @@ is kept between sessions.
 | hack car prompt | off, **on** | Shows or hides the `HACK CAR` line at car doors. Off also stops the small check the app makes for a nearby door. |
 | auto waypoint *(beta)* | off, **on** | Whether an answer from the AI also sets the map waypoint. |
 | bot fight *(beta)* | off, **on** | Shows or hides the fight under the settings. Off draws less. |
-| menu button hints *(beta)* | **fade**, always | Whether the button line on the menu goes away after a few seconds. |
+| menu button hints *(beta)* | **off**, on | Whether the menu shows a button line at the bottom. |
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
 | bot *(beta)* | **classic**, wizard, tree | Which bot you get, everywhere it shows. See "Choose your bot". |
-| low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again and answers print at half speed. |
-| overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
+| low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
+| overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
 of round, three backdrops (city at night, server room, beach at sunset), and well over ten ways a
@@ -164,7 +165,7 @@ pale blue on weak signal.
 *(beta)* Two side hacks on the menu. Each costs 15 processor and 15 memory to start and is one
 game, the same as a tracker hack.
 
-- **`./cctv --wipe`** needs a store with cameras within 50 m. Win and for three minutes the bot
+- **`./cctv --wipe`** needs a store with cameras within 150 m. Win and for three minutes the bot
   keeps clearing, twice a second, what witnesses and cameras have on you. **Honest status:** the
   first version of this did not stop the police getting a description in play. This version
   uses a different, stronger method that has not been tried in play yet. Treat it as an
@@ -201,7 +202,8 @@ is cloned, so the car unlocks, counts as yours and starts without hot-wiring.
   above the game's own Clone Key and Smash Window lines. Press **D-pad left** (left arrow on a
   keyboard).
 - **In the car:** run `./autohack` from the menu.
-- **Once per game day.** On the day you use it, the tech shop will not service the app.
+- *(beta)* It costs 50 processor and 50 memory each time, and runs whenever the app holds that
+  much. (Up to 1.3.0 it was once per game day and blocked the tech shop that day.)
 
 ## If you fail
 
@@ -217,6 +219,9 @@ is cloned, so the car unlocks, counts as yours and starts without hot-wiring.
 - A brute force drains them. While they are low the hack is slower and the app takes longer to
   open (2 seconds when full, up to 10 when drained).
 - Get them back with a defrag, a reformat, a tech shop visit, or a new game day.
+- *(beta)* A reformat can be hurried. Overclock halves it. The wizard casts haste every 12
+  seconds and takes 6 seconds off; the tree puts out a leaf every 15 seconds and takes 3 off,
+  up to 8 with a grown garden. It works with the app closed too.
 - They start at a maximum of 100% and can grow to 200% (see "The bot grows").
 - Out of town the signal is weaker and everything runs a little slower.
 - *(beta)* The menu's `net` line names the link: 5G UC at four bars in the city, then 5G, LTE
@@ -341,7 +346,10 @@ script storage.
 ## Known issues
 
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
-  and `./lights --kill` has not been run in play. See "Cameras and lights".
+  and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
+  in more ways. See "Cameras and lights".
+- *(beta)* New in 1.3.1 and not yet looked over on screen: the overclock bolt, the hurried
+  reformat, and the new prices for brute force and hack car.
 - *(beta)* New in 1.3.0 and not yet looked over on screen: overclock, the camera tag game, the
   new defrag wall, the tree's garden and the wizard's haste spell. The hack games were restyled
   as shell windows, and their written how-to lines were taken out; the button prompts stay.

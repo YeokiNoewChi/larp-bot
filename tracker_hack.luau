@@ -17,8 +17,8 @@
 --            later: three stars with your description, and the phone
 --            overheats: the app is shut out for three minutes. Backing out
 --            of a running hack is a fail.
---   Phone:   a brute force removes any tracker with no game, once a game
---            day, and drains the phone's processor and memory. While they
+--   Phone:   a brute force removes any tracker with no game, as often as
+--            the phone can pay for it: 75 of its processor and memory. While they
 --            are low the hack is slower and the app takes longer to start
 --            (2 s when full, 10 s at the lowest). A reformat (the app
 --            is shut for five minutes) or a new game day brings them back.
@@ -33,7 +33,7 @@
 --            (the car unlocks, is the player's, needs no hot-wiring), with
 --            no game. On foot at a car's door: a HACK CAR line above the
 --            game's own lines, D-pad left. In the car: the menu's
---            ./autohack. Once a game day, and no tech shop service that day.
+--            ./autohack. Costs 50 of the processor and the memory each time.
 --   Channel: under the menu the shell scrolls; now and then another Larp Bot
 --            user, a rival hacker, a virus the bot eats, or (rarely) an
 --            officer comes over it.
@@ -456,7 +456,8 @@ local LINK = { 1.8, 1.4, 1.15, 1.0 }
 F.NET_GEN = { [0] = "no service", "E", "LTE", "5G", "5G UC" }
 
 -- Overclock: everything runs twice as fast and gives twice as much, and
--- everything that costs processor and memory costs twice as much.
+-- everything that costs processor and memory costs twice as much. (The two
+-- flat prices, brute force and hack car, stay as they are.)
 function F.oc(): boolean
 	return F.set ~= nil and F.set.val.oc == 2
 end
@@ -624,6 +625,7 @@ F.BOOT_LOADS = {
 -- shell code the start-up has to load and the sooner it is at 100%. A full
 -- tree also shades the chips: the ai's answers cost less. Kept in the script
 -- only, so a new game session starts from bare ground.
+local C_LEAF = { 120, 210, 96, 1 } -- declared here: F.draw_plant below is its first user (until v105 it came later and the plants drew white)
 F.tree = { boots = 0, plants = {} :: { any }, growth = 0, grown = false }
 F.TREE_SPOTS = { 0.78, 0.5, 0.28, 0.64, 0.14 }
 
@@ -1542,16 +1544,18 @@ function F.hacking(): boolean
 end
 
 -- Brute force: no snake, the tracker is cracked by trying keys for seven
--- seconds. Once a game day, and it drains the processor and the memory for
--- the rest of that day; it cannot be run while either is already low.
+-- seconds. It takes 75 of the processor and of the memory, and runs whenever
+-- both hold that much. (Until v105: once a game day.) brute_day is still
+-- stored, for the log only.
+F.BRUTE_COST = 75
+F.AUTO_COST = 50
 local brute_day = F.stored("brute_day")
 local brute_session = false -- used this session (counts where the game gives no date)
 local brute_ok = true
 
 function F.brute_refresh()
 	F.res_refresh()
-	local d = F.game_day()
-	brute_ok = if d < 0 then not brute_session else d ~= brute_day
+	brute_ok = math.min(cpu, ram) >= F.BRUTE_COST
 end
 
 function F.brute_force(veh: any, kind: string)
@@ -1562,12 +1566,11 @@ function F.brute_force(veh: any, kind: string)
 		brute_day = day
 		pcall(vise.storage.set, "brute_day", day)
 	end
-	brute_ok = false
 	local cpu0, ram0 = cpu, ram
-	cpu, ram = math.min(cpu, math.max(DRAINED, cpu - 75)), math.min(ram, math.max(DRAINED, ram - 75)) -- a grown bot keeps what it has over 100
+	cpu, ram = math.min(cpu, math.max(DRAINED, cpu - F.BRUTE_COST)), math.min(ram, math.max(DRAINED, ram - F.BRUTE_COST)) -- a grown bot keeps what it has over 100
 	F.res_save()
-	vise.log(string.format("%sbrute force on a %s tracker (game day %d): %s; cpu %d to %d, ram %d to %d for the day", TAG, kind, day, how, cpu0, cpu, ram0,
-		ram))
+	brute_ok = math.min(cpu, ram) >= F.BRUTE_COST
+	vise.log(string.format("%sbrute force on a %s tracker (game day %d): %s; cpu %d to %d, ram %d to %d", TAG, kind, day, how, cpu0, cpu, ram0, ram))
 	-- about seventy lines in seven seconds, the console scrolling
 	local lines = { F.L("$ ./bruteforce --all-cores", "term"), F.L(string.format("> cpu %d%%  ram %d%%", cpu0, ram0), "orange") }
 	local N = 62
@@ -1599,7 +1602,7 @@ function F.brute_force(veh: any, kind: string)
 		table.insert(lines, F.L("> the tracker did not answer", "white"))
 	end
 	table.insert(lines, F.L(string.format("!! cpu %d%%  ram %d%%", cpu, ram), "red"))
-	table.insert(lines, F.L(if F.low_power() then "> drained until tomorrow" else "> the ai took the hit", "white"))
+	table.insert(lines, F.L(if F.low_power() then "> drained: defrag or reformat" else "> the ai took the hit", "white"))
 	table.insert(lines, F.L("# phone down", "pink"))
 	target, target_kind = veh, kind
 	F.show_console(ok, lines, 0.1 * F.link_mult(), 1.6) -- a weak signal makes it longer
@@ -1714,17 +1717,14 @@ end
 
 -- Hack car: for a bot grown to 125 or more. One command kills the tracker
 -- (if there is one) and clones the key: the car stops counting as stolen,
--- counts as the player's, needs no hot-wiring and its alarm is off. Once a
--- game day, and the tech shop will not service the phone again that day.
+-- counts as the player's, needs no hot-wiring and its alarm is off. It takes
+-- 50 of the processor and of the memory. (Until v105: once a game day, and no
+-- tech shop service that day.) auto_day is still stored, for the log only.
 F.auto_day = F.stored("auto_day")
 F.auto_session = false -- used this session (counts where the game gives no date)
 
 function F.auto_ok(): boolean
-	local d = F.game_day()
-	if d < 0 then
-		return not F.auto_session
-	end
-	return d ~= F.auto_day
+	return math.min(cpu, ram) >= F.AUTO_COST
 end
 
 -- Leonida Exchange takeover. When that mod's script runs beside this one (the
@@ -1850,7 +1850,7 @@ F.SET = {
 	{ key = "door", label = "hack car prompt", names = { "off", "on" }, first = 2 },
 	{ key = "way", label = "auto waypoint", names = { "off", "on" }, first = 2 },
 	{ key = "fight", label = "bot fight", names = { "off", "on" }, first = 2 },
-	{ key = "hints", label = "menu button hints", names = { "fade", "always" }, first = 1 },
+	{ key = "hints", label = "menu button hints", names = { "off", "on" }, first = 1 },
 	{ key = "looks", label = "ai bot looks", names = { "changing", "classic" }, first = 1 },
 	{ key = "eco", label = "low power mode", names = { "off", "on" }, first = 1 },
 	{ key = "skin", label = "bot", names = { "classic", "wizard", "tree" }, first = 1 },
@@ -2321,7 +2321,8 @@ function F.auto_do(veh: any): (string?, boolean, boolean)
 		F.auto_day = day
 		pcall(vise.storage.set, "auto_day", day)
 	end
-	F.shop = nil
+	cpu, ram = math.max(0, cpu - F.AUTO_COST), math.max(0, ram - F.AUTO_COST)
+	F.res_save()
 	local gone, how = false, "no tracker"
 	if kind ~= nil then
 		gone, how = F.tracker_remove(veh)
@@ -2355,7 +2356,7 @@ function F.auto_hack(veh: any)
 		home_note = "clean, and you hold the key"
 		return
 	elseif not F.auto_ok() then
-		home_note = "used today: back tomorrow"
+		home_note = string.format("needs %d cpu / ram", F.AUTO_COST)
 		return
 	elseif F.low_power() then
 		home_note = "not enough cpu / ram"
@@ -2383,7 +2384,7 @@ function F.auto_hack(veh: any)
 		table.insert(lines, F.L("NO KEY", "red", true))
 		table.insert(lines, F.L("> the fob did not answer", "white"))
 	end
-	table.insert(lines, F.L("> shop link burnt till tomorrow", "orange"))
+	table.insert(lines, F.L(string.format("> -%d cpu -%d ram", F.AUTO_COST, F.AUTO_COST), "orange"))
 	table.insert(lines, F.L("# phone down", "pink"))
 	target = veh
 	F.show_console(okk, lines, 0.22 * F.link_mult(), 1.6)
@@ -2394,7 +2395,7 @@ end
 -- button, the app's picture, HACK CAR. (The game's own prompt was tried
 -- first, v58 to v60: it came up as a dot on the car's roof, not with the door
 -- lines, and takes no picture.) Only for a bot grown to 125, and only while
--- hack car has not been used that game day.
+-- the phone can pay for it.
 F.cp = { veh = nil, wait = 0.0, seen = nil, said = false, pic = nil, pic_tried = false, sx = buffer.create(8), sy = buffer.create(8),
 	b_hit = nil, b_where = nil, b_normal = nil, b_ent = nil }
 F.CP_TEXT = "HACK CAR"
@@ -2495,7 +2496,7 @@ function F.car_prompt(dt: number)
 		c.wait = 0.2
 		if not c.said then
 			c.said = true
-			vise.log(string.format("%shack car prompt: ai %d (needs 125), free today %s, low power %s", TAG, F.cap(), tostring(F.auto_ok()), tostring(F.low_power())))
+			vise.log(string.format("%shack car prompt: ai %d (needs 125), can pay %s, low power %s", TAG, F.cap(), tostring(F.auto_ok()), tostring(F.low_power())))
 		end
 		local want = nil
 		if F.cap() >= 125 and F.opt("door") == 2 and F.auto_ok() and not F.low_power() and not visible and not F.phone_out and lock_left <= 0 and F.current_vehicle() == nil then
@@ -2620,10 +2621,6 @@ F.shop_in = 0.0
 
 function F.shop_route()
 	F.res_refresh()
-	if not F.auto_ok() then
-		home_note = "shop link burnt: back tomorrow"
-		return
-	end
 	if F.full() then
 		home_note = "nothing to fix: all clean"
 		return
@@ -2679,11 +2676,6 @@ function F.shop_watch(dt: number)
 	if (px - s.x) ^ 2 + (py - s.y) ^ 2 <= 12 ^ 2 and math.abs(pz - s.z) <= 6 and F.current_vehicle() == nil then
 		F.shop = nil
 		call("MAP::SET_WAYPOINT_OFF", "->")
-		if not F.auto_ok() then
-			home_note = "shop link burnt: back tomorrow"
-			vise.log(TAG .. "tech shop reached, but hack car was used today: no service")
-			return
-		end
 		F.res_refresh()
 		if F.full() then
 			home_note = "tech shop: nothing to fix"
@@ -2729,6 +2721,7 @@ F.job = nil
 F.cam = { left = 0.0, cool = 0.0, t = 0.0, site = 0, wipes = 0 }
 F.dark = { left = 0.0, cool = 0.0, t = 0.0, cars = {}, n = 0 }
 F.SIDE_COST = 15
+F.DARK_FLAGS = { 70, 0, 2, 4, 6, 7, 23, 127 }
 
 function F.side_pick(id: string)
 	F.res_refresh()
@@ -2747,11 +2740,22 @@ function F.side_pick(id: string)
 		st.site = 0
 		local ok, px, py, pz = F.here()
 		if ok then
-			local oks, site = call("SCRIPT::_GET_NEAREST_ROBBERY_SITE", "v3,f32,b,b->u32", px, py, pz, 50.0, false, false)
-			vise.log(string.format("%scctv: nearest robbery site within 50 m: %s (call ok %s)", TAG, tostring(site), tostring(oks)))
+			-- (v106: 150 m, not 50: a shop's site point is not always at its door. When
+			-- there is none, the log says how far the nearest one is, to learn the reach.)
+			local oks, site = call("SCRIPT::_GET_NEAREST_ROBBERY_SITE", "v3,f32,b,b->u32", px, py, pz, 150.0, false, false)
+			vise.log(string.format("%scctv: nearest robbery site within 150 m: %s (call ok %s)", TAG, tostring(site), tostring(oks)))
 			if oks and type(site) == "number" then
 				if site == 0 then
-					home_note = "no cameras within 50 m"
+					local far = "none within 2 km"
+					for _, reach in ipairs({ 300.0, 600.0, 2000.0 }) do
+						local okf, s2 = call("SCRIPT::_GET_NEAREST_ROBBERY_SITE", "v3,f32,b,b->u32", px, py, pz, reach, false, false)
+						if okf and type(s2) == "number" and s2 ~= 0 then
+							far = string.format("nearest within %d m", reach)
+							break
+						end
+					end
+					vise.log(TAG .. "cctv: no site in reach; " .. far)
+					home_note = "no cameras within 150 m"
 					return
 				end
 				st.site = site
@@ -2783,6 +2787,7 @@ function F.side_won()
 		}, 0.3, 2.5)
 	else
 		F.dark.left, F.dark.t, F.dark.cars, F.dark.n = 90.0 * long, 0.0, {}, 0
+		F.dark.try, F.dark.flag, F.dark.said, F.dark.dry = 0, nil, false, 0
 		local okl = call("GRAPHICS::DISABLE_LODLIGHTS", "b->", true)
 		vise.log(TAG .. "lights: out for " .. tostring(90 * long) .. " s (distant lights call ok " .. tostring(okl) .. ")")
 		F.show_console(true, {
@@ -2822,11 +2827,13 @@ function F.dark_end()
 		local oke, there = call("ENTITY::DOES_ENTITY_EXIST", "h->b", veh)
 		if oke and there == true then
 			call("VEHICLE::_SET_VEHICLE_LIGHTS_FORCED_OFF", "h,b->", veh, false)
+			call("VEHICLE::SET_VEHICLE_LIGHTS", "h,i32->", veh, 0)
 			back += 1
 		end
 	end
 	call("GRAPHICS::DISABLE_LODLIGHTS", "b->", false)
-	vise.log(string.format("%slights: back on (%d cars had gone dark, %d still there)", TAG, d.n, back))
+	vise.log(string.format("%slights: back on (%d cars had gone dark, %d still there; %d looks for a car, search flag %s)", TAG, d.n, back, d.try or 0,
+		tostring(d.flag)))
 	d.left, d.cars, d.n, d.cool = 0.0, {}, 0, 240.0
 end
 
@@ -2886,13 +2893,30 @@ function F.side_tick(dt: number)
 			d.t = 0.2
 			local ok, px, py, pz = F.here()
 			if ok then
-				local okv, veh = call("VEHICLE::GET_RANDOM_VEHICLE_IN_SPHERE", "v3,f32,u64,i32->h", px, py, pz, 60.0, 0, 0)
-				if okv and veh ~= nil and veh ~= NO_HANDLE and veh ~= 0 and not d.cars[veh] then
+				-- (v105 asked with search flag 0 only and found no car in a whole run, seen
+				-- 2026-12-17. The flag says which cars count; until one answers, each look
+				-- tries the next, and the one that finds a car is kept and logged.)
+				d.try = (d.try or 0) + 1
+				local fl = d.flag or F.DARK_FLAGS[(d.try - 1) % #F.DARK_FLAGS + 1]
+				local okv, veh = call("VEHICLE::GET_RANDOM_VEHICLE_IN_SPHERE", "v3,f32,u64,i32->h", px, py, pz, 60.0, 0, fl)
+				local found = okv and veh ~= nil and veh ~= NO_HANDLE and veh ~= 0
+				if found and d.flag == nil then
+					d.flag = fl
+					vise.log(string.format("%slights: a car answered search flag %d (look %d)", TAG, fl, d.try))
+				end
+				if found and not d.cars[veh] then
 					d.cars[veh] = true
 					d.n += 1
 					local okf = call("VEHICLE::_SET_VEHICLE_LIGHTS_FORCED_OFF", "h,b->", veh, true)
+					local okf2 = call("VEHICLE::SET_VEHICLE_LIGHTS", "h,i32->", veh, 1) -- 1: off whatever the driver wants
 					if d.n == 1 then
-						vise.log(TAG .. "lights: first car dark (call ok " .. tostring(okf) .. ")")
+						vise.log(string.format("%slights: first car dark (forced-off call ok %s, lights-off call ok %s)", TAG, tostring(okf), tostring(okf2)))
+					end
+					d.dry = 0
+				elseif okv and d.flag ~= nil then
+					d.dry = (d.dry or 0) + 1
+					if d.dry >= 25 then
+						d.flag, d.dry = nil, 0 -- nothing new from this flag: try the others again
 					end
 				elseif not okv and not d.said then
 					d.said = true
@@ -2906,6 +2930,63 @@ function F.side_tick(dt: number)
 				pcall(vise.gameui.notice, "toast", "Larp Bot", "The lights are back on", nil, 5)
 			end
 		end
+	end
+end
+
+-- Overclock's mark: a yellow lightning bolt that runs on the spot, flickering,
+-- with speed lines streaming off behind it. s: the bolt's width.
+F.C_BOLT = { 255, 222, 40, 1 }
+
+function F.draw_bolt(bx: number, by: number, s: number)
+	local t = anim_t
+	local lean = math.sin(t * 14) * s * 0.06 -- it shakes as it runs
+	for i = 0, 2 do
+		local k = (t * 2.6 + i * 0.37) % 1
+		Draw.rect(bx - s * (0.25 + k * 0.9), by + s * (0.25 + i * 0.5), s * 0.45, s * 0.1, { F.C_BOLT[1], F.C_BOLT[2], F.C_BOLT[3], 0.75 * (1 - k) })
+	end
+	if math.floor(t * 8) % 8 == 7 then
+		return -- a flicker: the bolt is out for an eighth of a second
+	end
+	local c = F.C_BOLT
+	bx += lean
+	Draw.rect(bx + s * 0.5, by, s * 0.45, s * 0.42, c)
+	Draw.rect(bx + s * 0.3, by + s * 0.36, s * 0.45, s * 0.36, c)
+	Draw.rect(bx + s * 0.05, by + s * 0.66, s * 0.9, s * 0.2, c)
+	Draw.rect(bx + s * 0.4, by + s * 0.8, s * 0.42, s * 0.36, c)
+	Draw.rect(bx + s * 0.25, by + s * 1.1, s * 0.36, s * 0.34, c)
+	Draw.rect(bx + s * 0.12, by + s * 1.4, s * 0.24, s * 0.3, c)
+end
+
+-- The reformat can be hurried. Overclock halves it from the start. The wizard
+-- casts haste every twelve seconds and takes six off the clock; the tree puts
+-- out a leaf every fifteen and its shade takes three off, up to eight with a
+-- grown garden. Both work whether the app is up or not.
+F.fmt = { t = 0.0, flash = 0.0, cut = 0, n = 0, took = 0 }
+
+function F.fmt_seconds(): number
+	return FORMAT_SECONDS * (if F.oc() then 0.5 else 1)
+end
+
+function F.fmt_boost(dt: number)
+	local f = F.fmt
+	f.flash = math.max(0, f.flash - dt)
+	local skin = F.opt("skin")
+	if skin ~= 2 and skin ~= 3 then
+		return
+	end
+	f.t += dt
+	if f.t < (if skin == 2 then 12.0 else 15.0) or lock_left <= 8 then
+		return
+	end
+	f.t = 0.0
+	local cut = if skin == 2 then 6 else 3 + math.min(5, F.tree.growth // 3)
+	lock_left = math.max(1, lock_left - cut)
+	f.flash, f.cut = 1.6, cut
+	f.n += 1
+	f.took += cut
+	table.insert(fmt_buf, F.L(if skin == 2 then string.format("wizard: cast haste.sh  -%ds", cut) else string.format("garden: new leaf, shade  -%ds", cut), "term"))
+	while #fmt_buf > 9 do
+		table.remove(fmt_buf, 1)
 	end
 end
 
@@ -2942,11 +3023,17 @@ function F.home_pick()
 			home_note = "chips cool, memory clean"
 			return
 		end
-		lock_left, lock_total, lock_kind = FORMAT_SECONDS, FORMAT_SECONDS, "FMT"
-		fmt_buf = { F.L("$ mkfs.ram --cool", "term"), F.L("> app locked 5:00", "term") }
+		local secs = F.fmt_seconds()
+		lock_left, lock_total, lock_kind = secs, secs, "FMT"
+		fmt_buf = { F.L("$ mkfs.ram --cool", "term"), F.L(string.format("> app locked %d:%02d", secs // 60, secs % 60), "term") }
+		if F.oc() then
+			table.insert(fmt_buf, F.L("> overclock: twice as fast", "term"))
+		end
+		F.fmt.t, F.fmt.flash, F.fmt.n, F.fmt.took = 0.0, 0.0, 0, 0
 		screen = "locked"
 		crash_in = 0
-		vise.log(string.format("%sreformat started (cpu %d, ram %d): app shut for %d s", TAG, cpu, ram, FORMAT_SECONDS))
+		vise.log(string.format("%sreformat started (cpu %d, ram %d): app shut for %d s (overclock %s, bot %d)", TAG, cpu, ram, secs, tostring(F.oc()),
+			F.opt("skin")))
 		return
 	end
 	local veh = F.current_vehicle()
@@ -2964,7 +3051,7 @@ function F.home_pick()
 		if kind == nil then
 			home_note = if F.car_record(veh).hacked then "already clean: you hacked it" else "no tracker on this one"
 		elseif not brute_ok then
-			home_note = "used today: back tomorrow"
+			home_note = string.format("needs %d cpu / ram", F.BRUTE_COST)
 		elseif F.low_power() then
 			home_note = "not enough cpu / ram"
 		else
@@ -3139,8 +3226,7 @@ local C_TERM = { 80, 255, 150, 1 } -- terminal green
 -- than the screen does: what is drawn into it is darkened to match (measured
 -- on a screenshot: a near-black backdrop came out mid purple without this).
 local C_BODY = { 218, 119, 86, 1 } -- the mascot, the working line
-local C_LEAF = { 120, 210, 96, 1 }
-local PALETTE = { C_BG, C_PANEL, C_PINK, C_CYAN, C_ORANGE, C_WHITE, C_DIM, C_RED, C_GREEN, C_INK, C_TERM, C_BODY, C_LEAF }
+local PALETTE = { C_BG, C_PANEL, C_PINK, C_CYAN, C_ORANGE, C_WHITE, C_DIM, C_RED, C_GREEN, C_INK, C_TERM, C_BODY, C_LEAF, F.C_BOLT }
 local PALETTE_BASE: { { number } } = {}
 for i, c in ipairs(PALETTE) do
 	PALETTE_BASE[i] = { c[1], c[2], c[3] }
@@ -3718,10 +3804,10 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
 		if i == 1 and kind ~= nil then
 			text(if F.low_power() and not r1_ok then "2 games" else "1 game", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
 		elseif i == 3 then
-			text("5:00", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
+			text(if F.oc() then "2:30" else "5:00", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
 		elseif i == 2 then
-			local can = brute_ok and not F.low_power()
-			text(if can then "1/day" elseif brute_ok then "low" else "used", x + w - pad, ly, rsize, if on then C_INK elseif can then C_CYAN else C_RED, nil,
+			local can = math.min(cpu, ram) >= F.BRUTE_COST
+			text(if can then "-" .. F.BRUTE_COST else "low", x + w - pad, ly, rsize, if on then C_INK elseif can then C_CYAN else C_RED, nil,
 				"right")
 		end
 		ly += rstep
@@ -4807,6 +4893,9 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	local tx = x + pad + u * 11
 	text("larp bot 6.0", tx, ly, size * 1.3, C_TERM, "bold", nil, inner - u * 11)
 	text("root@ifruit  tty0", tx, ly + size * 1.7, size * 0.9, C_DIM, nil, nil, inner - u * 11)
+	if F.oc() then
+		F.draw_bolt(x + w - pad - size * 1.3, ly, size * 1.2)
+	end
 	ly += size * 3.7
 	local word = SPIN[math.floor(anim_t / 2.5) % #SPIN + 1]
 	text(string.format("%s %s... (%ds)", if blink < 0.5 then "*" else "+", word, math.floor(open_for)), x + pad, ly, size, C_TERM, nil, nil, inner)
@@ -4867,15 +4956,18 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	end
 	-- the button line shows for the menu's first seconds only; its letters then go to the log
 	F.menu.hint_t += BOT.dt
-	local hint_on = F.menu.hint_t < 8 or not r1_ok or F.opt("hints") == 2
+	-- (v106: no button line on the menu any more unless the setting asks for it; the room goes to the log)
+	local hint_on = F.opt("hints") == 2
 	-- the stream: as many of the newest lines as the frame's letters allow.
-	-- Off in the settings, and off on little memory (fewer tricks then).
-	local log_on = F.opt("log") == 2 and not F.low_power()
+	-- Off in the settings, and off while the low power mode setting is on.
+	-- (Until v105 it also went off whenever the processor or memory was under
+	-- 50, which read as "low power mode is still on" after it was switched off.)
+	local log_on = F.opt("log") == 2 and not F.eco()
 	if log_on then
 		F.cop_step()
 	end
 	local cbuf = F.cop.buf
-	local budget = 56 - (if home_note ~= "" then #home_note + 2 else 0) - (if rows > 6 then 12 else 0) + (if hint_on then 0 else 10)
+	local budget = 56 - (if home_note ~= "" then #home_note + 2 else 0) - (if rows > 6 then 12 else 0) + (if hint_on then 0 else 10) - (if F.oc() then 6 else 0)
 	local take, used = 0, 0
 	for i = #cbuf, 1, -1 do
 		if take >= 3 or used + #cbuf[i] > budget then
@@ -4891,7 +4983,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	if not log_on then
 		take = 0
 		if F.opt("log") == 2 then
-			text("log off: low memory", x + pad, ly, csize, C_DIM, nil, nil, inner)
+			text("log off: low power mode", x + pad, ly, csize, C_DIM, nil, nil, inner)
 		end
 	else
 		ly += csize * 0.9 -- a little air under the commands
@@ -5268,7 +5360,34 @@ function F.draw_format(x: number, y: number, w: number, h: number)
 		P = acting
 	end
 	local u = h * 0.009
-	F.draw_mascot(x + pad + u + (inner - u * 9) * done, bar - u * 6, u, P, col)
+	local mx = x + pad + u + (inner - u * 9) * done
+	local skin = F.opt("skin")
+	if skin == 3 then
+		-- the tree's garden comes up along the bar as the work goes: seed, sprout, sapling, tree
+		for i = 1, 5 do
+			local g = math.clamp(done * 5 - (i - 1), 0, 1) * 3
+			local px = x + pad + inner * (i - 0.5) / 5
+			if g > 0 and math.abs(px - (mx + u * 4)) > u * 7 then
+				F.draw_plant(px, bar, u * 0.55, g, math.sin(anim_t * 2 + i) * u * 0.2)
+			end
+		end
+	end
+	F.draw_mascot(mx, bar - u * 6, u, P, col)
+	local f = F.fmt
+	if f.flash > 0 then
+		-- the hurry just now: the wizard's sparks or the tree's leaves fly out from the bot, and what came off the clock
+		local k = f.flash / 1.6
+		local spark = if skin == 3 then { C_LEAF[1], C_LEAF[2], C_LEAF[3], k } else { F.C_BOLT[1], F.C_BOLT[2], F.C_BOLT[3], k }
+		local r = u * (4 + 7 * (1 - k))
+		for i = 1, 6 do
+			local a = i * 1.047 + anim_t * (if skin == 3 then 1.2 else 4)
+			Draw.rect(mx + u * 4.5 + math.cos(a) * r, bar - u * 3 + math.sin(a) * r * 0.7 + (if skin == 3 then (1 - k) * u * 3 else 0), u * 0.8, u * 0.8, spark)
+		end
+		text(string.format("-%ds", f.cut), x + w - pad, by + size * 2.5, size * 1.3, if skin == 3 then C_LEAF else F.C_BOLT, nil, "right")
+	end
+	if F.oc() then
+		F.draw_bolt(x + w - pad - size * 1.2, by - step - size * 0.5, size * 0.9)
+	end
 	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_b", "exit" }, C_DIM)
 end
 
@@ -5551,7 +5670,10 @@ vise.on_tick(function(dt: number)
 		end
 	end
 
-	pcall(F.side_tick, dt)
+	local okst, errst = pcall(F.side_tick, dt)
+	if not okst then
+		F.say_once("side-tick", "cctv / lights tick faulted: " .. tostring(errst))
+	end
 	if F.tile_dirty and phone_tile ~= nil and not visible and type(phone) == "table" then
 		-- another bot was chosen: take the tile off and let it be placed again with that bot's picture
 		F.tile_dirty = false
@@ -5620,12 +5742,16 @@ vise.on_tick(function(dt: number)
 		end
 	end
 	if lock_left > 0 then
+		if lock_kind == "FMT" then
+			F.fmt_boost(dt)
+		end
 		lock_left = math.max(0, lock_left - dt)
 		if lock_left == 0 then
 			if lock_kind == "FMT" then
 				cpu, ram = F.cap(), F.cap()
 				F.res_save()
-				vise.log(string.format("%sreformat done: processor and memory back to %d", TAG, F.cap()))
+				vise.log(string.format("%sreformat done: processor and memory back to %d (the bot hurried it %d times, %d s off)", TAG, F.cap(), F.fmt.n,
+					F.fmt.took))
 			end
 			vise.log(TAG .. "phone has cooled: app open again")
 			if visible and screen == "locked" then
@@ -5655,7 +5781,9 @@ vise.on_tick(function(dt: number)
 		visible = true
 		screen = if lock_left > 0 then "locked" else "boot"
 		crash_in = if lock_left > 0 and lock_kind == "RAM" then 2.5 else 0
-		F.boot_start()
+		if lock_left <= 0 then
+			F.boot_start() -- not for the locked screen: no start-up is shown there, and the tree would grow at every look
+		end
 		game = "idle"
 		selected = 1
 		home_note = ""
@@ -5802,6 +5930,7 @@ vise.on_tick(function(dt: number)
 			screen = "home"
 		end
 	else
+		selected = math.min(selected, F.rows_n())
 		if hit.up then
 			selected = if selected > 1 then selected - 1 else F.rows_n()
 		elseif hit.down then
@@ -5829,4 +5958,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v105); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v106); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
