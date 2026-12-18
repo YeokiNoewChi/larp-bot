@@ -377,9 +377,11 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - It is optional. Without it Larp Bot is exactly as before; without Larp Bot it does nothing.
 - For modders: the calls are written out at the top of `larp_ram_addon.luau`. Add a command by
   adding an entry to its `COMMANDS` list, a bot by adding one to `BOTS`.
-- Status: the menu command and its screen work in play. The bots of 0.2 load, can be picked
-  in `./config` and show on the menu and the phone's tile; their reformat tricks, flood scenes
+- Status: the menu command and its screen work in play. The bots load, can be picked in
+  `./config` and show on the menu and the phone's tile; their reformat tricks, flood scenes
   and perks have not been tried in play yet.
+- Version 0.3 fixes the bots' colours: on the phone's display the red came out pink and the
+  yellow pale. That fix passes the script checks and has not been seen in the game yet.
 
 ## Requirements
 

@@ -1,5 +1,5 @@
 -- larp_ram_addon.luau  (VISE Luau script, game build 1.0.2.1, single-player)
--- Larp RAM Addon 0.2: more room for Larp Bot.
+-- Larp RAM Addon 0.3: more room for Larp Bot.
 --
 -- Larp Bot (tracker_hack.luau) is one script, and VISE loads a script only up
 -- to 262,144 bytes. Larp Bot is at that limit. This second script is where new
@@ -80,7 +80,7 @@
 -- Larp Bot's frame holds about 360 drawn pieces where every letter is one.
 
 local TAG = "[larp-ram] "
-local VERSION = "0.2"
+local VERSION = "0.3"
 
 local ops: { any } = {}
 
@@ -104,8 +104,16 @@ local function words(s: string, x: number, y: number, size: number, colour: numb
     table.insert(ops, if right then 1 else 0)
 end
 
+-- The phone's display takes colours as linear light and shows them brighter
+-- than the screen does (a red of 196, 36, 44 came out salmon pink in 0.2), so
+-- a colour of this script's own is darkened the way Larp Bot darkens its
+-- palette: what is written here is what is seen.
+local function tone(v: number): number
+    return math.floor(255 * (v / 255) ^ 2.2 * 0.8 + 0.5)
+end
+
 local function rgb(r: number, g: number, b: number): number
-    return r * 65536 + g * 256 + b
+    return math.max(9, tone(r) * 65536 + tone(g) * 256 + tone(b))
 end
 
 -- ------------------------------------------------------------------ bots --
@@ -115,7 +123,7 @@ local STEEL = rgb(150, 152, 164)
 local LEAF = rgb(124, 196, 84)
 local YELLOW = rgb(255, 222, 40)
 local JUICE = rgb(150, 255, 60)
-local CASE = rgb(40, 44, 54)
+local CASE = rgb(96, 102, 118)
 local U = 0.009 -- one bot unit on the start-up and reformat screens, in parts of the display's height
 
 -- where p (0..1) is along the loading bar
@@ -585,7 +593,7 @@ local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, 
     elseif what == "skins" then
         local list = {}
         for _, bot in ipairs(BOTS) do
-            table.insert(list, { bot.name, bot.body[1], bot.body[2], bot.body[3], "tracker_hack/icon_" .. bot.name .. ".png", "icon_" .. bot.name })
+            table.insert(list, { bot.name, tone(bot.body[1]), tone(bot.body[2]), tone(bot.body[3]), "tracker_hack/icon_" .. bot.name .. ".png", "icon_" .. bot.name })
         end
         return list
     elseif what == "bot" or what == "boot" or what == "fmt" or what == "ov" or what == "perk" then
