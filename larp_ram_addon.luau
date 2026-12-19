@@ -131,7 +131,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.48"
+local VERSION = "0.49"
 
 local ops: { any } = {}
 

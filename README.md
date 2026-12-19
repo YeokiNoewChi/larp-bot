@@ -21,13 +21,13 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.5.4 beta**, and the add-on on this page is **0.48**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.5.4-beta). The beta
-> passes the script checks and loads in the game. New since 1.5.2: on foot, hack car now has
-> your character take the phone out (seen in play and looking right), a `season` setting that
-> works with the optional weather script `living_weather.luau` (loaded in the game, hardly
-> played), and a faster-looking start-up for the brute. Still **hardly played**: the yeti and
-> the shadow, the newer loading-scene moves, and the looks of a grown bot. If you want the
+> is **1.6.0 beta**, and the add-on on this page is **0.49**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.0-beta). The beta
+> passes the script checks and loads in the game. New since 1.5.4: six languages (English,
+> Brazilian Portuguese, Spanish, French, German, Italian; the language layer and the Portuguese
+> are by [silviohmartins](https://github.com/silviohmartins)), a first-time install page that
+> looks like a shell session (seen in play), and a `reinstall` setting (not yet seen in play).
+> The **`lib` folder is now needed**: without it the app does not load. If you want the
 > tried one, take 1.2.0. Everything marked *(beta)* below is not in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
@@ -127,7 +127,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has sixteen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has seventeen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -147,7 +147,8 @@ is kept between sessions.
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
 | season *(beta, 1.5.4)* | **auto**, spring, summer, autumn, winter | Only with the Larp RAM Addon and the optional `living_weather.luau` installed: picks the season the weather script works to. The phone shows the change for three seconds and the season's fair sky blends in over about ten. Without those two scripts the setting does nothing. See "Optional: Living Weather". |
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
-| language *(beta)* | **english**, pt-br | Language for menus, prompts, chats, AI answers and the RAM add-on. Terminal commands stay in English. |
+| language *(beta, 1.6.0)* | **english**, pt-br, espanol, francais, deutsch, italiano | Language for menus, prompts, chats, AI answers and the RAM add-on. Terminal commands stay in English. Spanish, French, German and Italian are machine translations, written without accents so every letter draws; corrections are welcome. |
+| reinstall *(beta, 1.6.0)* | **-** | Back to the first-time install page with everything as new. D-pad right once asks ("sure?") and shows a warning; right again does it. It wipes the hacks counted, the tech shop services (the bot's growth), the day's processor and memory and every setting, and stops a running exchange takeover or lights-out. Moving off the row or going back cancels. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
 of round, three backdrops (city at night, server room, beach at sunset), and well over ten ways a
@@ -156,6 +157,26 @@ round can go. It is only there to be watched.
 *(beta)* Watching is not free: while the settings screen is open it takes 1 off processor and
 memory every second (every two in low power mode), never below 25. The button line at the
 bottom goes after five seconds and the fight moves down into its room.
+
+## First-time install
+
+*(beta, 1.6.0)* The first time the app is opened it shows an install page, drawn as a shell
+session: the session types itself out, then a small script opens in an editor. Until the
+install is done the phone's tile wears an install picture, not the bot's.
+
+- **The bot** stands on a stage at the top, moving about, so you choose it by its look. With
+  its line picked, D-pad left / right flips through the bots.
+- **The language** is the second line of the script. The page itself changes as you flip.
+- A new install starts on the classic bot and English.
+- Under the editor a shell **preloads** the app's files (the language packs, the pictures, the
+  add-on's link); the **RUN INSTALLATION** button is locked until that is through, and blinks
+  once it is picked. D-pad right or R1 presses it.
+- The install is a short log with a ring and a bar; its steps are the app's real loading, so
+  the start-up after it has nothing left to fetch.
+- Stay on the page for a minute and the bot, which has been growing all the while, takes the
+  display and installs itself with what is chosen.
+
+`reinstall` in `./config` brings the page back and wipes everything (see Settings).
 
 ## The server flood
 
@@ -477,6 +498,8 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.49 (with Larp Bot 1.6.0): its words come from the language files, so it follows
+  the `language` setting.
 - Versions 0.47 and 0.48 (with Larp Bot 1.5.4): the `season` setting is passed on to the
   optional weather script, with a three-second panel on the phone when it changes; the
   brute's start-up shows its speed.
@@ -506,14 +529,14 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 ## Install
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
-2. Copy the files in `lib/` (`larp_lang.luau`, `larp_lang_en.luau`, `larp_lang_pt_br.luau`) into VISE's `scripts/lib` folder.
+2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_lang.luau` and the `larp_lang_*.luau` language files) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
 3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
    *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
 4. Start the game. The scripts load once you are in the world.
 
 ## Translations
 
-Larp Bot and Larp RAM Addon load their strings from `scripts/lib/larp_lang.luau`, with English (`larp_lang_en.luau`) and Brazilian Portuguese (`larp_lang_pt_br.luau`) included. Switch language at any time under `./config` → `language`.
+Larp Bot and Larp RAM Addon load their strings from `scripts/lib/larp_lang.luau`, with English (`larp_lang_en.luau`), Brazilian Portuguese (`larp_lang_pt_br.luau`), Spanish (`_es`), French (`_fr`), German (`_de`) and Italian (`_it`) included. The last four are machine translations and have not been read by a native speaker. Switch language at any time under `./config` → `language`.
 
 To add a new language:
 
@@ -529,6 +552,13 @@ script storage.
 
 ## Known issues
 
+- *(beta)* New in 1.6.0: the install page was seen in play; the `reinstall` setting was not.
+  Spanish, French, German and Italian have not been seen in the game: some words may run
+  long for their place. Scripts other than Latin (Russian, Chinese, Japanese and so on)
+  cannot be drawn by the app's text yet.
+- *(beta)* The game draws a fixed number of pieces a frame for all scripts together, and
+  every letter is one. The install page is kept under it; with several other VISE scripts
+  drawing at once its last lines could go missing.
 - *(beta)* New in 1.5.4 and hardly played: the `season` setting and the seasons of the weather
   script, and the brute's new start-up. The phone-in-hand hack car was seen in play.
 - *(beta, fixed in add-on 0.46)* Add-on 0.45 and earlier, on a new install, did not use a
@@ -597,6 +627,8 @@ script storage.
 ## Credits
 
 - Made by Theos Hachi.
+- The multilingual layer (`lib/larp_lang.luau`, the catalogs) and the Brazilian Portuguese
+  translation are by [silviohmartins](https://github.com/silviohmartins).
 - [VISE](https://github.com/letilav0/VISE) (MIT) for the script extender, the phone app API and
   the UI kit.
 - [Leonida Exchange](https://github.com/Geovannisz/leonida-exchange) by Geovannisz (MIT) is a

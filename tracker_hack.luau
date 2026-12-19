@@ -16,6 +16,7 @@
 
 local Draw = require("ui_kit_draw")
 local Lang = require("larp_lang")
+local Inst = require("larp_install") -- the first-time install screen (v121)
 local T = Lang.t
 
 -- Most functions live in this one table: a Luau script may hold 200 local
@@ -622,6 +623,11 @@ function F.draw_plant(px: number, by: number, u: number, g: number, sw: number)
 		end
 	end
 end
+
+-- What the start-up fetches while its show plays, so nothing is fetched at the first use after it:
+-- the tile's picture, the add-on's rows and bots, the question list. Once a session.
+F.PRE = { function() F.tile_key() end, function() F.ram_poll() end, function() F.ask_list() end }
+F.pre_i = 0
 
 function F.boot_start()
 	F.res_refresh()
@@ -1895,15 +1901,20 @@ F.SET = {
 	{ key = "flood", label = "server flood fix", names = { "off", "on" }, first = 1 },
 	{ key = "sn", label = "season", names = { "auto", "spring", "summer", "autumn", "winter" }, first = 1 },
 	{ key = "lang", label = "language", names = Lang.NAMES, first = 1 },
+	-- (v121) back to the install page as new. Never stored: right once asks, right again does it.
+	{ key = "re", label = "reinstall", names = { "-", "sure?", "reset" }, first = 1 },
 }
 F.BANK = { 10, 25, 50 }
 F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the channel
 F.set = { sel = 1, val = {} }
 for _, st in ipairs(F.SET) do
 	local v = F.stored("set_" .. st.key)
-	F.set.val[st.key] = if v >= 1 and (v <= #st.names or st.key == "skin") then v else st.first
+	F.set.val[st.key] = if st.key ~= "re" and v >= 1 and (v <= #st.names or st.key == "skin") then v else st.first
 end
 Lang.set(Lang.CODES[F.set.val.lang] or "en")
+-- The first-time install (v121): until it has been through once the tile wears the install
+-- picture and the app opens on lib/larp_install's page instead of the start-up.
+F.inst_ok = F.stored("set_inst") == 1
 
 function F.apply_lang()
 	local code = Lang.set(Lang.CODES[F.opt("lang")] or "en")
@@ -1970,6 +1981,14 @@ function F.pace(): number
 	return 0.25 * (if F.eco() then 2 else 1) * (if F.oc() then 0.5 else 1)
 end
 
+-- Reinstall (v121): lib/larp_install wipes what is kept and stops what runs; the counts held here follow.
+function F.reinstall()
+	Inst.wipe(F)
+	total_kills, total_fails, cpu, ram, res_day, brute_day, lock_left, home_note = 0, 0, 100, 100, 0, 0, 0, ""
+	screen = "install"
+	vise.log(TAG .. "reinstall: all as new, the install page is up")
+end
+
 function F.set_tick(dt: number)
 	local g = F.set
 	-- open_t: how long the screen has been open this time (the hints go after five seconds)
@@ -1992,12 +2011,21 @@ function F.set_tick(dt: number)
 		g.owed = 0
 		F.res_save()
 	end
+	if hit.back or hit.up or hit.down then
+		g.val.re = 1
+	end
 	if hit.back then
 		screen = "home"
 	elseif hit.up then
 		g.sel = if g.sel > 1 then g.sel - 1 else #F.SET
 	elseif hit.down then
 		g.sel = if g.sel < #F.SET then g.sel + 1 else 1
+	elseif (hit.left or hit.right or hit.accept or hit.act) and anim_t - (g.changed or -9) >= 0.3 and F.SET[g.sel].key == "re" then
+		g.changed = anim_t
+		g.val.re = if hit.left then 1 else (g.val.re or 1) + 1
+		if g.val.re >= 3 then
+			F.reinstall()
+		end
 	elseif (hit.left or hit.right or hit.accept or hit.act) and anim_t - (g.changed or -9) >= 0.3 then
 		g.changed = anim_t
 		local st = F.SET[g.sel]
@@ -3700,6 +3728,15 @@ F.ICON_NAMES = { "icon", "icon_wizard", "icon_tree" }
 F.icon_keys = {}
 
 function F.tile_key(): string?
+	if not F.inst_ok then
+		if F.inst_key == nil then
+			local ok, key = pcall(vise.gameui.picture_load, "tracker_hack/icon_install.png", "icon_install")
+			F.inst_key = if ok and type(key) == "string" then key else false
+		end
+		if F.inst_key then
+			return F.inst_key
+		end
+	end
 	local sk = F.opt("skin")
 	if sk == 1 or F.ICON_FILES[sk] == nil then
 		return icon_key
@@ -3719,7 +3756,7 @@ function F.icon_pic(): any
 	if k == nil then
 		return nil
 	end
-	return { key = k, name = if k == icon_key then "icon" else F.ICON_NAMES[F.opt("skin")] }
+	return { key = k, name = if k == F.inst_key then "icon_install" elseif k == icon_key then "icon" else F.ICON_NAMES[F.opt("skin")] }
 end
 
 function F.bot_logo(cx: number, ly: number, csize: number): number
@@ -5008,7 +5045,11 @@ function F.draw_set(x: number, y: number, w: number, h: number)
 	else
 		hint_y = bottom - size * 0.6
 	end
-	if F.opt("fight") == 2 then
+	if F.set.val.re == 2 then
+		Draw.rect(x + pad * 0.5, hint_y - size * 3.3, w - pad, size * 2.9, { C_RED[1], C_RED[2], C_RED[3], 0.17 + 0.07 * math.sin(anim_t * 8) })
+		text("! " .. T("set_re_warn"), x + pad, hint_y - size * 3.0, size * 0.85, C_RED, nil, nil, inner)
+		text(T("set_re_how"), x + pad, hint_y - size * 1.8, size * 0.85, C_WHITE, nil, nil, inner)
+	elseif F.opt("fight") == 2 then
 		local u = h * 0.011
 		F.draw_duel(x + pad, hint_y - u * 9, inner, u)
 	end
@@ -5941,6 +5982,16 @@ F.C_HI = { 200, 255, 215, 1 } -- the bright green of the games (where they used 
 
 F.WIN_TITLES = { result = T("win_result"), locked = T("win_locked") }
 
+function F.inst_ctx(): any
+	if F.INST == nil then
+		F.INST = { Draw = Draw, text = text, T = T, F = F, net = net, codes = Lang.CODES, code = Lang.code,
+			col = { BG = C_BG, TERM = C_TERM, DIM = C_DIM, CYAN = C_CYAN, PINK = C_PINK, INK = C_INK, WHITE = C_WHITE, GREEN = C_GREEN, ORANGE = C_ORANGE, RED = C_RED } }
+	end
+	local k = F.inst_key
+	F.INST.pic_install = if k then { key = k, name = "icon_install" } else nil
+	return F.INST
+end
+
 function F.draw_app(dt: number)
 	local on_phone = not off_phone and F.surface_step(dt)
 	Draw.begin_frame(dt)
@@ -6015,6 +6066,18 @@ function F.draw_app(dt: number)
 		if not okf then
 			F.say_once("draw-flood", "drawing the flood faulted: " .. tostring(errf))
 			screen = "home"
+		end
+	elseif screen == "install" then
+		-- the install page has the whole display too
+		Draw.clip(nil)
+		local ix, iw = x, w
+		if on_phone then
+			ix, iw = 0, Draw.width()
+		end
+		local oki, erri = pcall(Inst.draw, F.inst_ctx(), ix, F.edge[1], iw, F.edge[2] - F.edge[1])
+		if not oki then
+			F.say_once("draw-install", "drawing the install page faulted: " .. tostring(erri))
+			F.inst_ok, screen = true, "home" -- never in the way of the app
 		end
 	elseif screen == "defrag" then
 		-- defrag has the whole display, edge to edge
@@ -6321,9 +6384,12 @@ vise.on_tick(function(dt: number)
 	end
 	if open_now then
 		visible = true
-		screen = if lock_left > 0 then "locked" else "boot"
+		screen = if lock_left > 0 then "locked" elseif F.inst_ok then "boot" else "install"
+		if screen == "install" then
+			Inst.reset()
+		end
 		crash_in = if lock_left > 0 and lock_kind == "RAM" then 2.5 else 0
-		if lock_left <= 0 then
+		if lock_left <= 0 and F.inst_ok then
 			F.boot_start() -- not for the locked screen: no start-up is shown there, and the tree would grow at every look
 		end
 		game = "idle"
@@ -6408,8 +6474,30 @@ vise.on_tick(function(dt: number)
 		end
 	end
 
-	if screen == "boot" then
+	if screen == "install" then
+		local oki, r = pcall(Inst.tick, F.inst_ctx(), dt, hit)
+		if not oki then
+			F.say_once("tick-install", "the install page faulted: " .. tostring(r))
+			r = "done"
+		end
+		if r == "back" then
+			F.close_app("back")
+			return
+		elseif r == "done" then
+			-- installed: remembered, the tile gets the bot's own picture when the app is next down, and the start-up plays
+			F.inst_ok, F.tile_dirty = true, true
+			pcall(vise.storage.set, "set_inst", 1)
+			vise.log(string.format("%sinstalled: bot %d, language %s", TAG, F.opt("skin"), Lang.code()))
+			screen = "boot"
+			F.boot_start()
+		end
+	elseif screen == "boot" then
 		boot_t += dt
+		-- the start-up's seconds are used: one piece of fetching a frame until the list is through (v121)
+		if F.pre_i < #F.PRE then
+			F.pre_i += 1
+			pcall(F.PRE[F.pre_i])
+		end
 		if boot_t >= BOOT_SECONDS + 0.25 then -- no button skips it
 			screen = "home"
 			F.menu.hint_t = 0.0
@@ -6523,4 +6611,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v120); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v121); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

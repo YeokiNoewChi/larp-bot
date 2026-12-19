@@ -9,8 +9,8 @@
 
 local M = {}
 
-M.CODES = { "en", "pt_br" }
-M.NAMES = { "english", "pt-br" }
+M.CODES = { "en", "pt_br", "es", "fr", "de", "it" }
+M.NAMES = { "english", "pt-br", "espanol", "francais", "deutsch", "italiano" }
 
 local cache: { [string]: { [string]: any } } = {}
 local active_code = "en"

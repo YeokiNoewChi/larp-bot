@@ -121,6 +121,7 @@ return {
 		flood = "server flood fix",
 		sn = "season",
 		lang = "language",
+		re = "reinstall",
 	},
 	set_names = {
 		chat = { "off", "normal", "busy" },
@@ -138,6 +139,7 @@ return {
 		hud = { "on", "off" },
 		flood = { "off", "on" },
 		sn = { "auto", "spring", "summer", "autumn", "winter" },
+		re = { "-", "sure?", "reset" },
 	},
 
 	-- ---------------------------------------------------------- hack results --
@@ -624,4 +626,26 @@ return {
 	ram_fault = "addon fault: see vise.log",
 	ram_season_hdr = "season",
 	ram_season_names = { "AUTO", "SPRING", "SUMMER", "AUTUMN", "WINTER" },
+
+	-- ------------------------------------------------- first-time install --
+	inst_win = "app install",
+	inst_sub = "first-time setup",
+	inst_row_bot = "bot",
+	inst_row_lang = "language",
+	inst_go = "RUN INSTALLATION",
+	inst_ready = "preload done. run the installation.",
+	inst_wait = "preloading...",
+	set_re_warn = "wipes all progress and settings.",
+	set_re_how = "press right again to reset.",
+	inst_note_normal = "clean phone. the bot grows with use.",
+	inst_take = "larpbot: too slow. i will install myself.",
+	inst_busy = "installing %d%%",
+	inst_done = "installed",
+	inst_auto = "the bot picked for you",
+	inst_step_unpack = "unpacking larpbot.pkg",
+	inst_step_lang = "language pack",
+	inst_step_pics = "bot pictures",
+	inst_step_addon = "ram addon link",
+	inst_step_boot = "boot scripts",
+	inst_step_finish = "finishing up",
 }

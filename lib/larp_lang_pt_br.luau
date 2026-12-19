@@ -121,6 +121,7 @@ return {
 		flood = "fix inundacao",
 		sn = "estacao",
 		lang = "idioma",
+		re = "reinstalar",
 	},
 	set_names = {
 		chat = { "off", "normal", "cheio" },
@@ -138,6 +139,7 @@ return {
 		hud = { "on", "off" },
 		flood = { "off", "on" },
 		sn = { "auto", "primavera", "verao", "outono", "inverno" },
+		re = { "-", "certeza?", "reset" },
 	},
 
 	-- ---------------------------------------------------------- hack results --
@@ -624,4 +626,26 @@ return {
 	ram_fault = "erro no addon: veja vise.log",
 	ram_season_hdr = "estacao",
 	ram_season_names = { "AUTO", "PRIMAVERA", "VERAO", "OUTONO", "INVERNO" },
+
+	-- ------------------------------------------------- first-time install --
+	inst_win = "instalar app",
+	inst_sub = "primeira configuracao",
+	inst_row_bot = "bot",
+	inst_row_lang = "idioma",
+	inst_go = "EXECUTAR INSTALACAO",
+	inst_ready = "preload pronto. execute a instalacao.",
+	inst_wait = "pre-carregando...",
+	set_re_warn = "apaga todo o progresso e os ajustes.",
+	set_re_how = "aperte direita de novo para resetar.",
+	inst_note_normal = "celular limpo. o bot cresce com o uso.",
+	inst_take = "larpbot: lento demais. eu mesmo me instalo.",
+	inst_busy = "instalando %d%%",
+	inst_done = "instalado",
+	inst_auto = "o bot escolheu por voce",
+	inst_step_unpack = "extraindo larpbot.pkg",
+	inst_step_lang = "pacote de idioma",
+	inst_step_pics = "imagens do bot",
+	inst_step_addon = "link do ram addon",
+	inst_step_boot = "scripts de boot",
+	inst_step_finish = "finalizando",
 }
