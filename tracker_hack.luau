@@ -1208,17 +1208,9 @@ function F.crack_tick(dt: number): (string, string)
 	return "play", ""
 end
 
--- AI CRACK: the second game of every hack. The bot loses its temper and
--- shouts shell commands at the tracker until it has root. One of four ways,
--- drawn at random, none of them hard:
---   auto   it does the work by itself; R1 only hurries it. Cannot be lost.
---   feed   a packet runs along a lane; R1 while it is in the gate.
---   pairs  two columns of addresses; the left stick (or d-pad up/down) moves
---          the left mark, the right stick (or d-pad left/right) the right
---          one, R1 links the two when they are the same address.
---   pick   a goal in plain words and three commands; up/down and R1 on the
---          one that does it.
--- Little power makes it slower, a weak signal too.
+-- AI CRACK: the second game of every hack, one of four ways at random:
+-- auto (R1 hurries it), feed (R1 in the gate), pairs (two marks, R1 links the
+-- same address), pick (the command that does the goal). See the README.
 local ai = {
 	ver = 1, t = 0.0, prog = 0.0, left = 0.0, spit = 0.0, mad = 0.0, flash = 0.0, rate = 1.0, won_in = 0.0,
 	cmds = {} :: { any }, log = {} :: { string },
@@ -1828,7 +1820,7 @@ function F.ov(k: string, x: number, y: number, w: number, h: number, a: any, b: 
 end
 
 function F.ram_info(): any
-	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco() }
+	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn") }
 end
 
 F.ROW_WORDS = { cam = { "./cctv --wipe", "loop the cameras" }, dark = { "./lights --kill", "lights out" }, lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
@@ -1907,6 +1899,7 @@ F.SET = {
 	{ key = "hud", label = "task hud", names = { "on", "off" }, first = 1 },
 	-- on: the day's server flood is only a few lines in the admin log, not the fifteen-second scene
 	{ key = "flood", label = "server flood fix", names = { "off", "on" }, first = 1 },
+	{ key = "sn", label = "season", names = { "auto", "spring", "summer", "autumn", "winter" }, first = 1 },
 }
 F.BANK = { 10, 25, 50 }
 F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the channel
@@ -2597,12 +2590,15 @@ function F.car_prompt(dt: number)
 		c.veh = nil
 		F.res_refresh()
 		if F.auto_ok() and not F.low_power() then
-			local kind, gone, okk = F.auto_do(veh)
-			if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
-				local body = (if kind == nil then "No tracker. " elseif gone then "Tracker dead. " else "Tracker did not answer. ")
-					.. (if okk then "Key cloned: the car is yours" else "The key fob did not answer")
-				pcall(vise.gameui.notice, "toast", "Larp Bot", body, nil, 6)
+			-- (v120) The phone comes out as in the story's delivery job: made in the hand
+			-- in state 16 (looking at it) for 5 s. State 4 (v119) held the arm oddly.
+			-- The camera stays; 1.25 s later the console is on it (see "cp.go").
+			local okp, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+			if okp and ped ~= NO_HANDLE then
+				local okm, errm = call("MOBILE::_CREATE_MOBILE_PHONE_FOR_PED", "h,b,i32,f32,b,u64,b->", ped, false, 16, 5000.0, false, 0, false)
+				vise.log(TAG .. "hack car: phone taken out (" .. tostring(okm or errm) .. ")")
 			end
+			c.go, c.gv = 1.25, veh
 		end
 		return
 	end
@@ -3223,16 +3219,9 @@ function F.apps_lock()
 end
 
 -- ------------------------------------------------ the phone's own hints --
--- The phone shows its own button words at the bottom right (REMINDERS,
--- SELECT, EXIT) and they stay there while this app is up. Nothing a script
--- can reach moves them (tried in play 2026-12-17: the phone side's
--- label_watch and label_show, the phone's mode, the game's prompt types;
--- VISE::_SET_TEXT_LABEL is not offered because larp itself holds the game's
--- text lookup). So larp does it: a larp with the text table shows the words
--- of larp-text.ini (beside larp.exe) in place of the game's while a script
--- has switched the table on. The switch is asking the game whether a text
--- key exists that larp takes as a command: 0x4C545801 on, 0x4C545800 off.
--- On a larp without the table the question is only answered "no".
+-- The phone's own button words (REMINDERS, SELECT, EXIT) cannot be moved by a
+-- script. A larp with the text table shows larp-text.ini's words instead while
+-- the table is on: asked for with text key 0x4C545801 (on) / 0x4C545800 (off).
 local HINT = {
 	up = false,
 	phone_was = false,
@@ -4465,15 +4454,9 @@ end
 
 local SPIN = { "Sniffing", "Spoofing", "Routing", "Brewing", "Leafing", "Tunnelling" }
 
--- The menu, as a coding tool's prompt: the mascot and the tool's name, a
--- working line, the link and the place, the target, then the commands. The
--- shell is green; the bot's colour says how things stand (grey on little
--- power, yellow after a failed try on this car, blue on a weak signal, green
--- on a clean car). Left alone for eight seconds it starts doing things.
--- Under the commands the shell never rests: short lines that look like the
--- bot keeping the police off the line. Once in a long while (about one chance
--- in twenty for each minute the menu is up) an officer breaks into the
--- channel, is told where to go, and logs off.
+-- The menu, as a coding tool's prompt. The bot's colour says how things stand
+-- (grey: little power, yellow: a failed try, blue: weak signal, green: clean).
+-- Under the commands short lines run; now and then an officer breaks in.
 F.cop = { buf = {}, last = 0.0, next = 0.3, chat = nil, chat_i = 0, chat_in = 0.0, roll_in = 60.0 }
 F.COP_LINES = {
 	"drop vcpd:%d", "null route 10.%d.%d", "jam scanner ch %d", "deny badge %d", "spoof cell 0x%s", "ghost imei ..%s", "burn log %d",
@@ -5024,6 +5007,7 @@ function F.draw_set(x: number, y: number, w: number, h: number)
 		local u = h * 0.011
 		F.draw_duel(x + pad, hint_y - u * 9, inner, u)
 	end
+	F.ops(F.ram_call("ov", 0, "sn", anim_t, w / h, F.opt("sn")), x, y, h, h, 1)
 end
 
 function F.draw_home_term(x: number, y: number, w: number, h: number)
@@ -6127,17 +6111,9 @@ vise.on_tick(function(dt: number)
 		F.phone_out = phone_open
 	end
 
-	-- The phone's own button words. The phone asks for them only when it
-	-- builds its hint bar (seen in larp's trace 2026-12-17: when it comes
-	-- out, when an app is entered, when the home screen comes back), and
-	-- nothing a script can do makes it build the bar again. So the tile is
-	-- tied to one of the phone's own apps (Weather): choosing it makes the
-	-- phone enter that app's page under this app's display, and the hint bar
-	-- it builds for that page is built with larp's table on. The table goes
-	-- on while the tile is the highlighted one, off as the app closes, and
-	-- stays off for two seconds then, while the home screen builds its bar.
-	-- Without the tie (v40's way) the table is on whenever the phone is out,
-	-- which takes the words off the home screen as well.
+	-- The phone asks for its button words only when it builds its hint bar,
+	-- so the tile is tied to a stock app (Weather): choosing it builds a bar
+	-- with larp's table on. On while the tile is highlighted, off at close.
 	if F.mute > 0 then
 		F.mute -= dt
 	end
@@ -6292,6 +6268,40 @@ vise.on_tick(function(dt: number)
 		if ok and opened == phone_tile and not visible then
 			open_now = true
 			HINT.by_tile = true
+		end
+	end
+	do
+		local cp = F.cp
+		if cp.go ~= nil then
+			cp.go -= dt
+			if cp.go <= 0 and not visible then
+				cp.go = nil
+				local kind, gone, okk = F.auto_do(cp.gv)
+				visible, with_phone, off_phone, open_for, game = true, true, false, 0.0, "idle"
+				F.mute = 4.0
+				SURF.found, SURF.look_in = nil, 0
+				F.show_console(true, {
+					F.L("$ ./brute --door", "term"),
+					F.L(if kind == nil then "> no tracker" elseif gone then "> tracker dead" else "> tracker did not answer", "dim"),
+					F.L("$ clone fob 0x" .. F.hx(4), "term"),
+					F.L(if okk then "ACCESS GRANTED" else "!! NO ANSWER", if okk then "green" else "red", true),
+				}, 0.35, 1.8)
+				cp.dn = 6.5
+				return
+			end
+		end
+		if cp.dn ~= nil then
+			-- a phone still in the hand long after the console: taken away as the story's scripts do
+			cp.dn -= dt
+			if cp.dn <= 0 then
+				cp.dn = nil
+				local okp, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+				local oks, st = call("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED", "h->i32", ped)
+				if okp and oks and st ~= -1 and not phone_open and not visible then
+					call("MOBILE::_DESTROY_MOBILE_PHONE_FOR_PED", "h,b,b->", ped, false, false)
+					vise.log(TAG .. "hack car: the phone was still out (state " .. tostring(st) .. "): taken away")
+				end
+			end
 		end
 	end
 	if vise.input.just_pressed(OPEN_KEY) then
@@ -6507,4 +6517,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v116); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v120); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

@@ -1,5 +1,5 @@
 -- larp_ram_addon.luau  (VISE Luau script, game build 1.0.2.1, single-player)
--- Larp RAM Addon 0.46: more room for Larp Bot.
+-- Larp RAM Addon 0.48: more room for Larp Bot.
 --
 -- Larp Bot (tracker_hack.luau) is one script, and VISE loads a script only up
 -- to 262,144 bytes. Larp Bot is at that limit. This second script is where new
@@ -128,7 +128,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.46"
+local VERSION = "0.48"
 
 local ops: { any } = {}
 
@@ -206,7 +206,7 @@ type Bot = {
 }
 
 -- what the perks remember: which bot was asked last, what it had then, and when
-local PK = { n = 0, cpu = 0.0, t = 0.0, cap = 100 }
+local PK = { n = 0, cpu = 0.0, t = 0.0, cap = 100, sn = 0, sent = 0, st = 0.0 }
 
 -- (0.45) what the yeti and the shadow are made of and remember, and what a
 -- grown bot wears. Kept in one table: a script holds only so many locals.
@@ -398,6 +398,21 @@ local BOTS: { Bot } = {
 						rect(fx + (i - 1.5) * U * 2.6 * k, c - U * (1 + 6 * k) + (i % 2) * U * 2 * k, U * 0.7, U * 0.7, 3, 1 - k)
 					end
 					rect(fx - U * 0.2, c + 0.013, U * 0.4, U * 2.4 * (1 - k), 3, 1 - k)
+				end
+				-- (0.48) and it gets faster as it goes: streaks off its back that lengthen with
+				-- the bar, its pace called out over its head, and the bar running hot at the end
+				if a < 1 then
+					local red = rgb(196, 36, 44)
+					for i = 0, 3 do
+						local q = (t * (2 + a * 5) + i * 0.25) % 1
+						rect(b - U * (2 + q * (4 + 10 * a)), c - U * (2.0 + i * 1.5), U * (1.5 + 4 * a) * (1 - q), U * 0.35, red, 0.8 * (1 - q))
+					end
+					words(string.format("x%.1f", 1 + 0.7 * a), b + U * 1.5, c - U * 15, 0.026, YELLOW)
+					if a > 0.75 then
+						local hot = (a - 0.75) / 0.25
+						rect(barx(ar, 0), c - U * 0.5, 0.9 * ar * a, U * 0.4, YELLOW, 0.3 + 0.6 * hot)
+						rect(b + U * 8.2, c - U * 7, U * (0.6 + 2 * hot), U * 6, WHITE, 0.3 * hot)
+					end
 				end
 			elseif kind == "fmt" then
 				local segw = 0.9 * ar * SEG
@@ -4981,9 +4996,52 @@ end
 local open: Command? = nil
 local faulted: { [string]: boolean } = {}
 
+-- (0.48) The season row of ./config (Larp Bot 1.5.4 asks for this over its
+-- settings, with the row's value: 1 auto, 2 spring .. 5 winter). When the value
+-- changes, a panel on the phone says so for three seconds: the season's name in
+-- its colour, a bar, a few flecks coming down. The sky itself is the weather
+-- script's (living_weather.luau), which blends it in meanwhile.
+local SN = { v = 0, at = -9.0 }
+local SN_NAMES = { "AUTO", "SPRING", "SUMMER", "AUTUMN", "WINTER" }
+local SN_RGB = { rgb(120, 230, 255), rgb(120, 255, 150), rgb(255, 222, 60), rgb(255, 140, 50), rgb(200, 230, 255) }
+local function season_ov(t: number, ar: number, sn: number): any
+	if SN_NAMES[sn] == nil then
+		return nil
+	end
+	if SN.v ~= sn then
+		if SN.v ~= 0 then
+			SN.at = t
+		end
+		SN.v = sn
+	end
+	local q = (t - SN.at) / 3.0
+	if q < 0 or q >= 1 then
+		return nil
+	end
+	ops = {}
+	local a = math.min(1, q * 8, (1 - q) * 8)
+	local c = SN_RGB[sn]
+	local y0, wd = 0.6, ar - 0.06
+	rect(0.03, y0, wd, 0.24, 8, 0.97 * a)
+	rect(0.03, y0, wd, 0.004, c, a)
+	rect(0.03, y0 + 0.236, wd, 0.004, c, a)
+	words("season", 0.06, y0 + 0.03, 0.024, 2)
+	words(SN_NAMES[sn], 0.06, y0 + 0.07, 0.05, c)
+	rect(0.06, y0 + 0.17, wd - 0.06, 0.006, 2, 0.4 * a)
+	rect(0.06, y0 + 0.17, (wd - 0.06) * q, 0.006, c, a)
+	for i = 0, 5 do
+		local f = (q * 1.6 + i * 0.37) % 1
+		rect(0.06 + (wd - 0.08) * ((i * 0.618) % 1) + math.sin(t * 2 + i) * 0.01, y0 + 0.02 + f * 0.2, 0.008, 0.008, c, a * 0.7 * (1 - f))
+	end
+	return ops
+end
+
 -- One of the bots' calls. A fault is logged once and answered with nothing,
 -- which Larp Bot takes as "no change".
 local function bot_call(what: string, a: any, b: any, c: any, d: any, e: any, f: any, g: any): any
+	if what == "ov" and b == "sn" then
+		return season_ov(num(c, 0), num(d, 0.5), num(e, 0))
+	end
 	local bot = BOTS[a]
 	if bot == nil then
 		if what == "bot" and type(a) == "number" and a <= 0 and a >= -2 then
@@ -5028,8 +5086,11 @@ end
 local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any): any
 	if what == "perk" and type(b) == "table" then
 		PK.cap = num(b.cap, 100) -- how far the bot has grown
+		PK.sn = num(b.sn, 0) -- (0.47) ./config's season: 1 auto, 2 spring .. 5 winter
 	elseif what == "frame" and type(c) == "table" then
 		PK.cap = num(c.cap, PK.cap)
+	elseif what == "ov" and b == "sn" then
+		PK.sn = num(e, PK.sn) -- the row as it is this frame: on to the weather script at the next tick
 	end
 	if what == "rows" then
 		local rows = {}
@@ -5218,6 +5279,16 @@ local function selftest()
 						note(string.format("bot %d reformat at %d", n, i), if ok then err2 else err)
 					end
 				end
+				if n == 1 then
+					for sn = 1, 5 do
+						local ok, err = pcall(bot_call, "ov", 0, "sn", 2.0 + sn * 0.5, 0.46, sn)
+						calls += 1
+						if not ok then
+							note("season panel " .. sn, err)
+						end
+					end
+					SN.v, SN.at = 0, -9.0
+				end
 				for _, okb in ipairs({ true, false }) do
 					local ok, err = pcall(bot_call, "boot", n, 4, okb)
 					calls += 1
@@ -5257,6 +5328,19 @@ end
 -- if Larp Bot stops asking for frames while a feed is up.
 vise.on_tick(function(dt: number)
 	CC.clock += dt
+	-- (0.47) ./config's season goes on to the weather script (living_weather.luau),
+	-- if it is installed: asked for once a second until it has taken it
+	PK.st -= dt
+	if PK.sn > 0 and PK.sn ~= PK.sent and PK.st <= 0 then
+		PK.st = 1.0
+		local ex: any = vise.exports
+		if type(ex) == "table" and type(ex.has) == "function" and type(ex.call) == "function" then
+			local okh, has = pcall(ex.has, "weather.season")
+			if okh and has == true and pcall(ex.call, "weather.season", PK.sn) then
+				PK.sent = PK.sn
+			end
+		end
+	end
 	if ST.on then
 		local oks, errs = pcall(selftest)
 		if not oks then

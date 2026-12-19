@@ -17,19 +17,18 @@ a spray shop. It has grown into a small pretend operating system on the phone:
   tree, each with its own start-up trick. *(beta)* Four more come with the Larp RAM Addon: a
   red brute, a yellow flyer, a white yeti and a dark shadow.
 
-![The three bots: classic, wizard and tree](media/bots.png)
+![The seven bots: classic, wizard, tree, and the add-on's brute, flyer, yeti and shadow](media/bots7.png)
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.5.2 beta**, and the add-on on this page is **0.46**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.5.2-beta). The beta
-> passes the script checks and loads in the game. Its live camera feeds (`./cctv --connect`)
-> have been played at a handful of shops. **If you have add-on 0.45, take 0.46:** on a new
-> install 0.45 showed made-up cameras instead of a shop's own (see "Known issues"). New since
-> 0.45 and **hardly played yet**: the yeti and the shadow, five more loading-scene moves for
-> every bot, the looks of a grown bot, the camera tuning, and each add-on bot's own look in
-> the fight under `./config`. If you want
-> the tried one, take 1.2.0. Everything marked *(beta)* below is not in 1.2.0.
+> is **1.5.4 beta**, and the add-on on this page is **0.48**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.5.4-beta). The beta
+> passes the script checks and loads in the game. New since 1.5.2: on foot, hack car now has
+> your character take the phone out (seen in play and looking right), a `season` setting that
+> works with the optional weather script `living_weather.luau` (loaded in the game, hardly
+> played), and a faster-looking start-up for the brute. Still **hardly played**: the yeti and
+> the shadow, the newer loading-scene moves, and the looks of a grown bot. If you want the
+> tried one, take 1.2.0. Everything marked *(beta)* below is not in 1.2.0.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
 down and its own lock-outs. None of that touches the real phone: calls, camera, map and every
@@ -128,7 +127,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has fourteen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has fifteen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -146,6 +145,7 @@ is kept between sessions.
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
 | bot *(beta)* | **classic**, wizard, tree; with the add-on also brute, flyer, yeti, shadow | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
+| season *(beta, 1.5.4)* | **auto**, spring, summer, autumn, winter | Only with the Larp RAM Addon and the optional `living_weather.luau` installed: picks the season the weather script works to. The phone shows the change for three seconds and the season's fair sky blends in over about ten. Without those two scripts the setting does nothing. See "Optional: Living Weather". |
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
@@ -200,7 +200,7 @@ the classic one until it is back.
 
 | Bot | Looks | What it does |
 |---|---|---|
-| **brute** | Red and mean: a bristling mohawk, shoulder plates, a scar, gritted teeth, a studded belt, steam off its head. Its leaf is chewed and off to one side. | **Start-up:** it punches every block of the bar in, 40% sooner. **Reformat:** every 20 seconds it throws a wrecking ball at a sector of the loading bar: the sector breaks out, the screen cracks, 3 seconds come off. Then it throws in a juiced battery, and the clock runs three times as fast while the work crosses that sector. **Flood:** it does not swim, it punches the sea. **Perk:** it gets a fifth back of any charge of 20 or more (a brute force is 60, not 75). |
+| **brute** | Red and mean: a bristling mohawk, shoulder plates, a scar, gritted teeth, a studded belt, steam off its head. Its leaf is chewed and off to one side. | **Start-up:** it punches every block of the bar in, 40% sooner. *(0.48)* It speeds up as it goes: streaks off its back, a pace readout from x1.0 to x1.7, and the bar running hot from 75%. **Reformat:** every 20 seconds it throws a wrecking ball at a sector of the loading bar: the sector breaks out, the screen cracks, 3 seconds come off. Then it throws in a juiced battery, and the clock runs three times as fast while the work crosses that sector. **Flood:** it does not swim, it punches the sea. **Perk:** it gets a fifth back of any charge of 20 or more (a brute force is 60, not 75). |
 | **flyer** | Yellow, with beating wings, goggles, a red scarf, and its leaf for a propeller. It never lands. | **Start-up:** a tailwind, 30% sooner, or 60% one time in three. **Reformat:** every 11 seconds a gust crosses the display and takes 6 seconds off. **Flood:** it stays over the water with a rescue ring on a line. **Perk:** air-cooled, it wins a point of processor and memory back every 30 seconds the menu is up. |
 | **yeti** *(0.45, not yet played)* | White fur, horns of ice, a frosted belly, its leaf frozen stiff, snow coming down round it and its breath on the air. | **Start-up:** a cold start, 25% sooner, worn down or not. **Reformat:** the clock runs three tenths faster all the way, and every 15 seconds a cold snap takes 4 more seconds off. **Flood:** the sea freezes under it and it stands on the floe. **Perk:** cold-blooded: under half strength it wins 2 points back every 30 seconds the menu is up. |
 | **shadow** *(0.45, not yet played)* | Dark violet and hooded, with no feet: it trails off into smoke, an after-image hangs behind it, and its lit eyes are the only light on it. Its leaf is a small cold flame. | **Start-up:** one time in three it "was already inside" and the load takes 2 seconds; otherwise 20% sooner. **Reformat:** every 12 seconds it eats 5 seconds of the clock (one time in five, 9). **Flood:** it lies on the water as a shadow does. **Perk:** it works unseen: three tenths of any charge under 20 comes back. |
@@ -302,7 +302,8 @@ is cloned, so the car unlocks, counts as yours and starts without hot-wiring.
 
 - **On foot:** stand at the door of a locked car. A `HACK CAR` line with the Larp Bot icon shows
   above the game's own Clone Key and Smash Window lines. Press **D-pad left** (left arrow on a
-  keyboard).
+  keyboard). *(beta, 1.5.4)* Your character takes the phone out, the app runs a short console
+  that ends in ACCESS GRANTED, and then the car unlocks. Seen in play.
 - **In the car:** run `./autohack` from the menu.
 - *(beta)* It costs 50 processor and 50 memory each time, and runs whenever the app holds that
   much. (Up to 1.3.0 it was once per game day and blocked the tech shop that day.)
@@ -432,6 +433,27 @@ If it happens to be installed, Larp Bot notices and adds a little:
 
 Please do not ask the Leonida Exchange author for help with anything Larp Bot does.
 
+## Optional: Living Weather
+
+*(beta, 1.5.4)* `living_weather.luau` is a small separate script on this page. Larp Bot does not
+need it, and it works without Larp Bot.
+
+- It leaves the game's own weather cycle in charge. Only when the sky has been the same for a
+  long stretch of game time does it blend in a spell that fits the hour (morning mist, passing
+  cloud, an afternoon shower or thunderstorm), hold it for a few game hours and blend the
+  game's weather back. Only the game's own weather types are used, always as a slow blend.
+- It stays out of the story's way: nothing starts while another script holds the weather or a
+  cutscene plays.
+- **Seasons.** It keeps a season (spring, summer, autumn, winter) that decides which spells
+  are likely, and turns it over every seven game days. With Larp Bot and the add-on installed,
+  the `season` setting in `./config` picks one.
+- What a season does not do: trees, ground, snow and temperature are the game's and stay as
+  they are.
+- Status: it loads in the game and has run through several play sessions; the seasons are new
+  and have hardly been played.
+
+Messages go to `vise.log` with the tag `[weather]`.
+
 ## Larp RAM Addon
 
 *(beta)* VISE loads a script only up to 262,144 bytes, and Larp Bot has reached that. So new
@@ -454,6 +476,9 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Versions 0.47 and 0.48 (with Larp Bot 1.5.4): the `season` setting is passed on to the
+  optional weather script, with a three-second panel on the phone when it changes; the
+  brute's start-up shows its speed.
 - Version 0.46: only a building's own cameras are shown. 0.45 and earlier made cameras up
   for a place where none was found, and on a new install that was every place, because the
   add-on had not yet learned which of a building's fixtures are its cameras. It now knows
@@ -481,6 +506,7 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
 2. *(beta, optional)* Copy `larp_ram_addon.luau` there too. See "Larp RAM Addon".
+   *(optional)* `living_weather.luau` as well, for the weather and the `season` setting.
 3. Start the game. The scripts load once you are in the world.
 
 Messages go to `vise.log` with the tag `[tracker-hack]`. The app keeps its counters (hacks,
@@ -490,6 +516,8 @@ script storage.
 
 ## Known issues
 
+- *(beta)* New in 1.5.4 and hardly played: the `season` setting and the seasons of the weather
+  script, and the brute's new start-up. The phone-in-hand hack car was seen in play.
 - *(beta, fixed in add-on 0.46)* Add-on 0.45 and earlier, on a new install, did not use a
   shop's own cameras: it hung made-up ones ("floor", "front", "side") in the building
   instead. Seen in play at a food mart, where two such cameras were listed. 0.46 passed the
@@ -511,7 +539,7 @@ script storage.
   in more ways. See "Cameras and lights".
 - *(beta)* New in 1.5.0: the add-on's brute and flyer. Seen in play: both load, can be picked,
   and show on the menu and the phone's tile. Not yet tried: the wrecking ball and the juiced
-  battery, the flyer's gusts, both bots in the flood, and the two perks. None of the add-on's bots is in the picture at the top of this page yet.
+  battery, the flyer's gusts, both bots in the flood, and the two perks.
 - *(beta)* The server flood (1.4.0) has been played through and looked right; its newest
   opening on the real menu and the three bots' own ways into the water are a day old.
 - *(beta)* New in 1.3.1 and 1.3.2 and not yet looked over on screen: the overclock bolt, the
