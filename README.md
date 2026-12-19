@@ -127,7 +127,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has fifteen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has sixteen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -147,6 +147,7 @@ is kept between sessions.
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
 | season *(beta, 1.5.4)* | **auto**, spring, summer, autumn, winter | Only with the Larp RAM Addon and the optional `living_weather.luau` installed: picks the season the weather script works to. The phone shows the change for three seconds and the season's fair sky blends in over about ten. Without those two scripts the setting does nothing. See "Optional: Living Weather". |
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
+| language *(beta)* | **english**, pt-br | Language for menus, prompts, chats, AI answers and the RAM add-on. Terminal commands stay in English. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
 of round, three backdrops (city at night, server room, beach at sunset), and well over ten ways a
@@ -505,9 +506,21 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 ## Install
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
-2. *(beta, optional)* Copy `larp_ram_addon.luau` there too. See "Larp RAM Addon".
-   *(optional)* `living_weather.luau` as well, for the weather and the `season` setting.
-3. Start the game. The scripts load once you are in the world.
+2. Copy the files in `lib/` (`larp_lang.luau`, `larp_lang_en.luau`, `larp_lang_pt_br.luau`) into VISE's `scripts/lib` folder.
+3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
+   *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
+4. Start the game. The scripts load once you are in the world.
+
+## Translations
+
+Larp Bot and Larp RAM Addon load their strings from `scripts/lib/larp_lang.luau`, with English (`larp_lang_en.luau`) and Brazilian Portuguese (`larp_lang_pt_br.luau`) included. Switch language at any time under `./config` → `language`.
+
+To add a new language:
+
+1. Copy `lib/larp_lang_en.luau` to `lib/larp_lang_<code>.luau` and translate its values.
+2. Keep strings in plain ASCII (codes 32–126) so every glyph renders in VISE's font atlas and byte-sliced animations (cipher / typewriter).
+3. Keep `"<you> "` and `"larpbot: "` prefixes in `chats` (they are stripped to draw the bot logo) and keep format placeholders (`%s`, `%d`, `{u}`, `{a}`, `{h}`) in the same order.
+4. Register the code and display name in `CODES` and `NAMES` in `lib/larp_lang.luau`.
 
 Messages go to `vise.log` with the tag `[tracker-hack]`. The app keeps its counters (hacks,
 fails, processor and memory, tech shop services, the settings, the day of the last server
