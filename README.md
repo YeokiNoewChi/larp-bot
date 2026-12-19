@@ -21,8 +21,9 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.6.0 beta**, and the add-on on this page is **0.49**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.0-beta). The beta
+> is **1.6.1 beta**, and the add-on on this page is **0.50**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.1-beta). 1.6.1 adds the
+> admin jailbreak (see "Admin jailbreak"). The beta
 > passes the script checks and loads in the game. New since 1.5.4: six languages (English,
 > Brazilian Portuguese, Spanish, French, German, Italian; the language layer and the Portuguese
 > are by [silviohmartins](https://github.com/silviohmartins)), a first-time install page that
@@ -127,7 +128,7 @@ of the app slowing down.
 
 ![The settings screen, with the good bot and the evil bot fighting underneath](media/settings.jpg)
 
-`./config` has seventeen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
+`./config` has eighteen settings (four in 1.2.0). D-pad up / down picks one, D-pad left / right changes it, and it
 is kept between sessions.
 
 | Setting | Choices | What it does |
@@ -148,6 +149,7 @@ is kept between sessions.
 | season *(beta, 1.5.4)* | **auto**, spring, summer, autumn, winter | Only with the Larp RAM Addon and the optional `living_weather.luau` installed: picks the season the weather script works to. The phone shows the change for three seconds and the season's fair sky blends in over about ten. Without those two scripts the setting does nothing. See "Optional: Living Weather". |
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
 | language *(beta, 1.6.0)* | **english**, pt-br, espanol, francais, deutsch, italiano | Language for menus, prompts, chats, AI answers and the RAM add-on. Terminal commands stay in English. Spanish, French, German and Italian are machine translations, written without accents so every letter draws; corrections are welcome. |
+| admin *(beta, 1.6.1)* | **off**, on | The admin jailbreak: the bot counts as grown to 150%, plain waits run twice as fast, and with the Larp RAM Addon the start-up is a star system. See "Admin jailbreak". |
 | reinstall *(beta, 1.6.0)* | **-** | Back to the first-time install page with everything as new. D-pad right once asks ("sure?") and shows a warning; right again does it. It wipes the hacks counted, the tech shop services (the bot's growth), the day's processor and memory and every setting, and stops a running exchange takeover or lights-out. Moving off the row or going back cancels. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
@@ -167,7 +169,10 @@ install is done the phone's tile wears an install picture, not the bot's.
 - **The bot** stands on a stage at the top, moving about, so you choose it by its look. With
   its line picked, D-pad left / right flips through the bots.
 - **The language** is the second line of the script. The page itself changes as you flip.
-- A new install starts on the classic bot and English.
+- *(1.6.1)* **The mode** is the third line: normal, or admin jailbreak. Picking the jailbreak
+  lights a red warning, and the bot breaks out of its stage and has the run of the page.
+  This line is there when `lib/larp_install_x.luau` is installed.
+- A new install starts on the classic bot, English and normal mode.
 - Under the editor a shell **preloads** the app's files (the language packs, the pictures, the
   add-on's link); the **RUN INSTALLATION** button is locked until that is through, and blinks
   once it is picked. D-pad right or R1 presses it.
@@ -498,6 +503,7 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.50 (with Larp Bot 1.6.1): it draws the admin jailbreak's star-system start-up.
 - Version 0.49 (with Larp Bot 1.6.0): its words come from the language files, so it follows
   the `language` setting.
 - Versions 0.47 and 0.48 (with Larp Bot 1.5.4): the `season` setting is passed on to the
@@ -526,10 +532,25 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - [VISE](https://github.com/letilav0/VISE) script extender (made with version 0.6.2), with its
   `scripts/lib` folder in place (the `ui_kit` files and `ui_kit_atlas.png` ship with VISE).
 
+## Admin jailbreak
+
+*(beta, 1.6.1)* A mode for those who want the bot without its limits. Pick it on the
+first-time install page, or turn `admin` on under `./config`. It is off on a new install.
+
+- **150%.** The bot counts as grown to 150% from the start (more, once your own bot has grown
+  past that), and processor and memory are filled to that once each time the game is started.
+- **Timers twice as fast.** Every plain wait runs at double speed: the cooling and reformat
+  lock, the side tools' cooling, and defrag's pauses. Real loading is as it was.
+- **A star system for a start-up** *(needs the Larp RAM Addon 0.50)*: in place of the boot
+  log, one of ten systems (spirals, a ring galaxy, a black hole, binary suns, a nebula, a
+  pulsar and more) with one of ten loading bars, both drawn by lot, and the bot in a space
+  helmet holding on to the bar. Without the add-on the start-up is a bare four seconds.
+- `reinstall` turns it off again with everything else.
+
 ## Install
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
-2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_lang.luau` and the `larp_lang_*.luau` language files) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
+2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau` and the `larp_lang_*.luau` language files) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
 3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
    *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
 4. Start the game. The scripts load once you are in the world.
@@ -552,6 +573,8 @@ script storage.
 
 ## Known issues
 
+- *(beta)* New in 1.6.1: the admin jailbreak was played on the install page and with its star
+  system; its 150% and doubled timers are new and were not checked one by one.
 - *(beta)* New in 1.6.0: the install page was seen in play; the `reinstall` setting was not.
   Spanish, French, German and Italian have not been seen in the game: some words may run
   long for their place. Scripts other than Latin (Russian, Chinese, Japanese and so on)

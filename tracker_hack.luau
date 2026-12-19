@@ -359,7 +359,25 @@ F.GROW_TEST = 0 -- services counted on top of the real ones, to try the grown bo
 F.visits = F.stored("shop_visits") + F.GROW_TEST
 F.GROW = { { 20, 200 }, { 15, 150 }, { 10, 125 } }
 
+function F.adm_x(): number
+	return if F.set and F.set.val.adm == 2 then 2 else 1
+end
+
 function F.cap(): number
+	if F.set and F.set.val.adm == 2 then
+		local top = 150
+		for _, g in ipairs(F.GROW) do
+			if F.visits >= g[1] then
+				top = math.max(top, g[2])
+				break
+			end
+		end
+		if not F.adm_filled then
+			F.adm_filled = true
+			cpu, ram = math.max(cpu, top), math.max(ram, top)
+		end
+		return top
+	end
 	for _, g in ipairs(F.GROW) do
 		if F.visits >= g[1] then
 			return g[2]
@@ -638,6 +656,9 @@ function F.boot_start()
 	end
 	if F.oc() then
 		BOOT_SECONDS *= 0.5
+	end
+	if F.set.val.adm == 2 then
+		BOOT_SECONDS = 4.0
 	end
 	-- the wizard: one start-up in two it casts haste and the whole load is over in three and a half seconds
 	F.boot_spell = false
@@ -1632,7 +1653,7 @@ end
 function F.defrag_tick(dt: number)
 	local d = F.dfr
 	if d.done_in >= 0 then
-		d.done_in -= dt
+		d.done_in -= dt * F.adm_x()
 		if d.done_in <= 0 then
 			d.done_in = -1.0
 			screen = "home"
@@ -1641,7 +1662,7 @@ function F.defrag_tick(dt: number)
 		return
 	end
 	if d.flash > 0 then
-		d.flash -= dt
+		d.flash -= dt * F.adm_x()
 		if d.flash <= 0 then
 			if not d.good then
 				F.defrag_end(d.why)
@@ -1814,13 +1835,13 @@ end
 -- Its bot's picture over a scene.
 function F.ov(k: string, x: number, y: number, w: number, h: number, a: any, b: any, c: any)
 	local sk = F.opt("skin")
-	if sk > 3 then
+	if sk > 3 or F.set.val.adm == 2 then
 		F.ops(F.ram_call("ov", sk - 3, k, anim_t, w / h, a, b, c), x, y, h, h, 1)
 	end
 end
 
 function F.ram_info(): any
-	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn"), lang = Lang.code() }
+	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn"), adm = F.set.val.adm, lang = Lang.code() }
 end
 
 F.ROW_WORDS = { cam = { "./cctv --wipe", "loop the cameras" }, dark = { "./lights --kill", "lights out" }, lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
@@ -1900,6 +1921,7 @@ F.SET = {
 	-- on: the day's server flood is only a few lines in the admin log, not the fifteen-second scene
 	{ key = "flood", label = "server flood fix", names = { "off", "on" }, first = 1 },
 	{ key = "sn", label = "season", names = { "auto", "spring", "summer", "autumn", "winter" }, first = 1 },
+	{ key = "adm", label = "admin", names = { "off", "on" }, first = 1 },
 	{ key = "lang", label = "language", names = Lang.NAMES, first = 1 },
 	-- (v121) back to the install page as new. Never stored: right once asks, right again does it.
 	{ key = "re", label = "reinstall", names = { "-", "sure?", "reset" }, first = 1 },
@@ -2961,7 +2983,7 @@ function F.side_tick(dt: number)
 			end
 		end
 	end
-	c.cool, d.cool = math.max(0, c.cool - dt), math.max(0, d.cool - dt)
+	c.cool, d.cool = math.max(0, c.cool - dt * F.adm_x()), math.max(0, d.cool - dt * F.adm_x())
 	if c.left > 0 then
 		c.left -= dt
 		c.t -= dt
@@ -3799,7 +3821,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 	-- the log fills the display from here down to just above the bot on its bar
 	local rows = math.max(6, math.floor((F.edge[2] - h * 0.165 - ly) / step))
 	local first, letters = shown, 0
-	while first > 1 and shown - first < rows - 1 and letters + #boot_lines[first - 1] < (if F.opt("skin") >= 3 then 212 else 235) do
+	while first > 1 and shown - first < rows - 1 and letters + #boot_lines[first - 1] < (if F.opt("skin") >= 3 then 212 else 235) - (if F.set.val.adm == 2 then 999 else 0) do
 		first -= 1
 		letters += #boot_lines[first] + 2
 	end
@@ -3843,7 +3865,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 	-- the bar in twenty-four blocks, lit one by one, and the count beside the memory
 	local seg = (w - pad * 2) / 24
 	local lit = math.floor(done * 24 + 0.001)
-	for k = 1, 24 do
+	for k = 1, (if F.set.val.adm == 2 then 0 else 24) do
 		Draw.rect(x + pad + (k - 1) * seg, by, seg - 2, h * 0.012, if k <= lit then C_TERM else { 255, 255, 255, 0.1 })
 	end
 	text(string.format("%d%%", math.floor(done * 100)), x + w - pad, by + h * 0.02, size * 0.85, C_TERM, nil, "right")
@@ -3871,6 +3893,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 	end
 	local mx, my = x + pad + u + (w - pad * 2 - u * 9) * walk, by - u * 6
 	F.ov("boot", x, y, w, h, done, (mx - x) / h, (by - y) / h)
+	F.ov("boot2", x, y, w, h, done, (mx - x) / h, (by - y) / h)
 	if F.opt("skin") == 3 and #tr.plants > 0 then
 		-- the garden, behind the bot: each plant grows its stage while the bar fills
 		local sw = math.sin(anim_t * 2.4) * u * 0.5
@@ -6316,7 +6339,7 @@ vise.on_tick(function(dt: number)
 		if lock_kind == "FMT" then
 			F.fmt_boost(dt)
 		end
-		lock_left = math.max(0, lock_left - dt)
+		lock_left = math.max(0, lock_left - dt * F.adm_x())
 		if lock_left == 0 then
 			if lock_kind == "FMT" then
 				cpu, ram = F.cap(), F.cap()

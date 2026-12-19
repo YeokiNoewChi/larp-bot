@@ -131,7 +131,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.49"
+local VERSION = "0.50"
 
 local ops: { any } = {}
 
@@ -5043,9 +5043,385 @@ local function season_ov(t: number, ar: number, sn: number): any
 	return ops
 end
 
+-- The admin start-up: admin_galaxy. t the clock, ar the display's width in parts of
+-- its height, a how far the bar is, b the bot's left edge, c the bar's top.
+local AG = { g = 1, b = 1, last = 2.0 }
+local AG_NAMES = { "spiral M-01", "triple spiral", "barred spiral", "ring galaxy", "black hole", "binary suns", "home system", "nebula", "pulsar", "star cluster" }
+local AG_PAL = { -- core, near, far, cloud
+	{ rgb(255, 250, 220), rgb(150, 200, 255), rgb(70, 110, 255), rgb(60, 40, 160) },
+	{ rgb(255, 240, 255), rgb(255, 120, 220), rgb(90, 220, 255), rgb(120, 30, 120) },
+	{ rgb(255, 240, 190), rgb(255, 200, 90), rgb(255, 130, 50), rgb(120, 60, 20) },
+	{ rgb(240, 255, 250), rgb(90, 240, 210), rgb(60, 150, 255), rgb(20, 90, 100) },
+	{ rgb(255, 230, 190), rgb(255, 180, 70), rgb(255, 90, 40), rgb(90, 30, 10) },
+	{ rgb(255, 230, 150), rgb(255, 150, 90), rgb(140, 190, 255), rgb(60, 50, 120) },
+	{ rgb(255, 225, 90), rgb(200, 200, 210), rgb(120, 130, 150), rgb(30, 40, 80) },
+	{ rgb(255, 255, 255), rgb(255, 110, 170), rgb(110, 160, 255), rgb(150, 40, 110) },
+	{ rgb(220, 255, 255), rgb(120, 255, 230), rgb(170, 120, 255), rgb(30, 60, 110) },
+	{ rgb(255, 245, 220), rgb(255, 220, 160), rgb(160, 200, 255), rgb(70, 50, 30) },
+}
+local ADMIN_PLANETS = {
+	-- colour, size, what sets it apart
+	{ rgb(255, 120, 60), 0.012, "spot" },
+	{ rgb(120, 200, 255), 0.016, "moon" },
+	{ rgb(90, 255, 150), 0.014, "band" },
+	{ rgb(255, 222, 90), 0.022, "ring" },
+	{ rgb(200, 110, 255), 0.013, "cap" },
+	{ rgb(255, 90, 130), 0.018, "band" },
+	{ rgb(110, 140, 255), 0.02, "moons" },
+	{ rgb(240, 244, 250), 0.011, "shade" },
+	{ rgb(70, 220, 210), 0.024, "ring2" },
+	{ rgb(255, 170, 60), 0.015, "code" },
+}
+local function ag_dot(x: number, y: number, d: number, colour: number, alpha: number)
+	rect(x - d / 2, y - d / 2, d, d, colour, alpha)
+end
+-- where the system sits: its middle, its reach, the top and bottom of its room
+local function ag_frame(ar: number, c: number): (number, number, number, number, number)
+	local top, bot = 0.17, c - 0.115
+	return ar * 0.5, (top + bot) / 2, math.min(ar * 0.5 - 0.02, (bot - top) * 0.44), top, bot
+end
+
+local function admin_sky(t: number, ar: number, a: number, _b: number, c: number)
+	if a < AG.last - 0.2 then
+		-- a new start-up: another system and another bar than last time
+		AG.g = (AG.g + math.random(1, 9) - 1) % 10 + 1
+		AG.b = (AG.b + math.random(1, 9) - 1) % 10 + 1
+	end
+	AG.last = a
+	local g = AG.g
+	local P = AG_PAL[g]
+	local cx, cy, R, top, bot = ag_frame(ar, c)
+	local rot = t * 0.25
+	-- clouds of gas behind everything
+	for i = 0, 3 do
+		local nw = R * (0.8 + 0.3 * ((i + g) % 3))
+		rect(cx + math.cos(i * 1.9 + g) * R * 0.7 - nw / 2, cy + math.sin(i * 2.3 + g * 0.7) * (bot - top) * 0.34 - nw * 0.3, nw, nw * 0.6, P[4],
+			0.2 + 0.06 * math.sin(t * 0.7 + i))
+	end
+	-- the field: twenty stars that twinkle, two of them a 0 and a 1
+	for i = 0, 19 do
+		local sx = ar * (0.03 + ((i * 0.618 + g * 0.17) % 1) * 0.94)
+		local sy = top - 0.02 + ((i * 0.381 + g * 0.29) % 1) * (bot - top + 0.04)
+		local tw = 0.3 + 0.7 * math.abs(math.sin(t * (0.9 + (i % 5) * 0.3) + i))
+		if i == 4 or i == 13 then
+			words(if i == 4 then "0" else "1", sx, sy, 0.018, 2)
+		else
+			local d = if i % 4 == 0 then 0.006 else 0.0035
+			rect(sx, sy, d, d, if i % 3 == 0 then P[2] else WHITE, tw)
+		end
+	end
+	-- a shooting star now and then
+	local sh = (t * 0.3 + g * 0.1) % 1
+	if sh < 0.22 then
+		local q = sh / 0.22
+		for k = 0, 3 do
+			ag_dot(ar * (0.95 - q * 0.8) + k * 0.012, top + q * (bot - top) * 0.5 - k * 0.008, 0.006 - k * 0.001, WHITE, (1 - q) * (1 - k * 0.22))
+		end
+	end
+	if g <= 3 then
+		-- a spiral: arms of stars winding out of the core, turning slowly
+		local arms = if g == 2 then 3 else 2
+		local n = if arms == 2 then 34 else 24
+		local turns = if g == 3 then 0.6 else 0.85
+		for j = 0, arms - 1 do
+			for k = 0, n - 1 do
+				local f = k / (n - 1)
+				local r = R * (if g == 3 then 0.3 + 0.7 * f else 0.1 + 0.9 * f) + ((k * 7 + j * 3) % 5 - 2) * 0.004 * f
+				local ang = j * 6.2832 / arms + f * turns * 6.2832 + rot
+				ag_dot(cx + math.cos(ang) * r, cy + math.sin(ang) * r * 1.15, 0.009 - 0.005 * f, if f < 0.45 then P[2] else P[3], 1 - 0.55 * f)
+			end
+		end
+		if g == 3 then
+			for k = -6, 6 do
+				ag_dot(cx + math.cos(rot) * R * 0.05 * k, cy + math.sin(rot) * R * 0.0575 * k, 0.009, P[2], 0.9)
+			end
+		end
+		rect(cx - 0.03, cy - 0.03, 0.06, 0.06, P[1], 0.28 + 0.1 * math.sin(t * 3))
+		rect(cx - 0.015, cy - 0.015, 0.03, 0.03, P[1], 1)
+	elseif g == 4 then
+		-- a ring of young stars round an old core
+		for k = 0, 47 do
+			local ang = k * 0.1309 + rot
+			local r = R * (0.74 + 0.05 * math.sin(k * 1.7))
+			ag_dot(cx + math.cos(ang) * r, cy + math.sin(ang) * r * 1.1, 0.006 + 0.0015 * ((k * 5) % 3), if k % 3 == 0 then P[3] else P[2],
+				0.6 + 0.4 * math.abs(math.sin(t + k)))
+		end
+		for k = 0, 11 do
+			local ang = k * 0.5236 - rot * 2
+			ag_dot(cx + math.cos(ang) * R * 0.3, cy + math.sin(ang) * R * 0.33, 0.005, P[3], 0.6)
+		end
+		rect(cx - 0.026, cy - 0.026, 0.052, 0.052, P[1], 0.3)
+		rect(cx - 0.013, cy - 0.013, 0.026, 0.026, P[1], 1)
+	elseif g == 5 then
+		-- a black hole: three rings of fire on edge, the far half dimmer, light bent round the dark
+		for ring = 0, 2 do
+			local r = R * (0.45 + ring * 0.24)
+			for k = 0, 19 do
+				local ang = k * 0.31416 + t * (1.4 - ring * 0.4)
+				local yy = math.sin(ang) * r * 0.3
+				ag_dot(cx + math.cos(ang) * r, cy + yy, 0.008 - ring * 0.0015, if ring == 0 then P[1] elseif ring == 1 then P[2] else P[3], if yy < 0 then 0.5 else 1)
+			end
+		end
+		for k = 0, 15 do
+			ag_dot(cx + math.cos(k * 0.3927) * R * 0.28, cy + math.sin(k * 0.3927) * R * 0.28, 0.005, P[2], 0.5 + 0.4 * math.sin(t * 3 + k))
+		end
+		rect(cx - R * 0.2, cy - R * 0.2, R * 0.4, R * 0.4, 8, 1)
+	elseif g == 6 then
+		-- two suns going round each other, gas passing between them, a far ring of dust
+		local ca, sa = math.cos(t * 0.8), math.sin(t * 0.8)
+		for sgn = -1, 1, 2 do
+			local sx, sy = cx + ca * R * 0.32 * sgn, cy + sa * R * 0.32 * sgn
+			local col = if sgn < 0 then P[2] else P[3]
+			rect(sx - 0.03, sy - 0.03, 0.06, 0.06, col, 0.25)
+			rect(sx - 0.018, sy - 0.018, 0.036, 0.036, col, 1)
+			rect(sx - 0.009, sy - 0.009, 0.018, 0.018, WHITE, 1)
+			for k = 0, 7 do
+				local ang = k * 0.7854 + t * 2 * sgn
+				ag_dot(sx + math.cos(ang) * 0.042, sy + math.sin(ang) * 0.042, 0.004, col, 0.7)
+			end
+		end
+		for k = 0, 9 do
+			local f = k / 9 * 2 - 1
+			local bend = math.sin(f * 3.1416) * 0.02
+			ag_dot(cx + ca * R * 0.3 * f - sa * bend, cy + sa * R * 0.3 * f + ca * bend, 0.004, WHITE, 0.5)
+		end
+		for k = 0, 31 do
+			local ang = k * 0.19635 - rot
+			ag_dot(cx + math.cos(ang) * R * 0.97, cy + math.sin(ang) * R * 1.12, 0.004, P[3], 0.45)
+		end
+	elseif g == 7 then
+		-- a home system: a sun and the paths of its planets, dotted
+		for o = 1, 5 do
+			local r = R * (0.2 + 0.8 * (o * 2) / 10)
+			for k = 0, 15 do
+				local ang = k * 0.3927 + rot * 0.3 * o
+				ag_dot(cx + math.cos(ang) * r, cy + math.sin(ang) * r * 1.15, 0.003, P[3], 0.55)
+			end
+		end
+		rect(cx - 0.034, cy - 0.034, 0.068, 0.068, P[1], 0.22 + 0.1 * math.sin(t * 2))
+		rect(cx - 0.02, cy - 0.02, 0.04, 0.04, P[1], 1)
+		rect(cx - 0.008, cy - 0.012, 0.016, 0.024, WHITE, 0.8)
+	elseif g == 8 then
+		-- a nebula: banks of lit gas, new stars sparking inside them
+		for k = 0, 9 do
+			local nw = R * (0.5 + 0.12 * (k % 4))
+			rect(cx + math.cos(k * 2.1) * R * 0.45 - nw / 2, cy + math.sin(k * 1.3) * R * 0.75 - nw * 0.4, nw, nw * 0.8,
+				if k % 3 == 0 then P[2] elseif k % 3 == 1 then P[3] else P[4], 0.16 + 0.07 * math.sin(t * 0.9 + k))
+		end
+		for k = 0, 35 do
+			local ang, r = k * 2.4, R * 0.85 * math.sqrt((k * 0.618) % 1)
+			ag_dot(cx + math.cos(ang) * r * 0.8, cy + math.sin(ang) * r * 1.2, 0.004 + 0.003 * (k % 3), if k % 5 == 0 then P[1] else WHITE,
+				0.25 + 0.75 * math.abs(math.sin(t * (1 + k % 4) + k)))
+		end
+	elseif g == 9 then
+		-- a pulsar: two beams sweeping round, rings going out from it
+		for sgn = -1, 1, 2 do
+			for k = 1, 14 do
+				local r = R * k / 14
+				ag_dot(cx + math.cos(t * 2.2) * r * sgn, cy + math.sin(t * 2.2) * r * sgn * 1.15, 0.009 - 0.0004 * k, P[2], 1 - k / 18)
+			end
+		end
+		for ring = 0, 2 do
+			local q = (t * 0.4 + ring / 3) % 1
+			for k = 0, 15 do
+				ag_dot(cx + math.cos(k * 0.3927) * R * q, cy + math.sin(k * 0.3927) * R * q * 1.15, 0.004, P[3], 0.8 * (1 - q))
+			end
+		end
+		rect(cx - 0.014, cy - 0.014, 0.028, 0.028, P[1], 0.5 + 0.5 * math.abs(math.sin(t * 9)))
+		rect(cx - 0.007, cy - 0.007, 0.014, 0.014, WHITE, 1)
+	else
+		-- a cluster: sixty old stars thick in the middle, three comets crossing
+		for k = 0, 59 do
+			local ang = k * 2.4 + rot * 0.4
+			local f = (k * 0.618) % 1
+			local r = R * 0.9 * f ^ 1.6
+			ag_dot(cx + math.cos(ang) * r, cy + math.sin(ang) * r * 1.15, 0.007 - 0.004 * f, if k % 4 == 0 then P[3] else P[2],
+				0.45 + 0.55 * math.abs(math.sin(t * 1.3 + k)))
+		end
+		for k = 0, 2 do
+			local q = (t * 0.16 + k / 3) % 1
+			local hx, hy = ar * (1.05 - q * 1.1), top + (bot - top) * (0.15 + 0.3 * k) + q * 0.06
+			for m = 0, 4 do
+				ag_dot(hx + m * 0.014, hy - m * 0.004, 0.008 - m * 0.0013, if m == 0 then WHITE else P[3], 1 - m * 0.2)
+			end
+		end
+	end
+end
+
+local function admin_fore(t: number, ar: number, a: number, b: number, c: number)
+	local g, v = AG.g, AG.b
+	local cx, cy, R, top = ag_frame(ar, c)
+	local dark = rgb(6, 10, 22)
+	local cyan = rgb(120, 230, 255)
+	local grey = rgb(150, 160, 175)
+	local pulse = 0.5 + 0.5 * math.sin(t * 3)
+	-- ten planets, each on its own path round the middle, the near ones quicker
+	for i, pl in ipairs(ADMIN_PLANETS) do
+		local r = R * (0.2 + 0.8 * i / 10)
+		local ang = t * (1.5 / (0.6 + i * 0.35)) + i * 2.4
+		local s = pl[2]
+		local px, py = cx + math.cos(ang) * r - s / 2, cy + math.sin(ang) * r * 1.15 - s / 2
+		local kind = pl[3]
+		if kind == "ring" or kind == "ring2" then
+			rect(px - s * 0.45, py + s * 0.42, s * 1.9, s * 0.16, if kind == "ring" then WHITE else cyan, 0.85)
+		end
+		rect(px, py, s, s, pl[1], 1)
+		if kind == "spot" then
+			rect(px + s * 0.5, py + s * 0.25, s * 0.35, s * 0.35, dark, 0.7)
+		elseif kind == "moon" then
+			rect(px + s * 1.3 + math.sin(t * 4) * s * 0.3, py - s * 0.3, s * 0.3, s * 0.3, WHITE, 0.9)
+		elseif kind == "band" then
+			rect(px, py + s * 0.4, s, s * 0.22, dark, 0.45)
+		elseif kind == "cap" then
+			rect(px + s * 0.2, py, s * 0.6, s * 0.25, WHITE, 0.9)
+		elseif kind == "moons" then
+			rect(px - s * 0.5, py + s * 0.1, s * 0.22, s * 0.22, WHITE, 0.9)
+			rect(px + s * 1.25, py + s * 0.7, s * 0.22, s * 0.22, cyan, 0.9)
+		elseif kind == "shade" then
+			rect(px + s * 0.55, py, s * 0.45, s, dark, 0.6)
+		elseif kind == "code" then
+			words("#", px + s * 0.2, py - s * 0.1, s * 1.1, 5)
+		end
+	end
+	words(AG_NAMES[g], ar * 0.05, top - 0.035, 0.02, 6)
+	-- the loading bar, one of ten
+	local x0, len = barx(ar, 0), 0.9 * ar
+	local hx = x0 + len * a
+	if v == 1 then
+		for k = 0, 11 do
+			local on = (k + 0.5) / 12 <= a
+			rect(x0 + len * k / 12, c, len / 12 - 0.004, 0.012, if on then cyan else WHITE, if on then 1 else 0.12)
+		end
+	elseif v == 2 then
+		rect(x0, c + 0.004, len, 0.004, WHITE, 0.15)
+		rect(x0, c + 0.002, len * a, 0.008, cyan, 1)
+		rect(hx - 0.02, c - 0.008, 0.04, 0.028, cyan, 0.25)
+		rect(hx - 0.01, c - 0.003, 0.02, 0.018, WHITE, 0.6 + 0.4 * pulse)
+	elseif v == 3 then
+		for k = 0, 15 do
+			local on = k / 15 <= a
+			ag_dot(x0 + len * k / 15, c + 0.006 + math.sin(t * 3 + k * 0.6) * 0.004, if on then 0.011 else 0.006, if on then YELLOW else WHITE, if on then 1 else 0.25)
+		end
+	elseif v == 4 then
+		local red = rgb(255, 60, 60)
+		local fl = 0.6 + 0.4 * math.abs(math.sin(t * 23))
+		rect(x0, c + 0.005, len, 0.003, WHITE, 0.25)
+		rect(x0, c + 0.004, len * a, 0.005, rgb(255, 150, 50), 0.9)
+		rect(hx - 0.004 - 0.022 * fl, c + 0.001, 0.022 * fl, 0.01, YELLOW, 0.9)
+		rect(hx - 0.004, c - 0.004, 0.026, 0.02, WHITE, 1)
+		rect(hx + 0.022, c + 0.001, 0.01, 0.01, red, 1)
+		rect(hx - 0.01, c - 0.008, 0.008, 0.008, red, 1)
+		rect(hx - 0.01, c + 0.012, 0.008, 0.008, red, 1)
+	elseif v == 5 then
+		rect(x0, c, len, 0.012, WHITE, 0.1)
+		rect(x0, c, len * a, 0.012, rgb(90, 60, 255), 0.9)
+		for k = 0, 5 do
+			local q = (t * 1.5 + k / 6) % 1
+			rect(x0 + len * a * q, c + 0.002 + (k % 3) * 0.003, len * a * 0.12, 0.002, WHITE, 0.9 * (1 - q))
+		end
+	elseif v == 6 then
+		for k = 0, 8 do
+			local on = k / 8 <= a
+			if k > 0 and on then
+				rect(x0 + len * (k - 1) / 8, c + 0.005, len / 8, 0.002, cyan, 0.6)
+			end
+			ag_dot(x0 + len * k / 8, c + 0.006 + (if k % 2 == 0 then -0.006 else 0.006), if on then 0.012 else 0.006, if on then WHITE else cyan, if on then 1 else 0.3)
+		end
+	elseif v == 7 then
+		for k = 0, 19 do
+			local on = k / 19 <= a
+			ag_dot(x0 + len * k / 19, c + 0.006 + math.sin(k * 0.7 + t * 4) * 0.008, 0.007, if on then rgb(90, 255, 150) else WHITE, if on then 1 else 0.2)
+		end
+	elseif v == 8 then
+		for k = 0, 15 do
+			local on = k / 15 <= a
+			words(if (k * 7 + (if on then 0 else math.floor(t * 4))) % 3 == 0 then "1" else "0", x0 + len * k / 16, c - 0.006, 0.022, if on then 1 else 2)
+		end
+	elseif v == 9 then
+		for k = 1, 10 do
+			local on = (k - 0.5) / 10 <= a
+			rect(x0 + len * (k - 0.5) / 10 - 0.007, c, 0.014, 0.014, if on then ADMIN_PLANETS[k][1] else WHITE, if on then 1 else 0.15)
+		end
+	else
+		local tl = math.min(len * a, 0.16)
+		rect(x0, c + 0.005, len, 0.002, WHITE, 0.2)
+		for k = 1, 8 do
+			rect(hx - tl * k / 8, c + 0.006 - 0.006 * (1 - k / 8), tl / 8, 0.012 * (1 - k / 8) + 0.002, cyan, 1 - k / 9)
+		end
+		rect(hx - 0.008, c - 0.002, 0.016, 0.016, WHITE, 1)
+	end
+	-- it floats: a thruster under each end, dust going by under it
+	for k = 0, 1 do
+		local fx = x0 + (len - U * 1.6) * k
+		local fl = 0.6 + 0.4 * math.abs(math.sin(t * 19 + k * 2))
+		rect(fx, c + 0.022, U * 1.6, U * 0.8, grey, 1)
+		rect(fx + U * 0.3, c + 0.022 + U * 0.8, U * 1.0, U * 2.2 * fl, rgb(255, 150, 50), 0.9)
+		rect(fx + U * 0.55, c + 0.022 + U * 0.8, U * 0.5, U * 1.2 * fl, YELLOW, 1)
+	end
+	for i = 0, 2 do
+		local q = (t * 0.22 + i / 3) % 1
+		rect(ar * (1 - q), c + 0.055 + i * 0.012, U * (0.5 + i * 0.3), U * 0.25, WHITE, 0.5 * math.sin(q * math.pi))
+	end
+	-- the bot's helmet (the bot itself is Larp Bot's own, drawn after this): a bubble of glass,
+	-- a collar, a light on top, an air pack on its back with a line to the bar, two gloves on the bar
+	local ht, left = c - U * 10.4, b - U * 1.5
+	rect(left + U * 0.4, ht + U * 0.4, U * 9.2, U * 8.9, cyan, 0.1)
+	rect(left + U * 0.8, ht, U * 8.4, U * 0.5, WHITE, 0.95)
+	rect(left, ht + U * 0.8, U * 0.5, U * 8.1, WHITE, 0.95)
+	rect(left + U * 9.5, ht + U * 0.8, U * 0.5, U * 8.1, WHITE, 0.95)
+	rect(left + U * 0.3, ht + U * 0.3, U * 0.6, U * 0.6, WHITE, 0.95)
+	rect(left + U * 9.1, ht + U * 0.3, U * 0.6, U * 0.6, WHITE, 0.95)
+	rect(left - U * 0.3, c - U * 1.5, U * 10.6, U * 0.7, grey, 1)
+	rect(left + U * 7.6, ht + U * 1.2, U * 0.9, U * 2.2, WHITE, 0.55)
+	rect(left + U * 4.8, ht - U * 1.5, U * 0.4, U * 1.5, grey, 1)
+	rect(left + U * 4.5, ht - U * 2.2, U * 1.0, U * 0.8, if math.floor(t * 3) % 2 == 0 then rgb(255, 60, 60) else rgb(90, 20, 20), 1)
+	rect(left - U * 1.7, c - U * 6.4, U * 1.5, U * 4.0, grey, 1)
+	rect(left - U * 1.2, c - U * 2.4, U * 0.3, U * 2.4, cyan, 0.8)
+	rect(b + U * 0.2, c - U * 0.7, U * 1.3, U * 1.1, WHITE, 1)
+	rect(b + U * 5.5, c - U * 0.7, U * 1.3, U * 1.1, WHITE, 1)
+end
+
+local function admin_galaxy(layer: any, t: number, ar: number, a: number, b: number, c: number)
+	if layer == "boot" then
+		admin_sky(t, ar, a, b, c)
+	else
+		admin_fore(t, ar, a, b, c)
+	end
+end
+
+do -- every system and every bar drawn off screen once at load: a fault, or the most pieces, goes to the log
+	local most, bad = 0, nil :: string?
+	for i = 1, 10 do
+		for _, layer in ipairs({ "boot", "boot2" }) do
+			for _, at in ipairs({ 0.05, 0.5, 0.95 }) do
+				AG.g, AG.b, AG.last = i, i, 0.0
+				ops = {}
+				local okg, errg = pcall(admin_galaxy, layer, 2.0 + i, 0.46, at, 0.2, 0.86)
+				if not okg and bad == nil then
+					bad = string.format("%d %s: %s", i, layer, tostring(errg))
+				end
+				most = math.max(most, #ops // 7)
+			end
+		end
+	end
+	ops = {}
+	AG.last = 2.0
+	vise.log(TAG .. "admin galaxy check: " .. (if bad ~= nil then "FAULT " .. bad else string.format("10 systems, 10 bars, %d pieces at most in an answer", most)))
+end
+
 -- One of the bots' calls. A fault is logged once and answered with nothing,
 -- which Larp Bot takes as "no change".
 local function bot_call(what: string, a: any, b: any, c: any, d: any, e: any, f: any, g: any): any
+	if what == "ov" and (b == "boot" or b == "boot2") then
+		local pk: any = PK
+		if pk.adm == 2 then
+			ops = {}
+			admin_galaxy(b, num(c, 0), num(d, 0.5), num(e, 0), num(f, 0), num(g, 0))
+			return ops
+		elseif b == "boot2" then
+			return nil
+		end
+	end
 	if what == "ov" and b == "sn" then
 		return season_ov(num(c, 0), num(d, 0.5), num(e, 0))
 	end
@@ -5098,6 +5474,8 @@ local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, 
 	if what == "perk" and type(b) == "table" then
 		PK.cap = num(b.cap, 100) -- how far the bot has grown
 		PK.sn = num(b.sn, 0) -- (0.47) ./config's season: 1 auto, 2 spring .. 5 winter
+		local pk: any = PK
+		pk.adm = b.adm -- the admin row of ./config
 		if type(b.lang) == "string" and b.lang ~= Lang.code() then
 			Lang.set(b.lang)
 		end
