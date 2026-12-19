@@ -124,6 +124,9 @@
 -- Two limits to keep in mind: 146 pieces fit in one answer (1,024 values), and
 -- Larp Bot's frame holds about 360 drawn pieces where every letter is one.
 
+local Lang = require("larp_lang")
+local T = Lang.t
+
 local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
@@ -349,7 +352,7 @@ local BOTS: { Bot } = {
 			end
 			-- (a start-up already at two seconds or less is left alone)
 			local n = math.min(secs, math.max(2, secs * 0.6))
-			return n, if n < secs then string.format("brute: punching the loader along  -%d%%", math.floor((1 - n / secs) * 100 + 0.5)) else nil
+			return n, if n < secs then T("ram_brute_boot", math.floor((1 - n / secs) * 100 + 0.5)) else nil
 		end,
 		fmt = function(dt, left, total)
 			local s = BR
@@ -375,13 +378,13 @@ local BOTS: { Bot } = {
 					s.phase, s.pt = 2, 0.0
 					s.n += 1
 					cut += 3
-					line = string.format("brute: smashed sector %02X  -3s", math.floor(s.p0 * 255))
+					line = T("ram_brute_smash", math.floor(s.p0 * 255))
 				elseif s.phase == 2 and s.pt >= 1.4 then
 					s.phase, s.pt = 3, 0.0
 				elseif s.phase == 3 and s.pt >= 1.2 then
 					s.phase, s.t = 0, 0.0
 					table.insert(s.juiced, s.p0)
-					line = "brute: juiced battery in  x3 there"
+					line = T("ram_brute_batt")
 				end
 			end
 			return cut, line
@@ -466,7 +469,7 @@ local BOTS: { Bot } = {
 						rect(tx + (i - 3) * U * 5 * q, c - U * (16 + (i * 7 % 5) * 3) * q + U * 38 * q * q, U * 1.1, U * 0.9, 1, 1 - q)
 					end
 					if q < 0.55 then
-						words("SMASH -3s", if tx > ar * 0.55 then tx - U * 4 else tx + U * 4, c - U * (9 + q * 8), 0.034, 4, tx > ar * 0.55)
+						words(T("ram_brute_smash_word"), if tx > ar * 0.55 then tx - U * 4 else tx + U * 4, c - U * (9 + q * 8), 0.034, 4, tx > ar * 0.55)
 					end
 				else
 					-- the battery, turning over in the air, then in: a flash
@@ -483,7 +486,7 @@ local BOTS: { Bot } = {
 						local k = (s.pt - 0.8) / 0.4
 						rect(sx, c - 0.004, segw, 0.02, JUICE, 1)
 						rect(sx - U * 2 * k, c - U * (1 + 5 * k), segw + U * 4 * k, U * (2 + 10 * k), YELLOW, 0.7 * (1 - k))
-						words("juiced", if tx > ar * 0.55 then tx - U * 4 else tx + U * 4, c - U * 10, 0.03, YELLOW, tx > ar * 0.55)
+						words(T("ram_brute_juiced"), if tx > ar * 0.55 then tx - U * 4 else tx + U * 4, c - U * 10, 0.03, YELLOW, tx > ar * 0.55)
 					end
 				end
 			elseif kind == "flood" then
@@ -588,7 +591,7 @@ local BOTS: { Bot } = {
 			if n >= secs then
 				return secs, nil
 			end
-			return n, string.format("flyer: %s  -%d%%", if jet then "caught the jet stream" else "tailwind", math.floor((1 - n / secs) * 100 + 0.5))
+			return n, T("ram_flyer_boot", if jet then T("ram_flyer_jet") else T("ram_flyer_tail"), math.floor((1 - n / secs) * 100 + 0.5))
 		end,
 		fmt = function(dt, left, _total)
 			local s = FL
@@ -603,7 +606,7 @@ local BOTS: { Bot } = {
 			s.t += dt
 			if s.t >= 11 and left > 20 then
 				s.t, s.gust = 0.0, 1.6
-				return 0, string.format("flyer: tailwind %d kt  -6s", math.random(28, 55))
+				return 0, T("ram_flyer_fmt", math.random(28, 55))
 			end
 			return 0, nil
 		end,
@@ -711,7 +714,7 @@ local BOTS: { Bot } = {
 		-- a cold start is where it lives: a quarter off, worn down or not
 		boot = function(secs, _ok)
 			local n = math.min(secs, math.max(2, secs * 0.75))
-			return n, if n < secs then string.format("yeti: cold start  -%d%%", math.floor((1 - n / secs) * 100 + 0.5)) else nil
+			return n, if n < secs then T("ram_yeti_boot", math.floor((1 - n / secs) * 100 + 0.5)) else nil
 		end,
 		-- a reformat is a cooling job, and it is cold: the clock runs three tenths
 		-- faster all the way, and every fifteen seconds a cold snap takes four more off
@@ -729,7 +732,7 @@ local BOTS: { Bot } = {
 				s.t += dt
 				if s.t >= 15 and left > 20 then
 					s.t, s.snap = 0.0, 1.6
-					line = string.format("yeti: cold snap -%d C  -4s", math.random(30, 60))
+					line = T("ram_yeti_fmt", math.random(30, 60))
 				end
 			end
 			return cut, line
@@ -838,7 +841,7 @@ local BOTS: { Bot } = {
 			if n >= secs then
 				return secs, nil
 			end
-			return n, string.format("shadow: %s  -%d%%", if inside then "was already inside" else "slipped past a check", math.floor((1 - n / secs) * 100 + 0.5))
+			return n, T("ram_shadow_boot", if inside then T("ram_shadow_inside") else T("ram_shadow_slipped"), math.floor((1 - n / secs) * 100 + 0.5))
 		end,
 		-- every twelve seconds of a reformat it eats five seconds of the clock (one time in five, nine)
 		fmt = function(dt, left, _total)
@@ -855,7 +858,7 @@ local BOTS: { Bot } = {
 			if s.t >= 12 and left > 20 then
 				s.t, s.eat = 0.0, 1.2
 				s.per = if math.random() < 0.2 then 9 else 5
-				return 0, string.format("shadow: %s  -%ds", if s.per > 5 then "swallowed a sector" else "ate the clock", s.per)
+				return 0, T("ram_shadow_fmt", if s.per > 5 then T("ram_shadow_swallow") else T("ram_shadow_ate"), s.per)
 			end
 			return 0, nil
 		end,
@@ -1510,7 +1513,8 @@ local function name_cams()
 			out = ray(k[1], k[2], k[3] + 0.3, k[1], k[2], k[3] + 9, NO_HANDLE) == nil and c.till == nil and c.safe == nil
 		end
 		if out then
-			c.label = "EXTERIOR " .. WAYS[math.floor((math.deg(c.yaw) % 360) / 45 + 0.5) % 8 + 1]
+			local ways = Lang.tbl("cctv_ways") or WAYS
+			c.label = T("cctv_ext", ways[math.floor((math.deg(c.yaw) % 360) / 45 + 0.5) % 8 + 1])
 		else
 			local id: number = if c.room ~= nil and c.room ~= 0 then c.room else -(#CC.cams + _G_ROOM())
 			rooms[id] = rooms[id] or {}
@@ -1518,26 +1522,27 @@ local function name_cams()
 		end
 	end
 	for id, list in pairs(rooms) do
-		local label = "BACK ROOM"
+		local label = T("cctv_back_room")
+		local is_floor = false
 		local till, safe = false, false
 		for _, c in ipairs(list) do
 			till, safe = till or c.till ~= nil, safe or c.safe ~= nil
 		end
 		if till then
-			label = "SHOP FLOOR"
+			label, is_floor = T("cctv_shop_floor"), true
 		elseif safe then
-			label = "OFFICE"
+			label = T("cctv_office")
 		end
 		if id > 0 then
 			for _, w in ipairs(ROOM_WORDS) do
 				if vise.joaat(w) == id then
-					label = string.upper(w)
+					label, is_floor = string.upper(w), false
 					say("room " .. id .. " is the game's own word '" .. w .. "'")
 				end
 			end
 		end
 		for _, c in ipairs(list) do
-			c.label = if label == "SHOP FLOOR" and c.till ~= nil and c.till < 3 then "COUNTER" else label
+			c.label = if is_floor and c.till ~= nil and c.till < 3 then T("cctv_counter") else label
 		end
 		say(string.format("room %d: %d camera(s), called %s", id, #list, label))
 	end
@@ -1579,7 +1584,7 @@ local function save_aim()
 		table.remove(CC.aims, 1)
 	end
 	pcall(vise.storage.set, "cctv_aims", CC.aims)
-	CC.flash, CC.ft = "AIM SAVED FOR THIS CAMERA", 2.5
+	CC.flash, CC.ft = T("cctv_aim_saved"), 2.5
 	evidence(c, "saved aim")
 	say(string.format("aim saved for camera %d ('%s', key %.1f %.1f %.1f): %.0f deg, down %.0f; %d aim(s) kept", CC.ci, c.name, k[1], k[2], k[3], math.deg(c.yaw), -math.deg(c.pitch), #CC.aims))
 end
@@ -1600,7 +1605,7 @@ local function plan_raw(place: any, ped: any)
 			end
 		end
 		if not twice and (g[1] - sx) ^ 2 + (g[2] - sy) ^ 2 < 70 * 70 and #CC.cams < 8 then
-			add_cam("tagged", g[1], g[2], g[3], g[1] + g[4] * 6, g[2] + g[5] * 6, g[3] - 2.4, 0.55)
+			add_cam(T("cctv_tagged_cam"), g[1], g[2], g[3], g[1] + g[4] * 6, g[2] + g[5] * 6, g[3] - 2.4, 0.55)
 		end
 	end
 	-- the site's own fixtures: learn which kind is the cameras, then use that kind
@@ -1663,10 +1668,10 @@ local function plan_raw(place: any, ped: any)
 						end
 						if td < 3.6 then
 							local ux, uy = (tx - f.x) / td, (ty - f.y) / td
-							add_cam("camera", f.x + ux * 0.15, f.y + uy * 0.15, f.z - 0.3, tx, ty, tz, 0.3)
+							add_cam(T("cctv_cam_generic"), f.x + ux * 0.15, f.y + uy * 0.15, f.z - 0.3, tx, ty, tz, 0.3)
 							say("    so it watches that")
 						else
-							say("    " .. hang("camera", f.x, f.y, f.z, ped, nil))
+							say("    " .. hang(T("cctv_cam_generic"), f.x, f.y, f.z, ped, nil))
 						end
 						mine = CC.cams[#CC.cams]
 					end
@@ -1815,6 +1820,7 @@ local function scan()
 		return
 	end
 	local found: { any } = {}
+	local ck = Lang.tbl("cctv_kinds")
 	for _, k in ipairs(KINDS) do
 		local okl, loc = call("MISC::_FIND_CLOSEST_LOCATION_OF_TYPE", "v3,f32,u32->u32", px, py, pz, 150.0, vise.joaat(k[1]))
 		if okl and type(loc) == "number" and loc ~= 0 then
@@ -1822,7 +1828,7 @@ local function scan()
 			if okb and type(bx) == "number" and type(by) == "number" and type(bz) == "number" and not (bx == 0 and by == 0) then
 				local d = math.sqrt((bx - px) ^ 2 + (by - py) ^ 2 + (bz - pz) ^ 2)
 				if d <= 170 then
-					table.insert(found, { name = k[2], kind = k[1], x = bx, y = by, z = bz, d = d, loc = loc })
+					table.insert(found, { name = (ck and ck[k[1]]) or k[2], kind = k[1], x = bx, y = by, z = bz, d = d, loc = loc })
 				end
 			end
 		end
@@ -1858,7 +1864,7 @@ local function scan()
 				if n > 0 then
 					cx, cy, cz = cx / n, cy / n, cz / n - 1.5
 					local d = math.sqrt((cx - px) ^ 2 + (cy - py) ^ 2 + (cz - pz) ^ 2)
-					local e: any = { name = "unlisted building", kind = "loaded site", x = cx, y = cy, z = cz, d = d, site = id }
+					local e: any = { name = T("cctv_unlisted"), kind = "loaded site", x = cx, y = cy, z = cz, d = d, site = id }
 					-- (a kind word the game does not know makes this call give the nearest location of any kind)
 					local okl, loc = call("MISC::_FIND_CLOSEST_LOCATION_OF_TYPE", "v3,f32,u32->u32", cx, cy, cz, 40.0, vise.joaat("larp_any_kind"))
 					if okl and type(loc) == "number" and loc ~= 0 then
@@ -1891,7 +1897,7 @@ local function scan()
 	if okw and (act == true or act == 1) then
 		local okc, wx, wy, wz = call("MAP::_GET_WAYPOINT_COORDS", "->v3")
 		if okc and type(wx) == "number" and type(wy) == "number" and type(wz) == "number" and not (wx == 0 and wy == 0) then
-			local e: any = { name = "map marker", kind = "map marker", x = wx, y = wy, z = if wz == 0 then pz else wz, d = 0.0, map = true }
+			local e: any = { name = T("cctv_map_marker"), kind = "map marker", x = wx, y = wy, z = if wz == 0 then pz else wz, d = 0.0, map = true }
 			for _, tz in ipairs({ wz, pz, 10.0 }) do
 				local okl, loc = call("MISC::_FIND_CLOSEST_LOCATION_OF_TYPE", "v3,f32,u32->u32", wx, wy, tz, 80.0, vise.joaat("larp_any_kind"))
 				if e.loc == nil and okl and type(loc) == "number" and loc ~= 0 then
@@ -1909,7 +1915,7 @@ local function scan()
 		end
 	end
 	-- the spot the player stands on reaches a building the game has no kind for above
-	table.insert(found, { name = "building near me", x = px, y = py, z = pz, d = 0.001, here = true })
+	table.insert(found, { name = T("cctv_near_me"), x = px, y = py, z = pz, d = 0.001, here = true })
 	table.sort(found, function(a: any, b: any): boolean
 		-- (the map marker first: it is what the player asked for)
 		return (if a.here then 1e9 elseif a.map then -1 else a.d) < (if b.here then 1e9 elseif b.map then -1 else b.d)
@@ -1934,14 +1940,14 @@ local function scan()
 					keep = true
 				end
 			end
-			p.name = "tagged cameras near me"
+			p.name = T("cctv_tagged_near")
 		elseif p.loc ~= nil then
 			-- Its building is not loaded (too far), or has no cameras. If the game
 			-- has a name for it, it is offered as "far": choosing it loads that
 			-- spot first (the "wake" stage), and it is used only if its own
 			-- cameras then come up.
 			keep = false
-			local far = name_probe(p.loc, "location") or (if p.map then "map marker" else nil)
+			local far = name_probe(p.loc, "location") or (if p.map then T("cctv_map_marker") else nil)
 			if far ~= nil then
 				keep = true
 				for _, q in ipairs(CC.places) do
@@ -2257,7 +2263,7 @@ local function tune_tick(dt: number): boolean
 			break
 		end
 	end
-	CC.tsub = string.format("TUNING CAM %02d/%02d", CC.tu, #CC.cams)
+	CC.tsub = T("cctv_tuning_sub", CC.tu, #CC.cams)
 	local o = ROOM_TRY[c.rs + 1]
 	local x, y, z = c.x - math.sin(o[3]) * o[1], c.y + math.cos(o[3]) * o[1], c.z + o[2]
 	call("CAMERA::SET_CAM_COORD", "i32,v3,b->", cam, x, y, z, false)
@@ -2418,7 +2424,7 @@ local function view_tick(dt: number)
 	local okm, mm = call("CLOCK::GET_CLOCK_MINUTES", "->i32")
 	CC.hud = string.format("CAM %02d/%02d  %s  -  %s", CC.ci, #CC.cams, string.upper(c.name), string.upper(CC.place.name))
 	CC.sub = string.format("%02d:%02d   PAN %+04.0f   %s%s", if okh and type(hh) == "number" then hh else 0, if okm and type(mm) == "number" then mm else 0,
-		math.deg(yaw - c.yaw), if CC.zoom then "ZOOM x2  " else "", if CC.nv then "NIGHT" else "")
+		math.deg(yaw - c.yaw), if CC.zoom then T("cctv_zoom") else "", if CC.nv then T("cctv_night") else "")
 end
 
 local function cctv_pick(info: any): any
@@ -2426,7 +2432,7 @@ local function cctv_pick(info: any): any
 		view_stop("picked again")
 	end
 	if math.min(num(info.cpu, 0), num(info.ram, 0)) < 15 then
-		return "cctv: needs 15 cpu and ram"
+		return T("cctv_needs_power")
 	end
 	scan()
 	CC.stage, CC.t, CC.sel = "scan", 0.0, 1
@@ -3688,20 +3694,20 @@ local function wake_draw(pl: any, limit: number)
 	-- (0.45: every bot reaches in its own words, with its own aerial and its own waves)
 	words(NB.reach[skin], 0.05, 0.07, 0.026, 1)
 	local log = {
-		{ 0.0, string.format("> route %dm %s", math.floor(pl.d), if pl.map then "via map pin" else "direct"), "ok" },
+		{ 0.0, T("cctv_route_line", math.floor(pl.d), if pl.map then T("cctv_via_pin") else T("cctv_direct")), "ok" },
 		{ 0.5, string.format("> stream.focus %d %d", math.floor(pl.x), math.floor(pl.y)), "ok" },
 		{ 1.0, "> hd.area 80m", "ok" },
 		{ 1.5, "> scene.load", if CC.wl then "ok" else spin },
 		{ 2.0, "> crowd.fill", "ok" },
-		{ 2.5, "> dvr.list", if CC.wn > 0 then tostring(CC.wn) .. " cams" elseif t > 3.6 then "no reply" else spin },
-		{ 3.8, "> relay --on-site", "armed" },
+		{ 2.5, "> dvr.list", if CC.wn > 0 then T("cctv_cams_count", CC.wn) elseif t > 3.6 then T("cctv_no_reply") else spin },
+		{ 3.8, "> relay --on-site", T("cctv_armed") },
 	}
 	for i, l in ipairs(log) do
 		if t >= l[1] then
 			local y = 0.075 + i * 0.038
 			words(string.sub(l[2], 1, math.floor((t - l[1]) * 40)), 0.05, y, 0.022, 2)
 			if t - l[1] > 0.45 then
-				words(l[3], 0.95, y, 0.022, if l[3] == "no reply" then 4 else 3, true)
+				words(l[3], 0.95, y, 0.022, if l[3] == T("cctv_no_reply") then 4 else 3, true)
 			end
 		end
 	end
@@ -3749,7 +3755,7 @@ local function wake_draw(pl: any, limit: number)
 		sC(wv, 22 + k * 2.2, wy, 0.03, if k <= level - 1 then 1 else 2)
 		sC(if wv == ")" then "(" else wv, 18 - k * 2.2, wy, 0.03, if k <= level - 1 then 1 else 2)
 	end
-	words("B give up", 0.05, 0.93, 0.026, 2)
+	words(T("cctv_give_up"), 0.05, 0.93, 0.026, 2)
 end
 
 local function breach_ops(t: number, name: string, count: number, skin: number)
@@ -3852,7 +3858,7 @@ local function breach_ops(t: number, name: string, count: number, skin: number)
 			local lock = 11 - 3 * k
 			sC("[", S.x - lock * 0.62 - 1, sy + 1, 0.04, 1)
 			sC("]", S.x + lock * 0.62, sy + 1, 0.04, 1)
-			local steps = if SC.pre > 2.5 then { "$ uplink --probe", "> dvr silent: route via site node", "> textures streaming", "> keys ok" } else { "$ uplink --probe", "> textures streaming" }
+			local steps = if SC.pre > 2.5 then { "$ uplink --probe", T("cctv_step_silent"), T("cctv_step_tex"), T("cctv_step_keys") } else { "$ uplink --probe", T("cctv_step_tex") }
 			local at = math.min(#steps, math.floor(rt / (SC.pre / #steps)) + 1)
 			words(string.sub(steps[at], 1, math.floor((rt - (at - 1) * SC.pre / #steps) * 34)), 0.05, 0.125, 0.026, 2)
 			words(string.format("%d%%", math.floor(k * 100)), 0.95, 0.125, 0.026, 3, true)
@@ -3956,14 +3962,14 @@ local function breach_ops(t: number, name: string, count: number, skin: number)
 		rect(0, 0.045, 1, 0.955, SC_HOT, (0.3 - since) / 0.3 * 0.7)
 	end
 	-- the words
-	local who = "> breaching " .. name
+	local who = T("cctv_breaching", name)
 	words(string.sub(who, 1, math.floor(rt * 28)), 0.05, 0.08, 0.028, 1)
 	if t > 0.3 and t < SC_TEXT then
 		words(string.sub(SC_SAY[skin][SC.move], 1, math.floor((t - 0.3) * 30)), 0.05, 0.125, 0.026, 2)
 	end
 	if t > SC_TEXT then
 		local n = math.floor((t - SC_TEXT) * 26)
-		local msg = "ACCESS GRANTED"
+		local msg = T("con_access_granted")
 		rect(0.12, 0.2, 0.76, 0.1, 8, 0.92)
 		rect(0.12, 0.2, 0.76, 0.004, 1, 1)
 		rect(0.12, 0.296, 0.76, 0.004, 1, 1)
@@ -3971,7 +3977,7 @@ local function breach_ops(t: number, name: string, count: number, skin: number)
 		rect(0.874, 0.2, 0.006, 0.1, 1, 1)
 		words(string.sub(msg, 1, n), 0.2, 0.218, 0.036, 3)
 		if n > #msg + 4 then
-			words(string.sub(if count < 0 then "uplink ready" else string.format("%d camera(s) online", count), 1, n - #msg - 4), 0.2, 0.262, 0.024, 1)
+			words(string.sub(if count < 0 then T("cctv_uplink_ready") else T("cctv_cams_online", count), 1, n - #msg - 4), 0.2, 0.262, 0.024, 1)
 		end
 	end
 end
@@ -4072,9 +4078,9 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 	CC.skin = num(info.skin, 1)
 	CC.t += dt
 	if CC.stage == "scan" then
-		head("tty3: cctv")
+		head(T("cctv_head"))
 		words("$ ./cctv --connect", 0.05, 0.08, 0.03, 1)
-		words("scanning local network...", 0.05, 0.14, 0.03, 2)
+		words(T("cctv_scanning"), 0.05, 0.14, 0.03, 2)
 		local k = math.min(1, CC.t / 1.6)
 		rect(0.05, 0.21, 0.9, 0.02, 2, 0.25)
 		rect(0.05, 0.21, 0.9 * k, 0.02, 1, 1)
@@ -4082,7 +4088,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 		if k >= 1 then
 			if #CC.places == 0 then
 				CC.stage = "off"
-				return true, "cctv: no cameras in range - get closer, or mark a shop on the map", nil
+				return true, T("cctv_none_range"), nil
 			elseif #CC.places == 1 then
 				-- one building in range: straight to its handshake
 				CC.place = CC.places[1]
@@ -4101,7 +4107,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 			far_drop()
 			CC.woke = false
 		end
-		head("tty3: cctv networks in range")
+		head(T("cctv_head_list"))
 		local n = #CC.places
 		if keys.up then
 			CC.sel = if CC.sel > 1 then CC.sel - 1 else n
@@ -4114,10 +4120,10 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 				rect(0.03, y - 0.008, 0.94, 0.05, 1, 1)
 			end
 			words(p.name, 0.05, y, 0.03, if i == CC.sel then 5 else 1)
-			words(string.format("%s%dm", if p.map then "map " elseif p.far then "far " else "", math.floor(p.d)), 0.95, y, 0.03, if i == CC.sel then 5 else 2, true)
+			words(string.format("%s%dm", if p.map then T("cctv_tag_map") elseif p.far then T("cctv_tag_far") else "", math.floor(p.d)), 0.95, y, 0.03, if i == CC.sel then 5 else 2, true)
 		end
-		words("a marker on the map reaches any shop", 0.05, 0.885, 0.022, 2)
-		words("right / R1 breach    B back", 0.05, 0.93, 0.026, 2)
+		words(T("cctv_map_tip"), 0.05, 0.885, 0.022, 2)
+		words(T("cctv_list_hint"), 0.05, 0.93, 0.026, 2)
 		if keys.back or keys.left then
 			CC.stage = "off"
 			return true, nil, nil
@@ -4135,7 +4141,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 		-- used only when its OWN camera list has come up and has stopped
 		-- growing (the same count twice, 0.4 s apart). Its cameras are read at
 		-- once, while it is loaded; then the handshake.
-		head("tty3: reaching " .. CC.place.name)
+		head(T("cctv_head_reach", CC.place.name))
 		local pl = CC.place
 		if not CC.woke then
 			CC.woke = true
@@ -4155,7 +4161,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 		if keys.back then
 			quit = ""
 		elseif CC.t > (if pl.map then 40 else 8) then
-			quit = "cctv: " .. pl.name .. " is out of reach - get closer"
+			quit = T("cctv_out_reach", pl.name)
 		elseif CC.t - CC.wt >= 0.4 then
 			CC.wt = CC.t
 			local site = site_of(pl)
@@ -4237,7 +4243,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 					say(string.format("wake: '%s' is up with %d camera(s)", pl.name, #CC.cams))
 					CC.stage, CC.t = "gate", 0.0
 				else
-					quit = "cctv: " .. pl.name .. " has no cameras to reach"
+					quit = T("cctv_no_cams", pl.name)
 				end
 			end
 			CC.wn = n
@@ -4258,7 +4264,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 		return false, nil, nil
 	elseif CC.stage == "gate" then
 		-- the handshake: stop the carrier inside the window, twice; three misses and the line drops
-		head("tty3: handshake " .. CC.place.name)
+		head(T("cctv_head_gate", CC.place.name))
 		CC.pos += CC.dir * dt * (0.55 + CC.locks * 0.15) -- (0.8 + 0.35 a lock until 0.14: six of eight tries failed)
 		if CC.pos >= 1 then
 			CC.pos, CC.dir = 1, -1
@@ -4266,12 +4272,12 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 			CC.pos, CC.dir = 0, 1
 		end
 		words("$ ssh dvr@" .. string.gsub(CC.place.name, "[^%a%d]", ""), 0.05, 0.08, 0.028, 1)
-		words(string.format("locks %d/2   misses %d/3", CC.locks, CC.miss), 0.05, 0.14, 0.03, 3)
+		words(T("cctv_gate_status", CC.locks, CC.miss), 0.05, 0.14, 0.03, 3)
 		rect(0.05, 0.3, 0.9, 0.05, 2, 0.2)
 		rect(0.05 + 0.9 * (CC.gate - 0.14), 0.3, 0.9 * 0.28, 0.05, 1, 0.45)
 		rect(0.05 + 0.9 * CC.pos - 0.008, 0.285, 0.016, 0.08, 3, 1)
-		words("R1 when the mark is in the window", 0.05, 0.42, 0.028, 2)
-		words("B hang up", 0.05, 0.93, 0.026, 2)
+		words(T("cctv_gate_tip"), 0.05, 0.42, 0.028, 2)
+		words(T("cctv_hang_up"), 0.05, 0.93, 0.026, 2)
 		if keys.back then
 			if #CC.places > 1 then
 				CC.stage = "list"
@@ -4301,7 +4307,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 					end
 					if #CC.cams == 0 and not CC.place.hop then
 						CC.stage = "off"
-						return true, "cctv: " .. CC.place.name .. " has no cameras to reach", nil
+						return true, T("cctv_no_cams", CC.place.name), nil
 					end
 					say(string.format("in at %s: %d camera(s)", CC.place.name, #CC.cams))
 					CC.stage, CC.t, CC.ci = "breach", 0.0, 1
@@ -4320,7 +4326,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 				if CC.miss >= 3 then
 					CC.stage = "off"
 					say("handshake failed at " .. CC.place.name)
-					return true, "cctv: connection refused", 10
+					return true, T("cctv_refused"), 10
 				end
 			end
 		end
@@ -4347,14 +4353,14 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 		-- the player is taken over the shop, the list is read as soon as it has
 		-- stopped growing, the player is put back, and the first feed opens.
 		head("tty3: " .. CC.place.name)
-		words("acquiring signal" .. string.rep(".", math.floor(CC.t * 3) % 4), 0.05, 0.08, 0.03, 2)
+		words(T("cctv_acquiring") .. string.rep(".", math.floor(CC.t * 3) % 4), 0.05, 0.08, 0.03, 2)
 		local pl = CC.place
 		local quit: string? = nil
 		if not CC.link then
 			local okm, cam = call("CAMERA::CREATE_CAMERA_WITH_PARAMS", "u32,v3,v3,f32,b,i32->i32", CAM_KIND, pl.x, pl.y, pl.z + AWAY_UP, -1.2, 0.0, 0.0, 52.0, true, ROT_ZYX)
 			if not okm or type(cam) ~= "number" or cam == 0 then
 				say("link: the game made no camera: " .. tostring(cam))
-				quit = "cctv: no picture (see vise.log)"
+				quit = T("cctv_no_pic")
 			else
 				CC.cam, CC.link = cam, true
 				call("CAMERA::SET_CAM_ACTIVE", "i32,b->", cam, true)
@@ -4366,7 +4372,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 				say("link: screen covered, picture moved to '" .. pl.name .. "'")
 				CC.lt, CC.lp = -1.0, 0.0
 				if not away_go(pl) then
-					quit = "cctv: " .. pl.name .. " can only be reached on foot"
+					quit = T("cctv_on_foot", pl.name)
 				end
 			end
 		elseif CC.lt >= 0 then
@@ -4386,13 +4392,13 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 				if tune_start() then
 					CC.stage, CC.t = "tune", 0.0
 				else
-					quit = "cctv: no picture (see vise.log)"
+					quit = T("cctv_no_pic")
 				end
 			end
 		elseif keys.back then
 			quit = ""
 		elseif CC.t > 18 then
-			quit = "cctv: " .. pl.name .. " has no cameras to reach"
+			quit = T("cctv_no_cams", pl.name)
 		elseif CC.t - CC.wt >= 0.3 then
 			CC.wt = CC.t
 			local site = site_of(pl)
@@ -4444,7 +4450,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 					call("CAMERA::SET_CAM_COORD", "i32,v3,b->", CC.cam, c1.x, c1.y, c1.z, false)
 					call("CAMERA::SET_CAM_ROT", "i32,v3,i32,b->", CC.cam, c1.pitch, 0.0, c1.yaw, ROT_ZYX, false)
 				else
-					quit = "cctv: " .. pl.name .. " has no cameras to reach"
+					quit = T("cctv_no_cams", pl.name)
 				end
 			end
 			CC.wn = n
@@ -4467,7 +4473,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 		return false, nil, nil
 	elseif CC.stage == "cams" then
 		head("tty3: " .. CC.place.name)
-		words("connection established", 0.05, 0.08, 0.03, 3)
+		words(T("cctv_connected"), 0.05, 0.08, 0.03, 3)
 		local n = #CC.cams
 		if keys.up then
 			CC.ci = if CC.ci > 1 then CC.ci - 1 else n
@@ -4482,12 +4488,12 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 			words(string.format("CAM %02d  %s", i, c.name), 0.05, y, 0.03, if i == CC.ci then 5 else 1)
 		end
 		if n == 0 then
-			words("no camera could be placed here", 0.05, 0.17, 0.03, 4)
+			words(T("cctv_no_place"), 0.05, 0.17, 0.03, 4)
 		end
-		words("right / R1 view    B disconnect", 0.05, 0.93, 0.026, 2)
+		words(T("cctv_cams_hint"), 0.05, 0.93, 0.026, 2)
 		if (keys.back or keys.left) and #CC.places <= 1 then
 			CC.stage = "off"
-			return true, "cctv: disconnected", nil
+			return true, T("cctv_disconnected"), nil
 		elseif keys.back or keys.left then
 			CC.stage = "list"
 		elseif (keys.accept or keys.act or keys.right) and n > 0 then
@@ -4501,14 +4507,14 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 			if view_start() then
 				CC.stage = "view"
 			else
-				return true, "cctv: no picture (see vise.log)", nil
+				return true, T("cctv_no_pic"), nil
 			end
 		end
 		return false, nil, nil
 	elseif CC.stage == "tune" then
 		-- every camera's room, under the covered screen (see tune_tick)
 		head("tty3: " .. CC.place.name)
-		words("tuning cameras" .. string.rep(".", math.floor(CC.t * 3) % 4), 0.05, 0.08, 0.03, 2)
+		words(T("cctv_tuning") .. string.rep(".", math.floor(CC.t * 3) % 4), 0.05, 0.08, 0.03, 2)
 		if keys.back then
 			cover_end()
 			CC.stage = "cams"
@@ -4546,13 +4552,13 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 			else
 				cover_end()
 				CC.stage = "off"
-				return true, "cctv: no picture (see vise.log)", nil
+				return true, T("cctv_no_pic"), nil
 			end
 		end
 		return false, nil, nil
 	elseif CC.stage == "view" then
 		-- (the phone is out of the picture now: this is only what its display holds meanwhile)
-		head("tty3: live feed")
+		head(T("cctv_head_live"))
 		words(CC.hud, 0.05, 0.08, 0.026, 1)
 		local n = #CC.cams
 		if keys.back then
@@ -4584,7 +4590,7 @@ local function tag_at(dry: boolean): any
 	local okc, cx, cy, cz = call("CAMERA::GET_GAMEPLAY_CAM_COORD", "->v3")
 	local okr, rx, _ry, rz = call("CAMERA::GET_GAMEPLAY_CAM_ROT", "i32->v3", ROT_ZYX)
 	if ped == nil or not okc or not okr or type(cx) ~= "number" or type(cy) ~= "number" or type(cz) ~= "number" or type(rx) ~= "number" or type(rz) ~= "number" then
-		return "tag: the game's camera could not be read"
+		return T("cctv_tag_no_cam")
 	end
 	local fx, fy, fz = -math.sin(rz) * math.cos(rx), math.cos(rz) * math.cos(rx), math.sin(rx)
 	local d, hx, hy, hz, e, nx, ny, nz = ray(cx, cy, cz, cx + fx * 60, cy + fy * 60, cz + fz * 60, ped)
@@ -4592,10 +4598,10 @@ local function tag_at(dry: boolean): any
 		if not dry then
 			say("tag: nothing in the middle of the picture within 60 m")
 		end
-		return "tag: nothing in the crosshair"
+		return T("cctv_tag_empty")
 	end
 	if dry then
-		return string.format("%.1f m   %s", d, if e ~= nil and e ~= NO_HANDLE then "an object" else "wall / building")
+		return string.format("%.1f m   %s", d, if e ~= nil and e ~= NO_HANDLE then T("cctv_tag_obj") else T("cctv_tag_wall"))
 	end
 	-- which way the camera there looks: out from the wall it hangs on, or, if the
 	-- surface does not say (a ceiling, the top of a pole), back towards the player
@@ -4630,9 +4636,9 @@ local function tag_at(dry: boolean): any
 	say(string.format("tagged a camera at %.1f %.1f %.1f, %.1f m away, facing %.0f deg (normal %s %s %s); %s; %d kept", hx, hy, hz, d,
 		math.deg(math.atan2(-ox, oy)), tostring(nx), tostring(ny), tostring(nz), what, #CC.tags))
 	if string.find(what, "0x0000000000000000", 1, true) or string.find(what, "no object", 1, true) then
-		return string.format("tagged the spot, but no object was under the mark (%d known)", #CC.tags)
+		return T("cctv_tag_no_obj", #CC.tags)
 	end
-	return string.format("camera tagged (%d known)", #CC.tags)
+	return T("cctv_tag_ok", #CC.tags)
 end
 
 local function tag_pick(_info: any): any
@@ -4711,7 +4717,7 @@ local AIM = { on = false, t = 0.0, txt = "", msg = "", mt = 0.0 }
 local function preview_start(): string
 	local ped, px, py, pz = player()
 	if ped == nil or px == nil or py == nil or pz == nil then
-		return "no player"
+		return T("cctv_no_player")
 	end
 	local best, bd = nil :: any, 150.0 ^ 2
 	for _, g in ipairs(CC.tags) do
@@ -4721,26 +4727,26 @@ local function preview_start(): string
 		end
 	end
 	if best == nil then
-		return "no tagged camera within 150 m: aim at one, F5, F5"
+		return T("cctv_no_tagged_150")
 	end
 	CC.cams = {}
 	for _, g in ipairs(CC.tags) do
 		if (g[1] - best[1]) ^ 2 + (g[2] - best[2]) ^ 2 < 70 * 70 and #CC.cams < 12 then
-			add_cam("tagged", g[1], g[2], g[3], g[1] + g[4] * 6, g[2] + g[5] * 6, g[3] - 2.4, 0.55)
+			add_cam(T("cctv_tagged_cam"), g[1], g[2], g[3], g[1] + g[4] * 6, g[2] + g[5] * 6, g[3] - 2.4, 0.55)
 			CC.cams[#CC.cams].tag = g
 			if g == best then
 				CC.ci = #CC.cams
 			end
 		end
 	end
-	CC.place = { name = "tagged cameras" }
+	CC.place = { name = T("cctv_tagged_title") }
 	apply_aims()
 	CC.ci = math.clamp(CC.ci, 1, math.max(1, #CC.cams))
 	if not view_start() then
-		return "no picture (see vise.log)"
+		return T("cctv_no_pic_short")
 	end
 	CC.preview, CC.stage = true, "off"
-	return string.format("%d tagged camera(s) here", #CC.cams)
+	return T("cctv_tagged_here", #CC.cams)
 end
 
 local function keys_tick(dt: number)
@@ -4776,7 +4782,7 @@ local function keys_tick(dt: number)
 			pcall(vise.storage.set, "cctv_tags", CC.tags)
 			say(string.format("a tagged camera forgotten; %d kept", #CC.tags))
 			view_stop("camera forgotten")
-			AIM.msg, AIM.mt = string.format("camera forgotten (%d known)", #CC.tags), 4
+			AIM.msg, AIM.mt = T("cctv_cam_forgot", #CC.tags), 4
 			return
 		elseif step ~= 0 and n > 1 then
 			CC.ci = (CC.ci - 1 + step) % n + 1
@@ -4820,7 +4826,7 @@ local function aim_hud()
 		dr(cx - 1, cy - a - l, 3, l, GR, GG, GB, 0.95, 0)
 		dr(cx - 1, cy + a, 3, l, GR, GG, GB, 0.95, 0)
 		dr(cx - 2, cy - 2, 4, 4, 1, 0.3, 0.2, 1, 2)
-		local line = "TAG CAMERA   " .. AIM.txt
+		local line = T("cctv_tag_hdr", AIM.txt)
 		local w, h = vise.ui.measure_text(line)
 		if w <= 0 then
 			w, h = #line * 9, 16
@@ -4828,8 +4834,8 @@ local function aim_hud()
 		dr(cx - w / 2 - 12, cy + vh * 0.06 - 6, w + 24, h + 12, 0, 0.04, 0.01, 0.75, 6)
 		dtx(cx - w / 2, cy + vh * 0.06, line, GR, GG, GB, 1)
 		local x = cx - vw * 0.11
-		x = badge(x, cy + vh * 0.11, "F5", "tag this", vh * 0.03)
-		badge(x, cy + vh * 0.11, "F6", "view tagged", vh * 0.03)
+		x = badge(x, cy + vh * 0.11, "F5", T("cctv_b_tag"), vh * 0.03)
+		badge(x, cy + vh * 0.11, "F6", T("cctv_b_view_tag"), vh * 0.03)
 	end
 	if AIM.mt > 0 then
 		local w, h = vise.ui.measure_text(AIM.msg)
@@ -4849,7 +4855,7 @@ local function cctv_hud()
 		for _ = 1, 26 do
 			vise.ui.draw_rect(0, math.random() * vh, vw, 1 + math.random() * 5, 0.7, 1, 0.8, 0.1, 0)
 		end
-		local msg = "ACQUIRING SIGNAL"
+		local msg = T("cctv_acquiring_big")
 		local w, th = vise.ui.measure_text(msg)
 		vise.ui.draw_text(vw / 2 - w / 2, vh * 0.48, msg, GR, GG, GB, 1)
 		-- the bot beside the words, and the meter under them: it fills as the
@@ -4909,18 +4915,18 @@ local function cctv_hud()
 	local bh = bar * 0.62
 	local x, y = vw * 0.012, vh - bar + (bar - bh) / 2
 	x = badge(x, y, "<", "", bh) - bh * 0.9
-	x = badge(x, y, ">", "camera", bh)
+	x = badge(x, y, ">", T("cctv_b_cam"), bh)
 	if CC.preview then
-		x = badge(x, y, "RS", "look", bh)
-		x = badge(x, y, "v", "save this aim", bh)
-		x = badge(x, y, "F5", "forget this camera", bh)
-		badge(x, y, "F6", "leave", bh)
+		x = badge(x, y, "RS", T("cctv_b_look"), bh)
+		x = badge(x, y, "v", T("cctv_b_save_aim"), bh)
+		x = badge(x, y, "F5", T("cctv_b_forget"), bh)
+		badge(x, y, "F6", T("cctv_b_leave"), bh)
 	else
-		x = badge(x, y, "R1", "zoom", bh)
-		x = badge(x, y, "^", "night vision", bh)
-		x = badge(x, y, "RS", "look", bh)
-		x = badge(x, y, "v", "save this aim", bh)
-		badge(x, y, "B", "disconnect", bh)
+		x = badge(x, y, "R1", T("cctv_b_zoom"), bh)
+		x = badge(x, y, "^", T("cctv_b_nv"), bh)
+		x = badge(x, y, "RS", T("cctv_b_look"), bh)
+		x = badge(x, y, "v", T("cctv_b_save_aim"), bh)
+		badge(x, y, "B", T("cctv_b_disc"), bh)
 	end
 	if CC.ft > 0 then
 		local w, h = vise.ui.measure_text(CC.flash)
@@ -4964,7 +4970,7 @@ local COMMANDS: { Command } = {
 			rect(0, 0, 1, 0.045, 1, 1)
 			words("tty3: larp ram addon " .. VERSION, 0.03, 0.008, 0.026, 5)
 			words("$ lsmod | grep larp", 0.05, 0.08, 0.03, 1)
-			words("larp_ram_addon  linked", 0.05, 0.13, 0.03, 3)
+			words(T("ram_linked"), 0.05, 0.13, 0.03, 3)
 			local cap = if type(info.cap) == "number" and info.cap > 0 then info.cap else 100
 			for i, key in ipairs({ "cpu", "ram" }) do
 				local v = if type(info[key]) == "number" then info[key] else 0
@@ -4974,8 +4980,8 @@ local COMMANDS: { Command } = {
 				rect(0.36, y + 0.006, 0.58 * math.clamp(v / cap, 0, 1), 0.02, if v < 50 then 4 else 1, 1)
 			end
 			words("$ ls bots/", 0.05, 0.36, 0.03, 1)
-			words("brute flyer yeti shadow", 0.05, 0.41, 0.03, 3)
-			words("pick one in ./config", 0.05, 0.46, 0.03, 2)
+			words(T("bot_brute") .. " " .. T("bot_flyer") .. " " .. T("bot_yeti") .. " " .. T("bot_shadow"), 0.05, 0.41, 0.03, 3)
+			words(T("ram_pick_cfg"), 0.05, 0.46, 0.03, 2)
 			-- a small sign of life: a block walking along a line
 			local p = (t * 0.25) % 1
 			rect(0.05, 0.6, 0.9, 0.004, 2, 0.6)
@@ -4983,8 +4989,8 @@ local COMMANDS: { Command } = {
 			if math.floor(t * 2) % 2 == 0 then
 				words("_", 0.05, 0.66, 0.03, 1)
 			end
-			words("B back", 0.05, 0.93, 0.026, 2)
-			return keys.back == true or keys.left == true, "ram addon " .. VERSION .. ": linked", nil
+			words(T("ram_back"), 0.05, 0.93, 0.026, 2)
+			return keys.back == true or keys.left == true, T("ram_note_linked", VERSION), nil
 		end,
 	},
 }
@@ -5005,7 +5011,8 @@ local SN = { v = 0, at = -9.0 }
 local SN_NAMES = { "AUTO", "SPRING", "SUMMER", "AUTUMN", "WINTER" }
 local SN_RGB = { rgb(120, 230, 255), rgb(120, 255, 150), rgb(255, 222, 60), rgb(255, 140, 50), rgb(200, 230, 255) }
 local function season_ov(t: number, ar: number, sn: number): any
-	if SN_NAMES[sn] == nil then
+	local names = Lang.tbl("ram_season_names") or SN_NAMES
+	if names[sn] == nil then
 		return nil
 	end
 	if SN.v ~= sn then
@@ -5025,8 +5032,8 @@ local function season_ov(t: number, ar: number, sn: number): any
 	rect(0.03, y0, wd, 0.24, 8, 0.97 * a)
 	rect(0.03, y0, wd, 0.004, c, a)
 	rect(0.03, y0 + 0.236, wd, 0.004, c, a)
-	words("season", 0.06, y0 + 0.03, 0.024, 2)
-	words(SN_NAMES[sn], 0.06, y0 + 0.07, 0.05, c)
+	words(T("ram_season_hdr"), 0.06, y0 + 0.03, 0.024, 2)
+	words(names[sn], 0.06, y0 + 0.07, 0.05, c)
 	rect(0.06, y0 + 0.17, wd - 0.06, 0.006, 2, 0.4 * a)
 	rect(0.06, y0 + 0.17, (wd - 0.06) * q, 0.006, c, a)
 	for i = 0, 5 do
@@ -5084,11 +5091,25 @@ local function bot_call(what: string, a: any, b: any, c: any, d: any, e: any, f:
 end
 
 local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any): any
+	if what == "lang" and type(a) == "string" then
+		Lang.set(a)
+		return true
+	end
 	if what == "perk" and type(b) == "table" then
 		PK.cap = num(b.cap, 100) -- how far the bot has grown
 		PK.sn = num(b.sn, 0) -- (0.47) ./config's season: 1 auto, 2 spring .. 5 winter
+		if type(b.lang) == "string" and b.lang ~= Lang.code() then
+			Lang.set(b.lang)
+		end
+	elseif what == "pick" and type(b) == "table" then
+		if type(b.lang) == "string" and b.lang ~= Lang.code() then
+			Lang.set(b.lang)
+		end
 	elseif what == "frame" and type(c) == "table" then
 		PK.cap = num(c.cap, PK.cap)
+		if type(c.lang) == "string" and c.lang ~= Lang.code() then
+			Lang.set(c.lang)
+		end
 	elseif what == "ov" and b == "sn" then
 		PK.sn = num(e, PK.sn) -- the row as it is this frame: on to the weather script at the next tick
 	end
@@ -5101,7 +5122,7 @@ local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, 
 	elseif what == "skins" then
 		local list = {}
 		for _, bot in ipairs(BOTS) do
-			table.insert(list, { bot.name, tone(bot.body[1]), tone(bot.body[2]), tone(bot.body[3]), "tracker_hack/icon_" .. bot.name .. ".png", "icon_" .. bot.name })
+			table.insert(list, { T("bot_" .. bot.name), tone(bot.body[1]), tone(bot.body[2]), tone(bot.body[3]), "tracker_hack/icon_" .. bot.name .. ".png", "icon_" .. bot.name })
 		end
 		return list
 	elseif what == "bot" or what == "boot" or what == "fmt" or what == "ov" or what == "perk" then
@@ -5120,10 +5141,10 @@ local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, 
 			if cmd.id == a then
 				local res = cmd.pick(if type(b) == "table" then b else {})
 				open = if res == true and cmd.frame ~= nil then cmd else nil
-				return if res == true and open == nil then "nothing to show" else res
+				return if res == true and open == nil then T("ram_nothing") else res
 			end
 		end
-		return "no such command"
+		return T("ram_no_cmd")
 	elseif what == "frame" then
 		local cmd = open
 		if cmd == nil or cmd.frame == nil then
@@ -5134,7 +5155,7 @@ local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, 
 		if not ok then
 			vise.log(TAG .. "'" .. cmd.id .. "' faulted: " .. tostring(done))
 			open = nil
-			return { done = true, note = "addon fault: see vise.log" }
+			return { done = true, note = T("ram_fault") }
 		end
 		if done == true then
 			open = nil

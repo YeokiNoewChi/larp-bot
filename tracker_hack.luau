@@ -15,6 +15,8 @@
 -- The tile's picture is tracker_hack/icon.png beside this file.
 
 local Draw = require("ui_kit_draw")
+local Lang = require("larp_lang")
+local T = Lang.t
 
 -- Most functions live in this one table: a Luau script may hold 200 local
 -- variables at most, and this one grew past that.
@@ -35,10 +37,10 @@ end
 -- Spray reads the slot and removes that item, and so does this.
 local SLOT_TRACKER = 0x8C570222 -- joaat("tracker")
 local KINDS: { [number]: string } = {
-	[0xBCD8A25F] = "advanced",
-	[0x3A402C7E] = "standard",
-	[0x6CFDDD3E] = "military",
-	[0x499DEBEC] = "aircraft",
+	[0xBCD8A25F] = "kind_advanced",
+	[0x3A402C7E] = "kind_standard",
+	[0x6CFDDD3E] = "kind_military",
+	[0x499DEBEC] = "kind_aircraft",
 }
 local ADVANCED = 0xBCD8A25F
 
@@ -65,7 +67,8 @@ function F.tracker_on(veh: any): string?
 	if item == nil then
 		return nil
 	end
-	return KINDS[item] or string.format("unknown %08X", item)
+	local k = KINDS[item]
+	return if k ~= nil then T(k) else T("kind_unknown", item)
 end
 
 -- Asks the game to take the tracker off. The game records the request and
@@ -424,7 +427,7 @@ local TOWERS: { { any } } = {
 local net = { bars = 4, name = "VICE CITY", x = 0.0, y = 0.0 }
 local LINK = { 1.8, 1.4, 1.15, 1.0 }
 -- what the phone calls its link at each number of bars: the city's masts give 5G UC
-F.NET_GEN = { [0] = "no service", "E", "LTE", "5G", "5G UC" }
+F.NET_GEN = { [0] = T("net_no_service"), "E", "LTE", "5G", "5G UC" }
 
 -- Overclock: everything runs twice as fast and gives twice as much, and
 -- everything that costs processor and memory costs twice as much. (The two
@@ -584,11 +587,7 @@ end
 -- it free, 10 seconds at a quarter (what a brute force leaves) or less. With
 -- the processor and the memory both at 100 it is a quick 2 seconds.
 -- what a start-up is seen to load or launch (two or three each time)
-F.BOOT_LOADS = {
-	"load script: sniff.lua", "load script: vpn_hop.sh", "load script: can_fuzz.py", "load script: plates.db", "launch: larpd",
-	"launch: police_scanner", "launch: ai core", "launch: leaf_proxy", "load model: larp-6.0.bin", "start service: stream.d",
-	"insmod can_raw.ko", "import keys: 4096 bit", "launch: mast_hop", "load script: ghost_sim.sh",
-}
+F.BOOT_LOADS = Lang.tbl("boot_loads")
 
 -- The tree bot keeps a garden along the loading bar. At every start-up it
 -- walks ahead of the bar, plants a seed, and what it planted before grows a
@@ -675,20 +674,20 @@ function F.boot_start()
 	end
 	boot_t = 0
 	F.boot_look = math.random(0, 329) -- which of its looks the bot wears for this start-up
-	boot_lines = { "ifruit shell v6.0", "login: root", string.format("mem %d%% free", math.floor(ram)) }
+	boot_lines = { "ifruit shell v6.0", "login: root", T("boot_mem_free", math.floor(ram)) }
 	if fresh then
-		table.insert(boot_lines, "chips cool: fast boot")
+		table.insert(boot_lines, T("boot_fast"))
 	end
 	for _ = 1, math.ceil(BOOT_SECONDS / BOOT_LINE_EVERY) do
 		table.insert(boot_lines, F.shell_line())
 	end
 	boot_lines[#boot_lines] = "./larpbot --run"
 	if F.boot_spell then
-		table.insert(boot_lines, math.min(4, #boot_lines), "wizard: cast haste.sh --all")
+		table.insert(boot_lines, math.min(4, #boot_lines), T("boot_wizard_haste"))
 	elseif skin == 3 then
 		local tr = F.tree
-		table.insert(boot_lines, math.min(4, #boot_lines), if tr.growth == 0 then "garden: first seed going in"
-			else string.format("garden: %d plants, load -%d%%", #tr.plants, math.floor((1 - math.max(0.45, 1 - 0.07 * tr.growth)) * 100)))
+		table.insert(boot_lines, math.min(4, #boot_lines), if tr.growth == 0 then T("boot_garden_first")
+			else T("boot_garden_plants", #tr.plants, math.floor((1 - math.max(0.45, 1 - 0.07 * tr.growth)) * 100)))
 	elseif note then
 		table.insert(boot_lines, math.min(4, #boot_lines), note)
 	end
@@ -805,14 +804,14 @@ end
 function F.hack_won()
 	local veh = F.current_vehicle()
 	if veh == nil or veh ~= target then
-		F.show_console(false, { F.L("!! LINK LOST", "red", true), F.L("> you left the vehicle", "white"), F.L("# connection closing...", "pink") }, 0.3, 2.5)
+		F.show_console(false, { F.L(T("con_link_lost"), "red", true), F.L(T("con_left_veh"), "white"), F.L(T("con_closing"), "pink") }, 0.3, 2.5)
 		vise.log(TAG .. "won, but the player is no longer in that car")
 		return
 	end
 	local ok, how = F.tracker_remove(veh)
 	vise.log(TAG .. "won: " .. how)
 	if not ok then
-		F.show_console(false, { F.L("!! HACK FAILED", "red", true), F.L("> the tracker did not answer", "white"), F.L("# connection closing...", "pink") }, 0.3, 2.5)
+		F.show_console(false, { F.L(T("con_hack_failed"), "red", true), F.L(T("con_no_answer"), "white"), F.L(T("con_closing"), "pink") }, 0.3, 2.5)
 		return
 	end
 	F.car_record(veh).hacked = true
@@ -820,18 +819,18 @@ function F.hack_won()
 	pcall(vise.storage.set, "kills", total_kills)
 	local slow = F.low_power()
 	F.show_console(true, {
-		F.L(if slow then "> low power: slow link" else "> link stable", if slow then "orange" else "dim"),
+		F.L(if slow then T("con_slow_link") else T("con_link_stable"), if slow then "orange" else "dim"),
 		F.L("$ ./snake --payload    OK", "term"),
 		F.L("$ kill -9 trackerd", "term"),
 		F.L("[trackerd] signal 9: dead", "dim"),
 		F.L("$ wipe /var/log/gps    OK", "term"),
 		F.L("$ spoof uplink 0x" .. F.hx(4) .. "  OK", "term"),
 		F.L("$ rm -rf /dev/tracker0", "term"),
-		F.L("ACCESS GRANTED", "green", true),
-		F.L("> " .. target_kind .. " tracker: DEAD", "white"),
-		F.L("> this ride is off the grid", "white"),
+		F.L(T("con_access_granted"), "green", true),
+		F.L(T("con_tracker_dead", target_kind), "white"),
+		F.L(T("con_off_grid"), "white"),
 		F.L("$ logout", "term"),
-		F.L("# phone down", "pink"),
+		F.L(T("con_phone_down"), "pink"),
 	}, (if slow then 0.6 else 0.26) * F.link_mult(), 1.3)
 	if F.tracker_item(veh) ~= nil then
 		pending = { veh = veh, t = 0.0, again = 1.0 }
@@ -860,25 +859,25 @@ function F.hack_failed(why: string)
 		lock_kind = if math.random() < 0.5 then "CPU" else "RAM"
 		vise.log(string.format("%s%s overheated: app shut out for %d s", TAG, lock_kind, LOCK_SECONDS))
 		F.show_console(false, {
-			F.L("!! TRACE COMPLETE", "red", true),
-			F.L("> hack failed:", "white"),
+			F.L(T("con_trace_complete"), "red", true),
+			F.L(T("con_hack_failed_lbl"), "white"),
 			F.L("> " .. why, "white"),
-			F.L("> description sent to units", "orange"),
-			F.L("> wanted level: 3 stars", "orange"),
-			F.L("!! " .. lock_kind .. " OVERHEATED", "red"),
-			F.L(string.format("> hack tool locked %d:%02d", LOCK_SECONDS // 60, LOCK_SECONDS % 60), "white"),
-			F.L("# connection closing...", "pink"),
+			F.L(T("con_desc_sent"), "orange"),
+			F.L(T("con_wanted_3"), "orange"),
+			F.L(T("con_overheated", lock_kind), "red"),
+			F.L(T("con_locked_time", LOCK_SECONDS // 60, LOCK_SECONDS % 60), "white"),
+			F.L(T("con_closing"), "pink"),
 		}, 0.3, 3.0)
 	else
 		F.show_console(false, {
-			F.L("!! TRACE DETECTED", "red", true),
-			F.L("> hack failed:", "white"),
+			F.L(T("con_trace_detected"), "red", true),
+			F.L(T("con_hack_failed_lbl"), "white"),
 			F.L("> " .. why, "white"),
-			F.L("> tracker called it in", "white"),
-			F.L("> police alerted: 1 star", "orange"),
-			F.L("> fail again on this car:", "white"),
-			F.L("> 3 stars + description", "orange"),
-			F.L("# connection closing...", "pink"),
+			F.L(T("con_tracker_called"), "white"),
+			F.L(T("con_police_1"), "orange"),
+			F.L(T("con_fail_again"), "white"),
+			F.L(T("con_3_stars_desc"), "orange"),
+			F.L(T("con_closing"), "pink"),
 		}, 0.3, 3.0)
 	end
 end
@@ -900,10 +899,10 @@ function F.watch_pending(dt: number)
 		pcall(vise.storage.set, "kills", total_kills)
 		vise.log(string.format("%stracker still fitted after %.0f s (%08X)", TAG, p.t, item))
 		if visible and screen ~= "home" and screen ~= "result" then
-			home_note = "tracker still live: run it again" -- something else is on the screen: say it on the menu later
+			home_note = T("note_still_live") -- something else is on the screen: say it on the menu later
 		elseif visible then
-			F.show_console(false, { F.L("!! SIGNAL STILL LIVE", "red", true), F.L("> the tracker shrugged it off", "white"), F.L("> run the hack again", "white"),
-				F.L("# connection closing...", "pink") }, 0.3, 2.5)
+			F.show_console(false, { F.L(T("con_signal_live"), "red", true), F.L(T("con_shrugged"), "white"), F.L(T("con_run_again"), "white"),
+				F.L(T("con_closing"), "pink") }, 0.3, 2.5)
 		end
 	elseif p.t >= p.again then
 		p.again += 2.0
@@ -911,7 +910,7 @@ function F.watch_pending(dt: number)
 	end
 end
 
-local ROWS_HOME = { "hack tracker", "brute force car", "ai reformat", "fit test tracker", "defrag memory", "find tech shop", "hack car" }
+F.ROWS_HOME = Lang.tbl("rows_home")
 local ROWS_TERM = { "./hack --tracker", "sudo ./brute can0", "mkfs.ram --cool", "insmod tracker.ko", "defrag /dev/mem", "route --techshop", "./autohack" }
 
 -- The second game, played after the snake while the phone is low on power:
@@ -984,7 +983,7 @@ function F.wave_tick(dt: number): (string, string)
 		end
 	end
 	if wave.left <= 0 then
-		return "lost", "carrier lost"
+		return "lost", T("fail_carrier_lost")
 	end
 	return "play", ""
 end
@@ -1137,7 +1136,7 @@ function F.route_tick(dt: number): (string, string)
 		route.hold = 0
 	end
 	if route.left <= 0 then
-		return "lost", "route timed out"
+		return "lost", T("fail_route_timeout")
 	end
 	return "play", ""
 end
@@ -1199,11 +1198,11 @@ function F.crack_tick(dt: number): (string, string)
 			return "won", ""
 		end
 		if #crack.hist >= CRACK_TRIES then
-			return "lost", string.format("locked out: %d bad codes", CRACK_TRIES)
+			return "lost", T("fail_bad_codes", CRACK_TRIES)
 		end
 	end
 	if crack.left <= 0 then
-		return "lost", "crack timed out"
+		return "lost", T("fail_crack_timeout")
 	end
 	return "play", ""
 end
@@ -1218,17 +1217,11 @@ local ai = {
 	la = {} :: { string }, ra = {} :: { string }, lc = 1, rc = 1, gone = {} :: { [string]: boolean }, sl = 0, sr = 0,
 	goal = "", opts = {} :: { string }, right = 1, sel = 1,
 	names = { "auto", "feed", "pairs", "pick" },
-	subs = { "auto pilot", "feed the gate", "match the memory", "pick the command" },
+	subs = Lang.tbl("ai_subs"),
 	-- up/down of the left and right stick, as the game's own controls (all of
 	-- them are in the game's input table): on foot, in a vehicle, menu, script
 	sticks = { L = { 0xFDA83190, 0x8A81C00C, 0x091178D0, 0x5418D8AB }, R = { 0xD2047988, 0xEB4130DF, 0x27A5EBC0 } },
-	goals = {
-		{ "kill the tracker daemon", "kill -9 trackerd" }, { "stop the gps service", "systemctl stop gpsd" },
-		{ "wipe the gps log", "rm -rf /var/log/gps" }, { "mute the beacon", "echo 0 > /sys/gps/tx" },
-		{ "become root", "sudo -i" }, { "unload the tracker", "rmmod tracker" }, { "bring the car bus up", "ip link set can0 up" },
-		{ "clear your tracks", "history -c" }, { "drop the firewall", "iptables -F" }, { "shred the trace", "shred -u trace.log" },
-		{ "restart the ecu", "reboot -f ecu" }, { "listen on the bus", "candump can0" },
-	},
+	goals = Lang.tbl("ai_goals"),
 	decoys = { "ls -la", "pwd", "whoami", "uptime", "date -u", "df -h", "free -m", "lsusb", "uname -a", "ps aux", "env", "lsmod" },
 }
 
@@ -1403,7 +1396,7 @@ function F.ai_tick(dt: number): (string, string)
 	if ai.ver ~= 1 then
 		ai.left -= dt
 		if ai.left <= 0 then
-			return "lost", "the ai lost the thread"
+			return "lost", T("fail_ai_thread")
 		end
 	end
 	return "play", ""
@@ -1465,13 +1458,13 @@ function F.cams_tick(dt: number): (string, string)
 		else
 			g.miss += 1
 			if g.miss >= 2 then
-				return "lost", "wrong feed tagged"
+				return "lost", T("fail_wrong_feed")
 			end
 		end
 	end
 	g.sel = row * 3 + col + 1
 	if g.left <= 0 then
-		return "lost", "feeds timed out"
+		return "lost", T("fail_feeds_timeout")
 	end
 	return "play", ""
 end
@@ -1556,27 +1549,27 @@ function F.brute_force(veh: any, kind: string)
 		elseif i % 6 == 3 then
 			table.insert(lines, F.L("$ " .. F.shell_line(), "term"))
 		else
-			table.insert(lines, F.L("try 0x" .. F.hx(4) .. " ...... FAIL", "red"))
+			table.insert(lines, F.L(T("brute_try_fail", F.hx(4)), "red"))
 		end
 	end
 	if ok then
 		F.car_record(veh).hacked = true
 		total_kills += 1
 		pcall(vise.storage.set, "kills", total_kills)
-		table.insert(lines, F.L("try 0x" .. F.hx(4) .. " ...... HIT", "green"))
-		table.insert(lines, F.L("ACCESS GRANTED", "green", true))
-		table.insert(lines, F.L("> " .. kind .. " tracker: DEAD", "white"))
+		table.insert(lines, F.L(T("brute_try_hit", F.hx(4)), "green"))
+		table.insert(lines, F.L(T("con_access_granted"), "green", true))
+		table.insert(lines, F.L(T("con_tracker_dead", kind), "white"))
 		if F.tracker_item(veh) ~= nil then
 			pending = { veh = veh, t = 0.0, again = 1.0 }
 		end
 	else
-		table.insert(lines, F.L("try 0x" .. F.hx(4) .. " ...... FAIL", "red"))
-		table.insert(lines, F.L("NO ANSWER", "red", true))
-		table.insert(lines, F.L("> the tracker did not answer", "white"))
+		table.insert(lines, F.L(T("brute_try_fail", F.hx(4)), "red"))
+		table.insert(lines, F.L(T("brute_no_answer"), "red", true))
+		table.insert(lines, F.L(T("con_no_answer"), "white"))
 	end
 	table.insert(lines, F.L(string.format("!! cpu %d%%  ram %d%%", cpu, ram), "red"))
-	table.insert(lines, F.L(if F.low_power() then "> drained: defrag or reformat" else "> the ai took the hit", "white"))
-	table.insert(lines, F.L("# phone down", "pink"))
+	table.insert(lines, F.L(if F.low_power() then T("brute_drained") else T("brute_took_hit"), "white"))
+	table.insert(lines, F.L(T("con_phone_down"), "pink"))
 	target, target_kind = veh, kind
 	F.show_console(ok, lines, 0.1 * F.link_mult(), 1.6) -- a weak signal makes it longer
 end
@@ -1612,7 +1605,7 @@ function F.defrag_round()
 end
 function F.defrag_end(why: string)
 	local d = F.dfr
-	d.note = string.format("defrag %s: +%d (cpu %d ram %d)", why, d.won, cpu, ram)
+	d.note = T("defrag_note", why, d.won, cpu, ram)
 	d.done_in = 1.6
 	vise.log(string.format("%sdefrag over (%s) after pass %d of %d: %d points back, cpu %d, ram %d", TAG, why, d.round, d.rounds, d.won, cpu, ram))
 end
@@ -1620,7 +1613,7 @@ end
 function F.defrag_start()
 	F.res_refresh()
 	if F.full() then
-		home_note = "nothing to defrag: all clean"
+		home_note = T("defrag_nothing")
 		return
 	end
 	local d = F.dfr
@@ -1647,9 +1640,9 @@ function F.defrag_tick(dt: number)
 			if not d.good then
 				F.defrag_end(d.why)
 			elseif F.full() then
-				F.defrag_end("clean")
+				F.defrag_end(T("defrag_clean"))
 			elseif d.round >= d.rounds then
-				F.defrag_end("done")
+				F.defrag_end(T("defrag_done"))
 			else
 				F.defrag_round()
 			end
@@ -1658,7 +1651,7 @@ function F.defrag_tick(dt: number)
 	end
 	d.t += dt
 	if hit.back then
-		F.defrag_end("stopped")
+		F.defrag_end(T("defrag_stopped"))
 	elseif hit.up or hit.down or hit.left or hit.right then
 		local cx, cy = (d.sel - 1) % d.cols, math.floor((d.sel - 1) / d.cols)
 		if hit.up then
@@ -1681,10 +1674,10 @@ function F.defrag_tick(dt: number)
 			d.won += g
 			F.res_save()
 		else
-			d.why = "wrong block"
+			d.why = T("defrag_wrong")
 		end
 	elseif d.t >= d.limit then
-		d.good, d.flash, d.why = false, 0.9, "too slow"
+		d.good, d.flash, d.why = false, 0.9, T("defrag_slow")
 	end
 end
 
@@ -1791,6 +1784,7 @@ function F.ram_poll()
 		return
 	end
 	F.ram.at = anim_t
+	F.ram_call("lang", Lang.code())
 	local rows = F.ram_call("rows")
 	F.ram.rows = if type(rows) == "table" then rows else {}
 	local sk = F.ram_call("skins")
@@ -1820,7 +1814,7 @@ function F.ov(k: string, x: number, y: number, w: number, h: number, a: any, b: 
 end
 
 function F.ram_info(): any
-	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn") }
+	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn"), lang = Lang.code() }
 end
 
 F.ROW_WORDS = { cam = { "./cctv --wipe", "loop the cameras" }, dark = { "./lights --kill", "lights out" }, lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
@@ -1837,7 +1831,7 @@ function F.row_label(rows: { string }, i: number): string
 	end
 	local words = if rows == ROWS_TERM then wd[1] else wd[2]
 	if id == "lx" and F.lx.on then
-		words ..= " [on]"
+		words ..= T("row_on")
 	elseif id == "cam" and F.cam.left > 0 then
 		words ..= string.format(" [%ds]", math.ceil(F.cam.left))
 	elseif id == "dark" and F.dark.left > 0 then
@@ -1863,18 +1857,18 @@ function F.lx_pick()
 	local st = F.lx_call("status")
 	local stake = F.BANK[F.opt("bank")] or 25
 	if st == nil then
-		home_note = "exchange not answering"
+		home_note = T("lx_no_answer")
 	elseif st.on == true then
 		st = F.lx_call("off")
-		home_note = string.format("bot out: $%d made in all", if st ~= nil and type(st.profit) == "number" then st.profit else 0)
+		home_note = T("lx_bot_out", if st ~= nil and type(st.profit) == "number" then st.profit else 0)
 	elseif st.ready ~= true then
-		home_note = "no bank account to trade"
+		home_note = T("lx_no_bank")
 	elseif F.low_power() then
-		home_note = "not enough cpu / ram" -- little memory, fewer tricks
+		home_note = T("lx_no_power") -- little memory, fewer tricks
 	else
 		local lev = if F.cap() >= 200 then 10 elseif F.cap() >= 150 then 5 else 2
 		st = F.lx_call("on", lev, stake)
-		home_note = if st ~= nil and st.on == true then string.format("bot trading: x%d, %d%% bank", lev, stake) else "exchange said no"
+		home_note = if st ~= nil and st.on == true then T("lx_trading", lev, stake) else T("lx_said_no")
 	end
 	F.lx.at = -1e9
 	vise.log(string.format("%sexchange takeover picked (ai %d): %s", TAG, F.cap(), home_note))
@@ -1900,6 +1894,7 @@ F.SET = {
 	-- on: the day's server flood is only a few lines in the admin log, not the fifteen-second scene
 	{ key = "flood", label = "server flood fix", names = { "off", "on" }, first = 1 },
 	{ key = "sn", label = "season", names = { "auto", "spring", "summer", "autumn", "winter" }, first = 1 },
+	{ key = "lang", label = "language", names = Lang.NAMES, first = 1 },
 }
 F.BANK = { 10, 25, 50 }
 F.CHAT_ODDS = { 0, 0.25, 0.6 } -- the chance each minute that somebody is on the channel
@@ -1907,6 +1902,56 @@ F.set = { sel = 1, val = {} }
 for _, st in ipairs(F.SET) do
 	local v = F.stored("set_" .. st.key)
 	F.set.val[st.key] = if v >= 1 and (v <= #st.names or st.key == "skin") then v else st.first
+end
+Lang.set(Lang.CODES[F.set.val.lang] or "en")
+
+function F.apply_lang()
+	local code = Lang.set(Lang.CODES[F.opt("lang")] or "en")
+	F.NET_GEN[0] = T("net_no_service")
+	F.BOOT_LOADS = Lang.tbl("boot_loads")
+	F.ROWS_HOME = Lang.tbl("rows_home")
+	ai.subs = Lang.tbl("ai_subs")
+	ai.goals = Lang.tbl("ai_goals")
+	local rw = Lang.tbl("row_words_home")
+	for k, wd in pairs(F.ROW_WORDS) do
+		if rw[k] ~= nil then
+			wd[2] = rw[k]
+		end
+	end
+	local sl, sn = Lang.tbl("set_labels"), Lang.tbl("set_names")
+	for _, st in ipairs(F.SET) do
+		if sl[st.key] ~= nil then
+			st.label = sl[st.key]
+		end
+		if st.key == "skin" then
+			local base = sn.skin
+			if base ~= nil then
+				st.names[1], st.names[2], st.names[3] = base[1], base[2], base[3]
+			end
+		elseif sn[st.key] ~= nil then
+			st.names = sn[st.key]
+		end
+	end
+	F.ASK_NEAR = Lang.tbl("ask_near")
+	F.SCORE_KINDS = Lang.tbl("score_kinds")
+	F.SITE_WORDS = Lang.tbl("site_words")
+	F.TAKE_WORDS = Lang.tbl("take_words")
+	F.FUEL = Lang.tbl("fuel")
+	F.HIDDEN = Lang.tbl("hidden")
+	F.CP_TEXT = T("cp_text")
+	F.SPIN = Lang.tbl("spin")
+	F.COP_LINES = Lang.tbl("cop_lines")
+	F.CHATS = Lang.tbl("chats")
+	F.AREAS = Lang.tbl("areas")
+	F.FLOOD_WHO = Lang.tbl("flood_who")
+	F.FLOOD_DID = Lang.tbl("flood_did")
+	F.FLOOD_END = Lang.tbl("flood_end")
+	F.WIN_TITLES = { result = T("win_result"), locked = T("win_locked") }
+	if F.ask ~= nil then
+		F.ask.list = nil
+	end
+	F.ram_call("lang", code)
+	F.ram.at = -9.0
 end
 
 function F.opt(key: string): number
@@ -1966,6 +2011,9 @@ function F.set_tick(dt: number)
 		pcall(vise.storage.set, "set_" .. st.key, v)
 		if st.key == "skin" then
 			F.tile_dirty = true
+		elseif st.key == "lang" then
+			F.apply_lang()
+			F.ram_poll()
 		end
 		if st.key == "bank" and F.lx.on then
 			F.lx_call("on", nil, F.BANK[v]) -- a running takeover takes the new stake at once
@@ -1981,33 +2029,17 @@ end
 -- names a place puts the map waypoint on it.
 F.ask = { sel = 1, out = nil, t = 0.0, turn = 0 }
 -- kinds of the game's own places a "nearest" question asks for
-F.ASK_NEAR = {
-	pawn = { "pawn", "pawn shop" }, tech = { "electronics", "tech shop" }, store = { "convenience", "store" }, food = { "fastfood", "food" },
-	court = { "basketball", "street court" }, stunt = { "stunts", "stunt spot" }, biz = { "enterprises", "business" },
-}
+F.ASK_NEAR = Lang.tbl("ask_near")
 F.CIPHER = "0123456789ABCDEF#=+/"
 -- the game's own kinds a score is picked from when there is no shop list
-F.SCORE_KINDS = {
-	{ "pawn", "pawn shop", 2, "a gun on the owner" }, { "electronics", "electronics store", 2, "a gun, and a van helps" },
-	{ "convenience", "convenience store", 2, "a gun on the clerk" }, { "shops", "shop", 1, "a gun on the clerk" },
-}
+F.SCORE_KINDS = Lang.tbl("score_kinds")
 -- what a listed shop is, how much is in it (1 to 3, the bot's guess) and what to bring
-F.SITE_WORDS = {
-	JWX = { "jewelry store", 3, "mask + something for the glass" }, ICE = { "icegem jewelry", 3, "mask + something for the glass" },
-	PNX = { "pawn shop", 2, "a gun on the owner" }, TCX = { "electronics store", 2, "a gun, and a van helps" },
-	CVX = { "convenience store", 2, "a gun on the clerk" }, TFS = { "24/7 till", 2, "a gun on the clerk" },
-	RON = { "gas station till", 1, "a gun on the clerk" }, LTD = { "gas station till", 1, "a gun on the clerk" },
-	XRO = { "gas station till", 1, "a gun on the clerk" }, GLO = { "gas station till", 1, "a gun on the clerk" },
-	RTX = { "corner shop", 1, "a gun on the clerk" }, CLX = { "clothes shop", 1, "a gun on the clerk" },
-	NOL = { "nola store", 1, "a gun on the clerk" }, FTU = { "tucci store", 2, "a gun on the clerk" },
-	FDX = { "food counter", 1, "a gun on the clerk" }, SIP = { "sipster", 1, "a gun on the clerk" },
-	POL = { "pollo diablo", 1, "a gun on the clerk" }, BSH = { "burger shot", 1, "a gun on the clerk" }, PWE = { "peewees", 1, "a gun on the clerk" },
-}
+F.SITE_WORDS = Lang.tbl("site_words")
 F.TAKE = { 1, 2.2, 5 }
-F.TAKE_WORDS = { "small", "decent", "big" }
-F.FUEL = { FGX = "no-name fuel", XRO = "xero", MRX = "marina fuel", TFS = "24/7", RON = "ron", ARR = "arrow", GLO = "globe oil", LTD = "ltd" }
+F.TAKE_WORDS = Lang.tbl("take_words")
+F.FUEL = Lang.tbl("fuel")
 -- kinds of place in the game's own list, the rarest first
-F.HIDDEN = { { "collectibles", "collectible" }, { "stunts", "stunt spot" }, { "stash", "stash" }, { "enterprises", "business" }, { "basketball", "street court" } }
+F.HIDDEN = Lang.tbl("hidden")
 
 -- The questions. The fuel question and the stock tip are only offered when
 -- the optional exchange mod is there. The list is kept until that changes.
@@ -2015,16 +2047,17 @@ function F.ask_list(): { { string } }
 	local a = F.ask
 	local key = (if F.sites() then 1 else 0) + (if F.lx.has then 2 else 0)
 	if a.list == nil or a.key ~= key then
+		local qt = Lang.tbl("ask_questions")
 		local q = {
-			{ "best score near me?", "score" }, { "anything hidden near me?", "hidden" }, { "nearest cash machine?", "atm" },
-			{ "nearest pawn shop?", "pawn" }, { "nearest tech shop?", "tech" }, { "nearest store?", "store" }, { "where do i eat?", "food" },
-			{ "nearest street court?", "court" }, { "nearest stunt spot?", "stunt" }, { "nearest business?", "biz" },
-			{ "how are you holding up?", "self" },
+			{ qt.score, "score" }, { qt.hidden, "hidden" }, { qt.atm, "atm" },
+			{ qt.pawn, "pawn" }, { qt.tech, "tech" }, { qt.store, "store" }, { qt.food, "food" },
+			{ qt.court, "court" }, { qt.stunt, "stunt" }, { qt.biz, "biz" },
+			{ qt.self, "self" },
 		}
 		if key % 2 == 1 then
-			table.insert(q, 3, { "where do i fuel up?", "fuel" })
+			table.insert(q, 3, { qt.fuel, "fuel" })
 			if key >= 2 then
-				table.insert(q, 4, { "what stock do i short?", "short" })
+				table.insert(q, 4, { qt.short, "short" })
 			end
 		end
 		a.list, a.key = q, key
@@ -2065,7 +2098,7 @@ end
 
 function F.compass(dx: number, dy: number): string
 	local a = math.deg(math.atan2(dx, dy)) % 360 -- 0 north, 90 east
-	local names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
+	local names = Lang.tbl("compass")
 	return names[math.floor((a + 22.5) % 360 / 45) + 1]
 end
 
@@ -2097,10 +2130,10 @@ end
 
 function F.ask_way(lines: { Line }, x: number, y: number, z: number)
 	if F.opt("way") ~= 2 then
-		table.insert(lines, F.L("> waypoint off (./config)", "term"))
+		table.insert(lines, F.L(T("ask_way_off"), "term"))
 		return
 	end
-	table.insert(lines, if F.mark(x, y, z) then F.L("> waypoint set", "green") else F.L("> gps would not take it", "red"))
+	table.insert(lines, if F.mark(x, y, z) then F.L(T("ask_way_set"), "green") else F.L(T("ask_way_fail"), "red"))
 end
 
 -- The nearest place of one kind, named and marked.
@@ -2108,11 +2141,11 @@ function F.ask_near(lines: { Line }, kind: string, word: string, px: number, py:
 	local bx, by, bz, d = F.place(kind, px, py, pz, 5000.0)
 	vise.log(string.format("%sask %s: %s", TAG, kind, if d ~= nil then tostring(math.floor(d)) .. " m" else "none"))
 	if bx == nil or by == nil or bz == nil or d == nil then
-		table.insert(lines, F.L("> no " .. word .. " in 5 km", "orange"))
+		table.insert(lines, F.L(T("ask_no_near", word), "orange"))
 		return
 	end
 	F.ask.d = d
-	table.insert(lines, F.L(string.format("> %s %d m %s", word, math.floor(d), F.compass(bx - px, by - py)), "green"))
+	table.insert(lines, F.L(T("ask_near_found", word, math.floor(d), F.compass(bx - px, by - py)), "green"))
 	F.ask_way(lines, bx, by, bz)
 end
 
@@ -2131,16 +2164,16 @@ function F.ask_score_game(lines: { Line }, px: number, py: number, pz: number)
 			end
 		end
 	end
-	table.insert(lines, F.L(string.format("> %d places weighed", seen), "term"))
+	table.insert(lines, F.L(T("ask_weighed", seen), "term"))
 	if best == nil then
-		table.insert(lines, F.L("> nothing worth it within 4 km", "orange"))
+		table.insert(lines, F.L(T("ask_nothing_worth"), "orange"))
 		return
 	end
 	F.ask.d, F.ask.take = bd, best[3]
-	table.insert(lines, F.L("> best: " .. best[2], "green"))
+	table.insert(lines, F.L(T("ask_best", best[2]), "green"))
 	table.insert(lines, F.L(string.format("> %d m %s", math.floor(bd), F.compass(bx - px, by - py)), "term"))
-	table.insert(lines, F.L("> take: " .. F.TAKE_WORDS[best[3]] .. " (my guess)", "term"))
-	table.insert(lines, F.L("> bring: " .. best[4], "term"))
+	table.insert(lines, F.L(T("ask_take", F.TAKE_WORDS[best[3]]), "term"))
+	table.insert(lines, F.L(T("ask_bring", best[4]), "term"))
 	F.ask_way(lines, bx, by, bz)
 	vise.log(string.format("%sask score: %s at %.0f, %.0f (%d m)", TAG, best[1], bx, by, math.floor(bd)))
 end
@@ -2164,19 +2197,19 @@ function F.ask_score(lines: { Line }, px: number, py: number, pz: number)
 			end
 		end
 	end
-	table.insert(lines, F.L(string.format("> %d places weighed", #sites), "term"))
+	table.insert(lines, F.L(T("ask_weighed", #sites), "term"))
 	if best == nil then
-		table.insert(lines, F.L("> nothing worth it within 4 km", "orange"))
+		table.insert(lines, F.L(T("ask_nothing_worth"), "orange"))
 		return
 	end
 	local wd = F.SITE_WORDS[best[3]]
 	F.ask.d, F.ask.take = bd, wd[2]
-	table.insert(lines, F.L("> best: " .. wd[1], "green"))
+	table.insert(lines, F.L(T("ask_best", wd[1]), "green"))
 	table.insert(lines, F.L(string.format("> %d m %s, %s", math.floor(bd), F.compass(best[1] - px, best[2] - py), string.lower(tostring(best[5]))), "term"))
-	table.insert(lines, F.L("> take: " .. F.TAKE_WORDS[wd[2]] .. " (my guess)", "term"))
-	table.insert(lines, F.L("> bring: " .. wd[3], "term"))
+	table.insert(lines, F.L(T("ask_take", F.TAKE_WORDS[wd[2]]), "term"))
+	table.insert(lines, F.L(T("ask_bring", wd[3]), "term"))
 	if F.lx.has then
-		table.insert(lines, F.L("> tip: short " .. tostring(best[3]) .. " first", "term"))
+		table.insert(lines, F.L(T("ask_tip_short", tostring(best[3])), "term"))
 	end
 	F.ask_way(lines, best[1], best[2], pz)
 	vise.log(string.format("%sask score: %s %s at %.0f, %.0f (%d m)", TAG, tostring(best[3]), tostring(best[4]), best[1], best[2], math.floor(bd)))
@@ -2196,11 +2229,11 @@ function F.ask_fuel(lines: { Line }, px: number, py: number, pz: number)
 		end
 	end
 	if best == nil then
-		table.insert(lines, F.L("> no pump map on this phone", "orange"))
+		table.insert(lines, F.L(T("ask_no_pump_map"), "orange"))
 		return
 	end
 	F.ask.d = bd
-	table.insert(lines, F.L("> pump: " .. (F.FUEL[best[3]] or "fuel"), "green"))
+	table.insert(lines, F.L(T("ask_pump", F.FUEL[best[3]] or T("fuel_default")), "green"))
 	table.insert(lines, F.L(string.format("> %d m %s, %s", math.floor(bd), F.compass(best[1] - px, best[2] - py), string.lower(tostring(best[5]))), "term"))
 	F.ask_way(lines, best[1], best[2], pz)
 end
@@ -2212,7 +2245,7 @@ function F.ask_hidden(lines: { Line }, px: number, py: number, pz: number): bool
 		table.insert(seen, kind[1] .. "=" .. (if d ~= nil then tostring(math.floor(d)) else "none"))
 		if bx ~= nil and by ~= nil and bz ~= nil and d ~= nil then
 			F.ask.d = d
-			table.insert(lines, F.L("> signal: " .. kind[2], "green"))
+			table.insert(lines, F.L(T("ask_signal", kind[2]), "green"))
 			table.insert(lines, F.L(string.format("> %d m %s", math.floor(d), F.compass(bx - px, by - py)), "term"))
 			F.ask_way(lines, bx, by, bz)
 			vise.log(TAG .. "ask hidden: " .. table.concat(seen, " "))
@@ -2220,7 +2253,7 @@ function F.ask_hidden(lines: { Line }, px: number, py: number, pz: number): bool
 		end
 	end
 	vise.log(TAG .. "ask hidden: " .. table.concat(seen, " "))
-	table.insert(lines, F.L("> nothing hidden within 3 km", "orange"))
+	table.insert(lines, F.L(T("ask_nothing_hidden"), "orange"))
 	return false
 end
 
@@ -2228,18 +2261,18 @@ function F.ask_atm(lines: { Line }, px: number, py: number, pz: number)
 	local bx, by, bz, d = F.place("atms", px, py, pz, 5000.0)
 	vise.log(string.format("%sask atm: %s", TAG, if d ~= nil then tostring(math.floor(d)) .. " m" else "none"))
 	if bx == nil or by == nil or bz == nil or d == nil then
-		table.insert(lines, F.L("> no cash machine in 5 km", "orange"))
+		table.insert(lines, F.L(T("ask_no_atm"), "orange"))
 		return
 	end
 	F.ask.d = d
-	table.insert(lines, F.L(string.format("> atm %d m %s", math.floor(d), F.compass(bx - px, by - py)), "green"))
+	table.insert(lines, F.L(T("ask_atm_found", math.floor(d), F.compass(bx - px, by - py)), "green"))
 	F.ask_way(lines, bx, by, bz)
 end
 
 function F.ask_short(lines: { Line }, px: number, py: number)
 	local sites = F.sites()
 	if not sites or not F.lx.has then
-		table.insert(lines, F.L("> no exchange on this phone", "orange"))
+		table.insert(lines, F.L(T("ask_no_exchange"), "orange"))
 		return
 	end
 	local best, bd = nil, math.huge
@@ -2252,14 +2285,14 @@ function F.ask_short(lines: { Line }, px: number, py: number)
 		end
 	end
 	if best == nil then
-		table.insert(lines, F.L("> nothing listed near you", "orange"))
+		table.insert(lines, F.L(T("ask_nothing_listed"), "orange"))
 		return
 	end
 	table.insert(lines, F.L(string.format("> %s, %d m: %s", F.SITE_WORDS[best[3]][1], math.floor(bd), tostring(best[3])), "green"))
 	F.ask.d = bd
-	table.insert(lines, F.L("> short " .. tostring(best[3]) .. ", then rob it", "term"))
-	table.insert(lines, F.L("> the news drops it 5 to 20%", "term"))
-	table.insert(lines, F.L("> close the short, keep both", "term"))
+	table.insert(lines, F.L(T("ask_short_1", tostring(best[3])), "term"))
+	table.insert(lines, F.L(T("ask_short_2"), "term"))
+	table.insert(lines, F.L(T("ask_short_3"), "term"))
 end
 
 function F.ask_run(i: number)
@@ -2272,23 +2305,23 @@ function F.ask_run(i: number)
 	F.res_refresh()
 	if F.low_power() then
 		-- little memory, fewer tricks
-		table.insert(lines, F.L("> not enough cpu / ram to think", "orange"))
-		table.insert(lines, F.L("> defrag, reformat or a tech shop", "term"))
+		table.insert(lines, F.L(T("ask_no_think"), "orange"))
+		table.insert(lines, F.L(T("ask_fix_hint"), "term"))
 	else
 		local ok, px, py, pz = F.here()
 		local id = q[2]
 		a.d, a.take = 0, 0
 		if id == "self" then
-			table.insert(lines, F.L(string.format("> cpu %d ram %d of %d", cpu, ram, F.cap()), "green"))
-			table.insert(lines, F.L("> thinking wears me down", "term"))
-			table.insert(lines, F.L("> far and rich answers cost more", "term"))
+			table.insert(lines, F.L(T("ask_self_1", cpu, ram, F.cap()), "green"))
+			table.insert(lines, F.L(T("ask_self_2"), "term"))
+			table.insert(lines, F.L(T("ask_self_3"), "term"))
 		elseif not ok then
-			table.insert(lines, F.L("> no gps fix", "red"))
+			table.insert(lines, F.L(T("ask_no_gps"), "red"))
 		elseif id == "score" then
 			F.ask_score(lines, px, py, pz)
 		elseif id == "hidden" then
 			if not F.ask_hidden(lines, px, py, pz) then
-				table.insert(lines, F.L("> but while you are here:", "term"))
+				table.insert(lines, F.L(T("ask_while_here"), "term"))
 				if F.sites() then
 					F.ask_fuel(lines, px, py, pz)
 				else
@@ -2399,39 +2432,39 @@ end
 function F.auto_hack(veh: any)
 	F.res_refresh()
 	if F.tracker_on(veh) == nil and F.car_record(veh).keyed then
-		home_note = "clean, and you hold the key"
+		home_note = T("note_clean_key")
 		return
 	elseif not F.auto_ok() then
-		home_note = string.format("needs %d cpu / ram", F.AUTO_COST)
+		home_note = T("note_needs_power", F.AUTO_COST)
 		return
 	elseif F.low_power() then
-		home_note = "not enough cpu / ram"
+		home_note = T("lx_no_power")
 		return
 	end
-	local lines = { F.L("$ ./autohack --clone", "term"), F.L(string.format("> ai at %d%%: no games", F.cap()), "orange") }
+	local lines = { F.L("$ ./autohack --clone", "term"), F.L(T("auto_no_games", F.cap()), "orange") }
 	local kind, gone, okk = F.auto_do(veh)
 	if kind ~= nil then
 		for _ = 1, 5 do
 			table.insert(lines, F.L("$ " .. F.shell_line(), "term"))
 		end
-		table.insert(lines, if gone then F.L("> " .. kind .. " tracker: DEAD", "green") else F.L("> the tracker did not answer", "red"))
+		table.insert(lines, if gone then F.L(T("con_tracker_dead", kind), "green") else F.L(T("con_no_answer"), "red"))
 		target_kind = kind
 	else
-		table.insert(lines, F.L("> no tracker on this one", "white"))
+		table.insert(lines, F.L(T("auto_no_tracker"), "white"))
 	end
-	table.insert(lines, F.L("> sniffing key fob 0x" .. F.hx(4), "term"))
+	table.insert(lines, F.L(T("auto_sniff", F.hx(4)), "term"))
 	for _ = 1, 6 do
-		table.insert(lines, F.L("rolling code 0x" .. F.hx(4) .. " .. ok", "term"))
+		table.insert(lines, F.L(T("auto_rolling", F.hx(4)), "term"))
 	end
 	if okk then
-		table.insert(lines, F.L("KEY CLONED", "green", true))
-		table.insert(lines, F.L("> this one is yours now", "white"))
+		table.insert(lines, F.L(T("auto_key_cloned"), "green", true))
+		table.insert(lines, F.L(T("auto_yours"), "white"))
 	else
-		table.insert(lines, F.L("NO KEY", "red", true))
-		table.insert(lines, F.L("> the fob did not answer", "white"))
+		table.insert(lines, F.L(T("auto_no_key"), "red", true))
+		table.insert(lines, F.L(T("auto_fob_no_answer"), "white"))
 	end
 	table.insert(lines, F.L(string.format("> -%d cpu -%d ram", F.AUTO_COST, F.AUTO_COST), "orange"))
-	table.insert(lines, F.L("# phone down", "pink"))
+	table.insert(lines, F.L(T("con_phone_down"), "pink"))
 	target = veh
 	F.show_console(okk, lines, 0.22 * F.link_mult(), 1.6)
 end
@@ -2444,7 +2477,7 @@ end
 -- the phone can pay for it.
 F.cp = { veh = nil, wait = 0.0, seen = nil, said = false, pic = nil, pic_tried = false, sx = buffer.create(8), sy = buffer.create(8),
 	b_hit = nil, b_where = nil, b_normal = nil, b_ent = nil }
-F.CP_TEXT = "HACK CAR"
+F.CP_TEXT = T("cp_text")
 F.CP_EDGE = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -0.7, -0.7 }, { 0.7, -0.7 }, { -0.7, 0.7 }, { 0.7, 0.7 } }
 F.CP_TEXT_Y = -0.14 -- the words against the pictures, in line heights (less: higher)
 F.CP_REACH = 3.0 -- metres: how far the rays look for a car
@@ -2664,14 +2697,14 @@ end
 -- closest electronics store (a pawn shop if there is none), the map waypoint
 -- is put on it, and walking in there on foot services the phone: processor
 -- and memory back to full.
-F.SHOP_KINDS = { { "electronics", 0x049177FE }, { "pawn", 0xAE8A0040 } }
+F.SHOP_KINDS = { { "shop_electronics", 0x049177FE }, { "shop_pawn", 0xAE8A0040 } }
 F.shop = nil
 F.shop_in = 0.0
 
 function F.shop_route()
 	F.res_refresh()
 	if F.full() then
-		home_note = "nothing to fix: all clean"
+		home_note = T("note_nothing_fix")
 		return
 	end
 	local ok, ped = call("PLAYER::PLAYER_PED_ID", "->h")
@@ -2680,7 +2713,7 @@ function F.shop_route()
 	end
 	local okc, px, py, pz = call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, false)
 	if not okc or type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then
-		home_note = "no gps fix"
+		home_note = T("note_no_gps")
 		return
 	end
 	for _, kind in ipairs(F.SHOP_KINDS) do
@@ -2692,7 +2725,7 @@ function F.shop_route()
 				local dist = math.sqrt((px - bx) ^ 2 + (py - by) ^ 2)
 				local okw, errw = call("HUD::_SET_NEW_WAYPOINT_AT_COORD", "f32,f32,f32,i32->", bx, by, bz, 0)
 				F.shop = { x = bx, y = by, z = bz, kind = kind[1] }
-				home_note = string.format("%s shop %d m: route set", kind[1], math.floor(dist))
+				home_note = T("note_route_set", T(kind[1]), math.floor(dist))
 				vise.log(string.format("%stech shop: %s place %08X at %.0f, %.0f, %.0f, %d m away; waypoint %s", TAG, kind[1], loc, bx, by, bz, math.floor(dist),
 					tostring(okw and true or errw)))
 				return
@@ -2700,7 +2733,7 @@ function F.shop_route()
 			vise.log(string.format("%stech shop: place %08X gave no spot (%s %s %s)", TAG, loc, tostring(okb), tostring(bx), tostring(by)))
 		end
 	end
-	home_note = "no tech shop on the map"
+	home_note = T("note_no_tech")
 end
 
 -- Runs whether the app is up or not: has the player walked into the shop?
@@ -2727,7 +2760,7 @@ function F.shop_watch(dt: number)
 		call("MAP::SET_WAYPOINT_OFF", "->")
 		F.res_refresh()
 		if F.full() then
-			home_note = "tech shop: nothing to fix"
+			home_note = T("note_tech_clean")
 			vise.log(TAG .. "tech shop reached with everything full: no service counted")
 			return
 		end
@@ -2744,14 +2777,14 @@ function F.shop_watch(dt: number)
 				nxt = g[1] - F.visits
 			end
 		end
-		home_note = if grew then string.format("the ai grew: %d%% now", cap) else string.format("serviced: %d%% (visit %d)", cap, F.visits)
+		home_note = if grew then T("note_ai_grew", cap) else T("note_serviced", cap, F.visits)
 		vise.log(string.format("%stech shop reached on foot (service %d): cpu %d to %d, ram %d to %d%s", TAG, F.visits, c0, cap, r0, cap,
 			if grew then string.format("; the ai grew from %d to %d", cap0, cap) else ""))
 		if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
 			local body = if grew
-				then string.format("The AI grew: processor and memory now hold %d%%%s", cap, if cap0 < 125 then ". New command: hack car" else "")
-				elseif nxt > 0 then string.format("Phone serviced: %d%%. %d more services until the AI grows", cap, nxt)
-				else string.format("Phone serviced: processor and memory at %d%%", cap)
+				then T("toast_grew", cap, if cap0 < 125 then T("toast_grew_cmd") else "")
+				elseif nxt > 0 then T("toast_serviced_next", cap, nxt)
+				else T("toast_serviced", cap)
 			pcall(vise.gameui.notice, "toast", "Larp Bot", body, nil, 6)
 		end
 	end
@@ -2776,13 +2809,13 @@ function F.side_pick(id: string)
 	F.res_refresh()
 	local st = if id == "cam" then F.cam else F.dark
 	if st.left > 0 then
-		home_note = string.format("%s: %d s left", if id == "cam" then "feeds looped" else "lights out", math.ceil(st.left))
+		home_note = T("side_left", if id == "cam" then T("side_feeds_looped") else T("side_lights_out"), math.ceil(st.left))
 		return
 	elseif st.cool > 0 then
-		home_note = string.format("cooling down: %d s", math.ceil(st.cool))
+		home_note = T("side_cooling", math.ceil(st.cool))
 		return
 	elseif F.low_power() then
-		home_note = "not enough cpu / ram"
+		home_note = T("lx_no_power")
 		return
 	end
 	if id == "cam" then
@@ -2804,7 +2837,7 @@ function F.side_pick(id: string)
 						end
 					end
 					vise.log(TAG .. "cctv: no site in reach; " .. far)
-					home_note = "no cameras within 150 m"
+					home_note = T("side_no_cams")
 					return
 				end
 				st.site = site
@@ -2831,8 +2864,8 @@ function F.side_won()
 		F.cam.left, F.cam.t, F.cam.wipes = 180.0 * long, 0.0, 0
 		vise.log(string.format("%scctv: feeds looped for %d s", TAG, 180 * long))
 		F.show_console(true, {
-			F.L("$ ./cctv --wipe", "term"), F.L("> feed spliced: loop running", "green"), F.L(string.format("> footage wiped for %d:00", 3 * long), "green"),
-			F.L("> cloud cams: delayed only", "orange"), F.L("# do your thing. then leave.", "term"),
+			F.L("$ ./cctv --wipe", "term"), F.L(T("side_cam_spliced"), "green"), F.L(T("side_cam_wiped", 3 * long), "green"),
+			F.L(T("side_cam_cloud"), "orange"), F.L(T("side_cam_leave"), "term"),
 		}, 0.3, 2.5)
 	else
 		F.dark.left, F.dark.t, F.dark.cars, F.dark.n = 90.0 * long, 0.0, {}, 0
@@ -2840,8 +2873,8 @@ function F.side_won()
 		local okl = call("GRAPHICS::DISABLE_LODLIGHTS", "b->", true)
 		vise.log(TAG .. "lights: out for " .. tostring(90 * long) .. " s (distant lights call ok " .. tostring(okl) .. ")")
 		F.show_console(true, {
-			F.L("$ ./lights --kill", "term"), F.L("> breaker tripped: grid dark", "green"), F.L("> cars nearby going dark", "green"),
-			F.L(if long == 2 then "> back on in 3:00" else "> back on in 1:30", "orange"), F.L("# move.", "term"),
+			F.L("$ ./lights --kill", "term"), F.L(T("side_lights_trip"), "green"), F.L(T("side_lights_cars"), "green"),
+			F.L(if long == 2 then T("side_lights_back_3") else T("side_lights_back_130"), "orange"), F.L(T("side_lights_move"), "term"),
 		}, 0.3, 2.5)
 	end
 end
@@ -2863,9 +2896,9 @@ function F.side_failed(why: string)
 	end
 	vise.log(string.format("%s%s hack failed (%s); law: %s; cooling 120 s", TAG, tostring(id), why, law))
 	F.show_console(false, {
-		F.L(if id == "cam" then "!! SPLICE REJECTED" else "!! BREAKER HELD", "red", true), F.L("> " .. why, "white"),
-		F.L(if id == "cam" then "> the site's alarm is ringing" else "> the grid stays lit", "orange"),
-		F.L("> tool cooling 2:00", "white"), F.L("# connection closing...", "term"),
+		F.L(if id == "cam" then T("side_cam_rej") else T("side_lights_held"), "red", true), F.L("> " .. why, "white"),
+		F.L(if id == "cam" then T("side_cam_alarm") else T("side_lights_lit"), "orange"),
+		F.L(T("side_tool_cool"), "white"), F.L(T("con_closing"), "term"),
 	}, 0.3, 2.5)
 end
 
@@ -2931,7 +2964,7 @@ function F.side_tick(dt: number)
 			vise.log(string.format("%scctv: feeds live again after %d wipes; the law knew (%s) at the start, (%s) at the end", TAG, c.wipes, tostring(c.first),
 				if okp and ped ~= NO_HANDLE then F.law_known(ped) else "?"))
 			if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
-				pcall(vise.gameui.notice, "toast", "Larp Bot", "Camera feeds are live again", nil, 5)
+				pcall(vise.gameui.notice, "toast", "Larp Bot", T("toast_cams_live"), nil, 5)
 			end
 		end
 	end
@@ -2976,7 +3009,7 @@ function F.side_tick(dt: number)
 		if d.left <= 0 then
 			F.dark_end()
 			if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
-				pcall(vise.gameui.notice, "toast", "Larp Bot", "The lights are back on", nil, 5)
+				pcall(vise.gameui.notice, "toast", "Larp Bot", T("toast_lights_back"), nil, 5)
 			end
 		end
 	end
@@ -3045,7 +3078,7 @@ function F.fmt_boost(dt: number)
 	f.flash, f.cut = 1.6, cut
 	f.n += 1
 	f.took += cut
-	table.insert(fmt_buf, F.L(if skin == 2 then string.format("wizard: cast haste.sh  -%ds", cut) else string.format("garden: new leaf, shade  -%ds", cut), "term"))
+	table.insert(fmt_buf, F.L(if skin == 2 then T("fmt_wizard", cut) else T("fmt_garden", cut), "term"))
 	while #fmt_buf > 9 do
 		table.remove(fmt_buf, 1)
 	end
@@ -3063,7 +3096,7 @@ function F.home_pick()
 			F.ram.ops = nil
 			screen = "ram"
 		else
-			home_note = if type(res) == "string" then res else "addon not answering"
+			home_note = if type(res) == "string" then res else T("note_addon_no_ans")
 		end
 		return
 	elseif id == "lx" then
@@ -3090,14 +3123,14 @@ function F.home_pick()
 	if selected == 3 then
 		F.res_refresh()
 		if F.full() then
-			home_note = "chips cool, memory clean"
+			home_note = T("fmt_clean")
 			return
 		end
 		local secs = F.fmt_seconds()
 		lock_left, lock_total, lock_kind = secs, secs, "FMT"
-		fmt_buf = { F.L("$ mkfs.ram --cool", "term"), F.L(string.format("> app locked %d:%02d", secs // 60, secs % 60), "term") }
+		fmt_buf = { F.L("$ mkfs.ram --cool", "term"), F.L(T("fmt_locked", secs // 60, secs % 60), "term") }
 		if F.oc() then
-			table.insert(fmt_buf, F.L("> overclock: twice as fast", "term"))
+			table.insert(fmt_buf, F.L(T("fmt_oc"), "term"))
 		end
 		F.fmt.t, F.fmt.flash, F.fmt.n, F.fmt.took = 0.0, 0.0, 0, 0
 		screen = "locked"
@@ -3108,7 +3141,7 @@ function F.home_pick()
 	end
 	local veh = F.current_vehicle()
 	if veh == nil then
-		home_note = "get in a vehicle first"
+		home_note = T("note_get_in_veh")
 		return
 	end
 	if selected == 7 then
@@ -3119,11 +3152,11 @@ function F.home_pick()
 		F.brute_refresh()
 		local kind = F.tracker_on(veh)
 		if kind == nil then
-			home_note = if F.car_record(veh).hacked then "already clean: you hacked it" else "no tracker on this one"
+			home_note = if F.car_record(veh).hacked then T("note_already_clean") else T("note_no_tracker")
 		elseif not brute_ok then
-			home_note = string.format("needs %d cpu / ram", F.BRUTE_COST)
+			home_note = T("note_needs_power", F.BRUTE_COST)
 		elseif F.low_power() then
-			home_note = "not enough cpu / ram"
+			home_note = T("lx_no_power")
 		else
 			F.brute_force(veh, kind)
 		end
@@ -3131,7 +3164,7 @@ function F.home_pick()
 	end
 	if selected == 4 then
 		local ok, how = F.tracker_fit_for_test(veh)
-		home_note = if ok then "advanced tracker fitted" else "could not fit one"
+		home_note = if ok then T("note_tracker_fitted") else T("note_tracker_fail")
 		if ok then
 			F.car_record(veh).hacked = false
 		end
@@ -3140,7 +3173,7 @@ function F.home_pick()
 	end
 	local kind = F.tracker_on(veh)
 	if kind == nil then
-		home_note = if F.car_record(veh).hacked then "already clean: you hacked it" else "no tracker on this one"
+		home_note = if F.car_record(veh).hacked then T("note_already_clean") else T("note_no_tracker")
 		return
 	end
 	target, target_kind = veh, kind
@@ -3725,7 +3758,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 	-- the window it runs in, then the lines; a small light on each one done
 	Draw.clip(nil) -- the whole display: the window on its top edge, the bar near its bottom
 	local ly = F.edge[1]
-	ly += F.win_bar(x, ly, w, size * 0.85, "admin boot log") + size * 0.9
+	ly += F.win_bar(x, ly, w, size * 0.85, T("boot_win")) + size * 0.9
 	-- the log fills the display from here down to just above the bot on its bar
 	local rows = math.max(6, math.floor((F.edge[2] - h * 0.165 - ly) / step))
 	local first, letters = shown, 0
@@ -3778,7 +3811,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 	end
 	text(string.format("%d%%", math.floor(done * 100)), x + w - pad, by + h * 0.02, size * 0.85, C_TERM, nil, "right")
 	-- why it takes as long as it does, where it stays in view
-	text(string.format("mem %d%% free", math.floor(ram)), x + pad, by + h * 0.02, size * 0.85, C_DIM, nil, nil, w - pad * 2)
+	text(T("boot_mem_free", math.floor(ram)), x + pad, by + h * 0.02, size * 0.85, C_DIM, nil, nil, w - pad * 2)
 	local col, P = F.mood(if ram < LOW then "low" else "work")
 	if ram >= LOW then
 		-- a different bot each start-up: one of sixty-six faces and arm poses, in five shades
@@ -3854,7 +3887,7 @@ function F.draw_boot(x: number, y: number, w: number, h: number)
 					Draw.rect(cx + math.cos(ang) * r, cy + math.sin(ang) * r * 0.6, u * 0.6, u * 0.6, { GLOW[1], GLOW[2], GLOW[3], 0.5 + 0.5 * q })
 				end
 				Draw.rect(cx - u * (1 + q * 2), my - u * (7 + q * 3), u * (2 + q * 4), u * (1 + q * 2), { GLOW[1], GLOW[2], GLOW[3], 0.3 + 0.5 * q })
-				text("haste", cx, my - u * (11 + q * 3), u * 2.2, C_CYAN, nil, "center")
+				text(T("boot_haste_word"), cx, my - u * (11 + q * 3), u * 2.2, C_CYAN, nil, "center")
 			else
 				-- the bolt down the bar, sparks thrown off it, and it fades
 				local q = math.min(1, (boot_t - 2.6) / 0.35)
@@ -3888,30 +3921,30 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
 	Draw.rect(x + pad, ly, inner * 0.5, 2, C_PINK)
 	Draw.rect(x + pad + inner * 0.5, ly, inner * 0.5, 2, C_ORANGE)
 	ly += step * 0.6
-	local line, colour = "not in a vehicle", C_DIM
+	local line, colour = T("tgt_not_in_veh"), C_DIM
 	if veh ~= nil then
 		if kind ~= nil then
-			line, colour = kind .. " tracker LIVE", C_RED
+			line, colour = T("tgt_live", kind), C_RED
 		elseif rec ~= nil and rec.hacked then
-			line, colour = "hacked: clean", C_GREEN
+			line, colour = T("tgt_clean"), C_GREEN
 		else
-			line, colour = "no tracker", C_GREEN
+			line, colour = T("tgt_none"), C_GREEN
 		end
 	end
-	text("> target: " .. line, x + pad, ly, size, colour, nil, nil, inner)
+	text(T("lbl_target", line), x + pad, ly, size, colour, nil, nil, inner)
 	ly += step
 	local fails = if rec ~= nil then rec.fails else 0
 	if fails == 0 then
-		text("> fails on car: 0", x + pad, ly, size, C_DIM, nil, nil, inner)
+		text(T("lbl_fails_0"), x + pad, ly, size, C_DIM, nil, nil, inner)
 	elseif fails == 1 then
-		text("> fails on car: 1 next 3*", x + pad, ly, size, C_ORANGE, nil, nil, inner)
+		text(T("lbl_fails_1"), x + pad, ly, size, C_ORANGE, nil, nil, inner)
 	else
-		text("> fails on car: " .. fails .. " known", x + pad, ly, size, C_RED, nil, nil, inner)
+		text(T("lbl_fails_n", fails), x + pad, ly, size, C_RED, nil, nil, inner)
 	end
 	ly += step
-	text(string.format("> killed %d  traced %d", total_kills, total_fails), x + pad, ly, size, C_DIM, nil, nil, inner)
+	text(T("lbl_killed_traced", total_kills, total_fails), x + pad, ly, size, C_DIM, nil, nil, inner)
 	ly += step
-	text(string.format("> cpu %d%%  ram %d%%%s", cpu, ram, if F.low_power() then "  LOW" else ""), x + pad, ly, size, if F.low_power() then C_RED else C_DIM, nil,
+	text(T("lbl_cpu_ram", cpu, ram, if F.low_power() then T("lbl_low_tag") else ""), x + pad, ly, size, if F.low_power() then C_RED else C_DIM, nil,
 		nil, inner)
 	ly += step * 1.7
 	-- the commands
@@ -3920,19 +3953,19 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
 	local rstep = rsize * 1.75
 	local htop, hbottom = F.row_window(hrows)
 	for i = htop, hbottom do
-		local label = F.row_label(ROWS_HOME, i)
+		local label = F.row_label(F.ROWS_HOME, i)
 		local on = i == selected
 		if on then
 			Draw.rect(x + pad * 0.5, ly - rsize * 0.3, w - pad, rsize * 1.6, C_PINK)
 		end
 		text(string.format("[%d] %s", i, label), x + pad, ly, rsize, if on then C_INK else C_TERM, nil, nil, inner * 0.74)
 		if i == 1 and kind ~= nil then
-			text(if F.low_power() and not r1_ok then "2 games" else "1 game", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
+			text(if F.low_power() and not r1_ok then T("lbl_2_games") else T("lbl_1_game"), x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
 		elseif i == 3 then
 			text(if F.oc() then "2:30" else "5:00", x + w - pad, ly, rsize, if on then C_INK else C_CYAN, nil, "right")
 		elseif i == 2 then
 			local can = math.min(cpu, ram) >= F.BRUTE_COST
-			text(if can then "-" .. F.BRUTE_COST else "low", x + w - pad, ly, rsize, if on then C_INK elseif can then C_CYAN else C_RED, nil,
+			text(if can then "-" .. F.BRUTE_COST else T("lbl_low"), x + w - pad, ly, rsize, if on then C_INK elseif can then C_CYAN else C_RED, nil,
 				"right")
 		end
 		ly += rstep
@@ -3943,7 +3976,7 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
 		ly += step
 	end
 	text("root@ifruit:~# " .. (if blink < 0.5 then "_" else ""), x + pad, ly, size, C_TERM, nil, nil, inner)
-	text("RIGHT / R1 run    B exit", x + pad, y + h * 0.93, size * 0.85, C_DIM, nil, nil, inner)
+	text(T("hint_run_exit"), x + pad, y + h * 0.93, size * 0.85, C_DIM, nil, nil, inner)
 end
 
 
@@ -4452,47 +4485,19 @@ function F.bot_pose(roam_ok: boolean, after: number): any
 	return P
 end
 
-local SPIN = { "Sniffing", "Spoofing", "Routing", "Brewing", "Leafing", "Tunnelling" }
+F.SPIN = Lang.tbl("spin")
 
 -- The menu, as a coding tool's prompt. The bot's colour says how things stand
 -- (grey: little power, yellow: a failed try, blue: weak signal, green: clean).
 -- Under the commands short lines run; now and then an officer breaks in.
 F.cop = { buf = {}, last = 0.0, next = 0.3, chat = nil, chat_i = 0, chat_in = 0.0, roll_in = 60.0 }
-F.COP_LINES = {
-	"drop vcpd:%d", "null route 10.%d.%d", "jam scanner ch %d", "deny badge %d", "spoof cell 0x%s", "ghost imei ..%s", "burn log %d",
-	"reroute tower %d", "vcpd ping: lost", "fw: unit %d drop", "mask gps +%dm", "kill tap 0x%s", "trace #%d blocked", "scrub plate %s",
-	"hop proxy %d/9", "vcpd auth: denied", "mute dispatch %d", "wipe cam %s", "block warrant %d", "loop feed cam %d",
-}
+F.COP_LINES = Lang.tbl("cop_lines")
 -- What can come over the channel. kind: who it is (cop: an officer; user:
 -- another Larp Bot user near by; hacker: a rival; virus: something the bot
 -- eats). w: how likely against the others. In the lines {u} is the caller's
 -- handle, {a} the area the player is in, {h} four hex digits.
-F.CHATS = {
-	{ kind = "cop", w = 1, lines = { "<{u}> got ur location", "<you> fuck off", "<you> thugs otw 2 ur wife+kids", "* {u} logged off" } },
-	{ kind = "cop", w = 1, lines = { "<{u}> we see u. stay put", "<you> fuck off pig", "<you> my boys r at ur house", "* {u} logged off" } },
-	{ kind = "cop", w = 1, lines = { "<{u}> trace done. got u", "<you> fuck off. i got ur addr", "<you> sending thugs 2 ur fam", "* {u} logged off" } },
-	{ kind = "user", w = 3, lines = { "<{u}> any1 in {a}?", "<you> yeah. whats up", "<{u}> vcpd van by the bridge", "<you> ty. ghosting", "* {u} left" } },
-	{ kind = "user", w = 3, lines = { "<{u}> gm {a}" } },
-	{ kind = "user", w = 3, lines = { "<{u}> ur bot got the leaf 2?", "<you> they all do", "<{u}> lol" } },
-	{ kind = "user", w = 3, lines = { "<{u}> {a} cams r down 2nite", "<you> noted" } },
-	{ kind = "user", w = 3, lines = { "<{u}> how u beat freq match", "<you> hold it. dont chase", "<{u}> ty legend", "* {u} left" } },
-	{ kind = "user", w = 3, lines = { "<{u}> brute or defrag 1st?", "<you> defrag. brute eats ram", "<{u}> rip my ram then" } },
-	{ kind = "user", w = 3, lines = { "<{u}> tech shop in {a}?", "<you> route --techshop", "<{u}> oh. duh", "* {u} left" } },
-	{ kind = "user", w = 3, lines = { "<{u}> 3 stars rn. pray 4 me", "<you> ditch the car", "<{u}> its my moms car", "<you> ...", "* {u} lost signal" } },
-	{ kind = "user", w = 3, lines = { "<{u}> selling tracker keys", "<you> not buying", "* {u} left" } },
-	{ kind = "hacker", w = 2, lines = { "<{u}> nice imei. mine now", "<you> try it", "larpbot: bounce {u}", "* {u} kicked" } },
-	{ kind = "hacker", w = 2, lines = { "<{u}> {a} is my turf", "<you> cry about it", "<{u}> watch ur ports", "larpbot: ports sealed", "* {u} timed out" } },
-	{ kind = "hacker", w = 2, lines = { "<{u}> race u. 1 tracker", "<you> im busy", "<{u}> scared", "* {u} left" } },
-	{ kind = "hacker", w = 2, lines = { "<{u}> {a}: 3 hot cars", "<you> which lot", "<{u}> 500 first", "<you> no", "<{u}> 200", "<you> no", "* {u} left" } },
-	{ kind = "hacker", w = 2, lines = { "<{u}> i c ur screen lol", "larpbot: no u dont", "larpbot: fed him static", "* {u} rage quit" } },
-	{ kind = "virus", w = 2, lines = { "!! inbound: worm.vcpd.b", "!! /dev/mem infected 12%", "larpbot: nom", "larpbot: nom nom", "!! /dev/mem infected 4%",
-		"larpbot: *burp*", "worm eaten. all clean" } },
-	{ kind = "virus", w = 2, lines = { "!! trojan in sms cache", "larpbot: found it", "larpbot: chewing 0x{h}", "larpbot: swallowed", "threat gone. tasty" } },
-	{ kind = "virus", w = 2, lines = { "!! ransom.exe wants $500", "larpbot: lol no", "larpbot: eating ransom.exe", "larpbot: 100% eaten", "larpbot: u owe me a leaf" } },
-	{ kind = "virus", w = 2, lines = { "!! spyware on mic 0x{h}", "larpbot: bit its head off", "mic clean" } },
-}
-F.AREAS = { ["VICE CITY"] = "vice city", ["DOWNTOWN"] = "downtown", ["VICE BEACH"] = "the beach", ["VICE KEYS"] = "the keys", ["SOUTH COAST"] = "s.coast",
-	["PORT GELLHORN"] = "gellhorn", ["RURAL LEONIDA"] = "the sticks" }
+F.CHATS = Lang.tbl("chats")
+F.AREAS = Lang.tbl("areas")
 F.HANDLES = { user = { "lb_", "bot_", "leaf_", "ifruit_" }, hacker = { "n0va", "zer0day", "gh0stpkt", "r00tkid", "k1llsw", "nullb0y" }, cop = { "ofc_" } }
 
 function F.cop_line(): string
@@ -4612,10 +4617,10 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
 	local a = F.ask
 	Draw.clip(nil)
 	local top, bottom = F.edge[1], F.edge[2]
-	local th = F.win_bar(x, top, w, size * 0.85, "larp ai")
+	local th = F.win_bar(x, top, w, size * 0.85, T("win_ask"))
 	if a.out ~= nil then
 		F.draw_console(x, top + th - h * 0.02, w, h, a.out, a.t, F.pace())
-		F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_left", "btn_b", "back" }, C_DIM)
+		F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_left", "btn_b", T("hint_back") }, C_DIM)
 		return
 	end
 	-- the bot, big, and never the same for long: eleven faces by six arm
@@ -4660,9 +4665,9 @@ function F.draw_ask(x: number, y: number, w: number, h: number)
 		text("v", x + w - pad, ly - size * 0.6, size * 0.8, C_DIM, nil, "right")
 	end
 	if low then
-		text("! low cpu / ram: it cannot think", x + pad, ly + size * 0.3, size * 0.9, C_ORANGE, nil, nil, inner)
+		text(T("ask_low_warn"), x + pad, ly + size * 0.3, size * 0.9, C_ORANGE, nil, nil, inner)
 	end
-	F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_right", "ask", "btn_dpad_left", "btn_b", "back" }, C_DIM)
+	F.hint(x + pad, bottom - size * 2.0, size * 0.85, { "btn_dpad_right", T("hint_ask"), "btn_dpad_left", "btn_b", T("hint_back") }, C_DIM)
 end
 
 -- Under the settings: the bot against its evil twin. Each has its own
@@ -4972,7 +4977,7 @@ function F.draw_set(x: number, y: number, w: number, h: number)
 	local size = h * 0.03
 	Draw.clip(nil)
 	local top, bottom = F.edge[1], F.edge[2]
-	local ly = top + F.win_bar(x, top, w, size * 0.85, "larp bot config") + size * 1.6
+	local ly = top + F.win_bar(x, top, w, size * 0.85, T("win_config")) + size * 1.6
 	-- nine settings in view at a time, the list moving with the one picked (thirteen
 	-- rows of letters and the fight under them would be more pieces than a frame holds)
 	local n = #F.SET
@@ -4999,7 +5004,7 @@ function F.draw_set(x: number, y: number, w: number, h: number)
 	-- the button line goes after five seconds and the show moves down into its room
 	local hint_y = bottom - size * 2.0
 	if (F.set.open_t or 0) < 5 then
-		F.hint(x + pad, hint_y, size * 0.85, { "btn_dpad_right", "change", "btn_b", "back" }, C_DIM)
+		F.hint(x + pad, hint_y, size * 0.85, { "btn_dpad_right", T("hint_change"), "btn_b", T("hint_back") }, C_DIM)
 	else
 		hint_y = bottom - size * 0.6
 	end
@@ -5047,7 +5052,7 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 		F.draw_bolt(x + w - pad - size * 1.3, ly, size * 1.2)
 	end
 	ly += size * 3.7
-	local word = SPIN[math.floor(anim_t / 2.5) % #SPIN + 1]
+	local word = F.SPIN[math.floor(anim_t / 2.5) % #F.SPIN + 1]
 	text(string.format("%s %s... (%ds)", if blink < 0.5 then "*" else "+", word, math.floor(open_for)), x + pad, ly, size, C_TERM, nil, nil, inner)
 	ly += step * 1.1
 	Draw.rect(x + pad, ly, inner, 2, { 255, 255, 255, 0.14 })
@@ -5063,19 +5068,19 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	ly += step
 	text(string.format("gps  %d, %d", math.floor(net.x), math.floor(net.y)), x + pad, ly, size, C_DIM, nil, nil, inner)
 	ly += step
-	local line = "none: not in a vehicle"
+	local line = T("tgt_none_veh")
 	if veh ~= nil then
 		if kind ~= nil then
-			line = kind .. " tracker LIVE"
+			line = T("tgt_live", kind)
 		elseif rec ~= nil and rec.hacked then
-			line = "hacked: clean"
+			line = T("tgt_clean")
 		else
-			line = "no tracker"
+			line = T("tgt_none")
 		end
 	end
-	text("tgt  " .. line, x + pad, ly, size, if veh ~= nil then C_TERM else C_DIM, nil, nil, inner)
+	text(T("lbl_tgt", line), x + pad, ly, size, if veh ~= nil then C_TERM else C_DIM, nil, nil, inner)
 	ly += step
-	text(string.format("sys  cpu %d ram %d fails %d", cpu, ram, fails), x + pad, ly, size, C_DIM, nil, nil, inner)
+	text(T("lbl_sys", cpu, ram, fails), x + pad, ly, size, C_DIM, nil, nil, inner)
 	ly += step * 1.15
 	Draw.rect(x + pad, ly, inner, 2, { 255, 255, 255, 0.14 })
 	ly += step * 0.55
@@ -5133,11 +5138,11 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	if not log_on then
 		take = 0
 		if F.opt("log") == 2 then
-			text("log off: low power mode", x + pad, ly, csize, C_DIM, nil, nil, inner)
+			text(T("lbl_log_eco"), x + pad, ly, csize, C_DIM, nil, nil, inner)
 		end
 	else
 		ly += csize * 0.9 -- a little air under the commands
-		ly += F.win_bar(x + pad, ly - csize * 0.35, inner, csize, "admin server log")
+		ly += F.win_bar(x + pad, ly - csize * 0.35, inner, csize, T("win_server_log"))
 	end
 	if take > 0 then
 		Draw.rect(x + pad, ly - csize * 0.1, 2, csize * 1.4 * take, { C_TERM[1], C_TERM[2], C_TERM[3], 0.45 })
@@ -5173,9 +5178,9 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 		ly += csize * 1.4
 	end
 	if not r1_ok then
-		text("press R1 once to arm it", x + pad, F.edge[2] - size * 2.0, size * 0.85, C_DIM, nil, nil, inner)
+		text(T("lbl_arm_r1"), x + pad, F.edge[2] - size * 2.0, size * 0.85, C_DIM, nil, nil, inner)
 	elseif hint_on then
-		F.hint(x + pad, F.edge[2] - size * 2.0, size * 0.85, { "btn_dpad_right", "/ R1 run", "btn_b", "exit" }, C_DIM)
+		F.hint(x + pad, F.edge[2] - size * 2.0, size * 0.85, { "btn_dpad_right", T("hint_r1_run"), "btn_b", T("hint_exit") }, C_DIM)
 	end
 	-- the bot last, over whatever it walks across
 	F.draw_mascot(x + pad + u, home_y, u, P, col)
@@ -5190,9 +5195,9 @@ function F.draw_defrag(x: number, y: number, w: number, h: number)
 	if d.done_in >= 0 then
 		msg = "> " .. d.note
 	elseif d.flash > 0 then
-		msg = if d.good then string.format("> block moved  +%d", d.last or 1) else "> " .. d.why .. ": defrag stops"
+		msg = if d.good then T("defrag_moved", d.last or 1) else T("defrag_stops", d.why)
 	else
-		msg = string.format("> pass %d/%d  +%d  cpu %d ram %d", d.round, d.rounds, F.dfr_gain(d.t) * (if F.oc() then 2 else 1), cpu, ram)
+		msg = T("defrag_pass", d.round, d.rounds, F.dfr_gain(d.t) * (if F.oc() then 2 else 1), cpu, ram)
 	end
 	text(msg, x + m, y + size * 0.4, size, C_TERM, nil, nil, w - m * 2)
 	local ty = y + size * 1.9
@@ -5218,15 +5223,15 @@ function F.draw_defrag(x: number, y: number, w: number, h: number)
 			Draw.frame(cx, cy, cw, ch, math.max(3, cw * 0.06), F.C_HI)
 		end
 	end
-	F.hint(x + m, y + h * 0.965, size * 0.85, { "btn_dpad_up", "btn_dpad_down", "btn_dpad_left", "btn_dpad_right", "move", "R1 pick", "btn_b", "stop" }, C_DIM)
+	F.hint(x + m, y + h * 0.965, size * 0.85, { "btn_dpad_up", "btn_dpad_down", "btn_dpad_left", "btn_dpad_right", T("hint_move"), T("hint_pick"), "btn_b", T("hint_stop") }, C_DIM)
 end
 
 function F.draw_wave(x: number, y: number, w: number, h: number)
-	local top = F.draw_frame_top(x, y, w, h, "CARRIER", "match the signal")
+	local top = F.draw_frame_top(x, y, w, h, T("game_carrier_t"), T("game_carrier_s"))
 	local pad = w * 0.06
 	local inner = w - pad * 2
 	local size = h * 0.03
-	F.hint(x + pad, top + h * 0.025, size, { "btn_dpad_left", "btn_dpad_right", "freq", "btn_dpad_up", "btn_dpad_down", "height" }, C_DIM)
+	F.hint(x + pad, top + h * 0.025, size, { "btn_dpad_left", "btn_dpad_right", T("hint_freq"), "btn_dpad_up", "btn_dpad_down", T("hint_height") }, C_DIM)
 	local by = top + h * 0.09
 	local bh = h * 0.36
 	Draw.rect(x + pad, by, inner, bh, { 0, 0, 0, 0.55 })
@@ -5244,9 +5249,9 @@ function F.draw_wave(x: number, y: number, w: number, h: number)
 		Draw.rect(x + pad + i * cw + cw * 0.15, py - 3, cw * 0.4, 6, if matched then C_GREEN else F.C_HI)
 	end
 	local ry = by + bh + h * 0.035
-	text(string.format("freq %d   height %d", wave.f, wave.a), x + pad, ry, size * 1.2, if matched then C_GREEN else F.C_HI, nil, nil, inner)
+	text(T("game_freq_height", wave.f, wave.a), x + pad, ry, size * 1.2, if matched then C_GREEN else F.C_HI, nil, nil, inner)
 	ry += size * 2.2
-	text("lock", x + pad, ry, size, C_DIM)
+	text(T("game_lock"), x + pad, ry, size, C_DIM)
 	Draw.rect(x + pad + size * 3, ry + size * 0.3, inner - size * 3, size * 0.6, { 255, 255, 255, 0.12 })
 	Draw.rect(x + pad + size * 3, ry + size * 0.3, (inner - size * 3) * math.min(1, wave.lock / (0.9 * F.link_mult())), size * 0.6, C_GREEN)
 	ry += size * 2
@@ -5254,18 +5259,18 @@ function F.draw_wave(x: number, y: number, w: number, h: number)
 	for i = 1, WAVE_NEED do
 		Draw.rect(x + pad + (i - 1) * pw, ry, pw - 6, h * 0.014, if i <= wave.done then F.C_HI else { 255, 255, 255, 0.14 })
 	end
-	text(string.format("locks %d / %d", wave.done, WAVE_NEED), x + pad, ry + h * 0.035, size * 1.2, F.C_HI, "heavy")
+	text(T("game_locks", wave.done, WAVE_NEED), x + pad, ry + h * 0.035, size * 1.2, F.C_HI, "heavy")
 	text(string.format("%d S", math.floor(math.max(0, wave.left))), x + w - pad, ry + h * 0.035, size * 1.2, if wave.left < 10 then C_RED else C_TERM, "heavy",
 		"right")
 	text("$ " .. ticker, x + w / 2, y + h * 0.965, h * 0.022, C_TERM, nil, "center", inner)
 end
 
 function F.draw_route(x: number, y: number, w: number, h: number)
-	local top = F.draw_frame_top(x, y, w, h, "ROUTE", "bridge the nodes")
+	local top = F.draw_frame_top(x, y, w, h, T("game_route_t"), T("game_route_s"))
 	local pad = w * 0.06
 	local inner = w - pad * 2
 	local size = h * 0.03
-	text("> d-pad move    R1 turn", x + pad, top + h * 0.02, size, C_DIM, nil, nil, inner)
+	text(T("game_route_hint"), x + pad, top + h * 0.02, size, C_DIM, nil, nil, inner)
 	local gy = top + h * 0.075
 	local cell = math.min(inner * 0.9 / RW, (y + h * 0.88 - gy) / RH)
 	local gx = x + (w - cell * RW) / 2
@@ -5296,13 +5301,13 @@ function F.draw_route(x: number, y: number, w: number, h: number)
 		end
 	end
 	Draw.frame(gx + (route.cx - 1) * cell + 1, gy + (route.cy - 1) * cell + 1, cell - 2, cell - 2, 3, C_TERM)
-	text(if route.solved then "LINK UP" else "no link", x + pad, y + h * 0.925, size * 1.1, if route.solved then C_GREEN else C_DIM, "heavy")
+	text(if route.solved then T("game_link_up") else T("game_no_link"), x + pad, y + h * 0.925, size * 1.1, if route.solved then C_GREEN else C_DIM, "heavy")
 	text(string.format("%d S", math.floor(math.max(0, route.left))), x + w - pad, y + h * 0.925, size * 1.1, if route.left < 12 then C_RED else C_TERM, "heavy",
 		"right")
 end
 
 function F.draw_crack(x: number, y: number, w: number, h: number)
-	local top = F.draw_frame_top(x, y, w, h, "CRACK", "break the key")
+	local top = F.draw_frame_top(x, y, w, h, T("game_crack_t"), T("game_crack_s"))
 	local pad = w * 0.06
 	local inner = w - pad * 2
 	local size = h * 0.03
@@ -5325,11 +5330,11 @@ function F.draw_crack(x: number, y: number, w: number, h: number)
 	for i = first, #crack.hist do
 		local row = crack.hist[i]
 		text(tostring(row[1]), x + pad, ry, size * 1.05, C_TERM, nil, nil, inner * 0.45)
-		text(string.format("%d ok  %d near", row[2], row[3]), x + w - pad, ry, size * 1.05, if row[2] >= 3 then C_GREEN else C_TERM, nil, "right")
+		text(T("game_crack_row", row[2], row[3]), x + w - pad, ry, size * 1.05, if row[2] >= 3 then C_GREEN else C_TERM, nil, "right")
 		ry += size * 1.6
 	end
-	text("> L/R slot  U/D key  R1 try", x + pad, y + h * 0.87, size * 0.9, C_DIM, nil, nil, inner)
-	text(string.format("tries %d / %d", #crack.hist, CRACK_TRIES), x + pad, y + h * 0.925, size * 1.1, F.C_HI, "heavy")
+	text(T("game_crack_hint"), x + pad, y + h * 0.87, size * 0.9, C_DIM, nil, nil, inner)
+	text(T("game_tries", #crack.hist, CRACK_TRIES), x + pad, y + h * 0.925, size * 1.1, F.C_HI, "heavy")
 	text(string.format("%d S", math.floor(math.max(0, crack.left))), x + w - pad, y + h * 0.925, size * 1.1, if crack.left < 15 then C_RED else C_TERM, "heavy",
 		"right")
 end
@@ -5337,7 +5342,7 @@ end
 -- AI CRACK: the bot, cross, with arms and legs, shouting commands that fly
 -- out of its mouth across the display; under it what this way asks for.
 function F.draw_ai(x: number, y: number, w: number, h: number)
-	local top = F.draw_frame_top(x, y, w, h, "AI CRACK", ai.subs[ai.ver])
+	local top = F.draw_frame_top(x, y, w, h, T("game_ai_t"), ai.subs[ai.ver])
 	local pad = w * 0.06
 	local inner = w - pad * 2
 	local size = h * 0.028
@@ -5370,7 +5375,7 @@ function F.draw_ai(x: number, y: number, w: number, h: number)
 			text("OK", x + w - pad, py, size, C_DIM, nil, "right")
 			py += step
 		end
-		text("> R1 hurry", x + pad, y + h * 0.925, size * 0.85, C_DIM, nil, nil, inner)
+		text(T("game_ai_hurry"), x + pad, y + h * 0.925, size * 0.85, C_DIM, nil, nil, inner)
 	elseif ai.ver == 2 then
 		local ly = py + h * 0.08
 		local lh = h * 0.06
@@ -5379,9 +5384,9 @@ function F.draw_ai(x: number, y: number, w: number, h: number)
 		local inside = math.abs(ai.pos - 0.5) < 0.18
 		Draw.rect(x + pad + inner * 0.32, ly, inner * 0.36, lh, { C_TERM[1], C_TERM[2], C_TERM[3], if inside then 0.45 else 0.18 })
 		Draw.rect(x + pad + inner * 0.94 * ai.pos, ly + lh * 0.15, inner * 0.06, lh * 0.7, if inside then F.C_HI else C_TERM)
-		text(if ai.mad > 0 then "missed" elseif ai.flash > 0 then "packet in" else "", x + pad, ly + lh + h * 0.03, size, C_TERM, nil, nil,
+		text(if ai.mad > 0 then T("game_ai_missed") elseif ai.flash > 0 then T("game_ai_pkt_in") else "", x + pad, ly + lh + h * 0.03, size, C_TERM, nil, nil,
 			inner)
-		text("> R1 send", x + pad, y + h * 0.925, size * 0.85, C_DIM, nil, nil, inner)
+		text(T("game_ai_send"), x + pad, y + h * 0.925, size * 0.85, C_DIM, nil, nil, inner)
 	elseif ai.ver == 3 then
 		py += step * 0.5
 		local rx = x + w * 0.56
@@ -5397,9 +5402,9 @@ function F.draw_ai(x: number, y: number, w: number, h: number)
 			text(if ai.gone[r] then "  ok" else r, rx, py, size * 1.15, if ai.gone[r] then C_DIM elseif i == ai.rc then C_INK else C_TERM)
 			py += size * 2.1
 		end
-		F.hint(x + pad, y + h * 0.925, size * 0.85, { "btn_ls", "left", "btn_rs", "right", "R1 link" }, C_DIM)
+		F.hint(x + pad, y + h * 0.925, size * 0.85, { "btn_ls", T("hint_left"), "btn_rs", T("hint_right"), T("hint_link") }, C_DIM)
 	else
-		text("goal: " .. ai.goal, x + pad, py, size, C_TERM, nil, nil, inner)
+		text(T("game_ai_goal", ai.goal), x + pad, py, size, C_TERM, nil, nil, inner)
 		py += step * 1.6
 		for i = 1, 3 do
 			local on = i == ai.sel
@@ -5409,24 +5414,24 @@ function F.draw_ai(x: number, y: number, w: number, h: number)
 			text((if on then "> " else "  ") .. ai.opts[i], x + pad, py, size * 1.1, if on then C_INK else C_TERM, nil, nil, inner)
 			py += size * 2.1
 		end
-		F.hint(x + pad, y + h * 0.925, size * 0.85, { "btn_dpad_up", "btn_dpad_down", "choose", "R1 run" }, C_DIM)
+		F.hint(x + pad, y + h * 0.925, size * 0.85, { "btn_dpad_up", "btn_dpad_down", T("hint_choose"), T("hint_run") }, C_DIM)
 	end
 	-- how far it has got, and the time
 	local bar = y + h * 0.86
 	local done = math.clamp(ai.prog, 0, 1)
 	text(string.format("root %d%%", math.floor(done * 100)), x + pad, bar - size * 1.6, size * 1.1, C_TERM, "heavy")
-	text(if ai.ver == 1 then "auto" else string.format("%d S", math.floor(math.max(0, ai.left))), x + w - pad, bar - size * 1.6, size * 1.1, C_TERM, "heavy", "right")
+	text(if ai.ver == 1 then T("game_ai_auto") else string.format("%d S", math.floor(math.max(0, ai.left))), x + w - pad, bar - size * 1.6, size * 1.1, C_TERM, "heavy", "right")
 	Draw.rect(x + pad, bar, inner, h * 0.012, { 255, 255, 255, 0.12 })
 	Draw.rect(x + pad, bar, inner * done, h * 0.012, C_TERM)
 end
 
 function F.draw_cams(x: number, y: number, w: number, h: number)
 	local g = F.cg
-	local top = F.draw_frame_top(x, y, w, h, "CAMTAG", "find the bag")
+	local top = F.draw_frame_top(x, y, w, h, T("game_cam_t"), T("game_cam_s"))
 	local pad = w * 0.06
 	local inner = w - pad * 2
 	local size = h * 0.03
-	text(string.format("> tagged %d/%d   wrong %d/2", g.tags, F.CG_NEED, g.miss), x + pad, top + h * 0.02, size, C_TERM, nil, nil, inner)
+	text(T("game_cam_status", g.tags, F.CG_NEED, g.miss), x + pad, top + h * 0.02, size, C_TERM, nil, nil, inner)
 	local gy = top + h * 0.085
 	local cw, ch = inner / 3, h * 0.15
 	local dim = { C_TERM[1], C_TERM[2], C_TERM[3], 0.4 }
@@ -5447,7 +5452,7 @@ function F.draw_cams(x: number, y: number, w: number, h: number)
 	end
 	local by = gy + ch * 4 + h * 0.02
 	text(string.format("%d S", math.floor(math.max(0, g.left))), x + w - pad, by, size * 1.2, if g.left < 8 then C_RED else C_TERM, "heavy", "right")
-	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_dpad_left", "btn_dpad_right", "btn_dpad_up", "btn_dpad_down", "feed", "R1 tag", "btn_b", "stop" }, C_DIM)
+	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_dpad_left", "btn_dpad_right", "btn_dpad_up", "btn_dpad_down", T("hint_feed"), T("hint_tag"), "btn_b", T("hint_stop") }, C_DIM)
 end
 
 local GAME_DRAW: { [string]: (number, number, number, number) -> () } = { wave = F.draw_wave, route = F.draw_route, crack = F.draw_crack, ai = F.draw_ai, cams = F.draw_cams }
@@ -5539,7 +5544,7 @@ function F.draw_format(x: number, y: number, w: number, h: number)
 	if F.oc() then
 		F.draw_bolt(x + w - pad - size * 1.2, by - step - size * 0.5, size * 0.9)
 	end
-	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_b", "exit" }, C_DIM)
+	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_b", T("hint_exit") }, C_DIM)
 end
 
 function F.draw_locked(x: number, y: number, w: number, h: number)
@@ -5554,30 +5559,30 @@ function F.draw_locked(x: number, y: number, w: number, h: number)
 	end
 	text("$ ./larpbot --run", x + pad, ly, size, C_TERM, nil, nil, inner)
 	ly += step * 1.3
-	text(if lock_kind == "ALL" then "!! CPU + RAM DRAINED" else "!! " .. lock_kind .. " OVERHEATED", x + pad, ly, size * 1.8, C_TERM, "condensed", nil, inner)
+	text(if lock_kind == "ALL" then T("lock_all_hdr") else T("con_overheated", lock_kind), x + pad, ly, size * 1.8, C_TERM, "condensed", nil, inner)
 	ly += size * 2.7
 	if lock_kind == "ALL" then
-		text("> brute force used it all", x + pad, ly, size, C_TERM, nil, nil, inner)
+		text(T("lock_brute_used"), x + pad, ly, size, C_TERM, nil, nil, inner)
 		ly += step
-		text("> hack tool will not run", x + pad, ly, size, C_TERM, nil, nil, inner)
+		text(T("lock_wont_run"), x + pad, ly, size, C_TERM, nil, nil, inner)
 		ly += step * 2
 	elseif lock_kind == "RAM" then
-		text("> out of memory", x + pad, ly, size, C_TERM, nil, nil, inner)
+		text(T("lock_oom"), x + pad, ly, size, C_TERM, nil, nil, inner)
 		ly += step
-		text("> app cannot stay open", x + pad, ly, size, C_TERM, nil, nil, inner)
+		text(T("lock_cant_stay"), x + pad, ly, size, C_TERM, nil, nil, inner)
 		ly += step
 		if crash_in < 1.4 then
 			text("Segmentation fault", x + pad, ly, size, C_TERM, nil, nil, inner)
 		end
 		ly += step
 	else
-		text("> thermal shutdown", x + pad, ly, size, C_TERM, nil, nil, inner)
+		text(T("lock_thermal"), x + pad, ly, size, C_TERM, nil, nil, inner)
 		ly += step
-		text("> hack tool will not run", x + pad, ly, size, C_TERM, nil, nil, inner)
+		text(T("lock_wont_run"), x + pad, ly, size, C_TERM, nil, nil, inner)
 		ly += step * 2
 	end
 	ly += step * 0.5
-	text("> cooling", x + pad, ly, size, C_DIM, nil, nil, inner)
+	text(T("lock_cooling"), x + pad, ly, size, C_DIM, nil, nil, inner)
 	ly += step
 	text(string.format("%d:%02d", math.floor(lock_left / 60), math.floor(lock_left % 60)), x + pad, ly, size * 3, C_TERM, "condensed")
 	-- the bot beside the clock: red and steaming, or falling apart on no memory
@@ -5588,7 +5593,7 @@ function F.draw_locked(x: number, y: number, w: number, h: number)
 	-- heat bar, draining as it cools
 	Draw.rect(x + pad, ly, inner, h * 0.012, { 255, 255, 255, 0.12 })
 	Draw.rect(x + pad, ly, inner * lock_left / lock_total, h * 0.012, C_TERM)
-	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_b", "exit" }, C_DIM)
+	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_b", T("hint_exit") }, C_DIM)
 end
 
 -- ------------------------------------------------- the servers flood --
@@ -5600,10 +5605,9 @@ end
 -- "server flood fix" on in ./config there is no scene: somebody has dealt with
 -- it already and says so in the admin log (ten people by five ways: fifty).
 F.flood = { t = 0.0, asked = false, ft = 0.0, mon = 1, fin = 1, session = false }
-F.FLOOD_WHO = { "ricardo, the neighbors kid", "ur grandma w/ a mop", "the mailman, somehow", "a raccoon w/ admin rights", "ur ex. dont ask",
-	"the pizza guy. tip him", "ricardo again. good kid", "a very wet intern", "the landlords nephew", "some guy named dale" }
-F.FLOOD_DID = { "deleted the cache like u asked", "bailed it out w/ a bucket", "unplugged it + plugged it in", "put the racks in rice", "ran rm -rf /tmp/ocean" }
-F.FLOOD_END = { "servers restored. amen", "drained. mind the squid", "sea parted. path clear", "water is wifi now. 5 bars" }
+F.FLOOD_WHO = Lang.tbl("flood_who")
+F.FLOOD_DID = Lang.tbl("flood_did")
+F.FLOOD_END = Lang.tbl("flood_end")
 
 function F.flood_check(dt: number)
 	local f = F.flood
@@ -5625,11 +5629,11 @@ function F.flood_check(dt: number)
 	end
 	if F.opt("flood") == 2 then
 		local c = F.cop
-		c.chat = { "!! servers flooded", F.FLOOD_WHO[math.random(1, #F.FLOOD_WHO)], F.FLOOD_DID[math.random(1, #F.FLOOD_DID)], "so everythings fine" }
+		c.chat = { T("flood_alert"), F.FLOOD_WHO[math.random(1, #F.FLOOD_WHO)], F.FLOOD_DID[math.random(1, #F.FLOOD_DID)], T("flood_fine") }
 		c.kind = "user"
 		c.chat_i, c.chat_in = 0, 0.4
 		if F.opt("log") ~= 2 or F.eco() then
-			home_note = "servers flooded. all fine" -- no log on the menu to say it in
+			home_note = T("flood_note") -- no log on the menu to say it in
 		end
 		vise.log(string.format("%sserver flood (game day %d): fixed already, said in the log: %s / %s", TAG, d, c.chat[2], c.chat[3]))
 		return
@@ -5880,7 +5884,7 @@ function F.draw_flood(x: number, y: number, w: number, h: number)
 			R(botx + u * 8.4 + (1 - sp) * u, surf - u * (1 - sp * 0.5), u * 0.8, u * 0.6, g(2, 0.7))
 		end
 	end
-	local top = "$ wall \"your servers are flooding\""
+	local top = T("flood_wall")
 	local typed = t * 22
 	if te >= 0 then
 		-- jesus_bot, down a shaft of light, standing on the water
@@ -5935,7 +5939,7 @@ end
 F.C_HI = { 200, 255, 215, 1 } -- the bright green of the games (where they used white)
 
 
-F.WIN_TITLES = { result = "tty0: shell", locked = "tty0: locked" }
+F.WIN_TITLES = { result = T("win_result"), locked = T("win_locked") }
 
 function F.draw_app(dt: number)
 	local on_phone = not off_phone and F.surface_step(dt)
@@ -5970,8 +5974,8 @@ function F.draw_app(dt: number)
 		if screen == "locked" and lock_kind == "FMT" then
 			local pick = math.random(1, 6)
 			local line = if pick == 1 then F.L(string.format("mkfs /dev/ram0 blk %s", F.hx(4)), "term")
-				elseif pick == 2 then F.L(string.format("cool chip %d: %d C", math.random(0, 7), math.random(41, 88)), "term")
-				elseif pick == 3 then F.L("ai: rewrite sector " .. F.hx(3), "term")
+				elseif pick == 2 then F.L(T("fmt_cool_chip", math.random(0, 7), math.random(41, 88)), "term")
+				elseif pick == 3 then F.L(T("fmt_rewrite", F.hx(3)), "term")
 				else F.L("$ " .. ticker, "term")
 			table.insert(fmt_buf, line)
 			while #fmt_buf > 9 do
@@ -5979,7 +5983,7 @@ function F.draw_app(dt: number)
 			end
 		end
 	end
-	local win = F.WIN_TITLES[screen] or (if GAME_DRAW[screen] ~= nil then "tty2: hack" else nil)
+	local win = F.WIN_TITLES[screen] or (if GAME_DRAW[screen] ~= nil then T("win_hack") else nil)
 	if win ~= nil then
 		-- a title bar on the display's top edge, and the screen laid out in all the room under it
 		Draw.clip(nil)
@@ -6091,15 +6095,17 @@ if type(vise.ui) == "table" and type(vise.ui.on_hud) == "function" then
 		vise.ui.draw_rect(x, y, w, h, 0.016, 0.024, 0.03, 0.96, 6)
 		vise.ui.draw_rect(x, y, w, 3, 0.31, 1.0, 0.59, 1, 0)
 		local lx, ly, step = x + w * 0.06, y + h * 0.1, h * 0.215
-		vise.ui.draw_text(lx, ly, "root@ifruit:~# keys", 0.31, 1.0, 0.59, 1, cover_font)
-		vise.ui.draw_text(lx, ly + step, "> RIGHT/R1 run", 0.31, 1.0, 0.59, 0.95, cover_font)
-		vise.ui.draw_text(lx, ly + step * 2, "> UP/DOWN  move", 0.31, 1.0, 0.59, 0.95, cover_font)
-		vise.ui.draw_text(lx, ly + step * 3, "> LEFT/B   back", 0.31, 1.0, 0.59, 0.95, cover_font)
+		vise.ui.draw_text(lx, ly, T("keys_hdr"), 0.31, 1.0, 0.59, 1, cover_font)
+		vise.ui.draw_text(lx, ly + step, T("keys_run"), 0.31, 1.0, 0.59, 0.95, cover_font)
+		vise.ui.draw_text(lx, ly + step * 2, T("keys_move"), 0.31, 1.0, 0.59, 0.95, cover_font)
+		vise.ui.draw_text(lx, ly + step * 3, T("keys_back"), 0.31, 1.0, 0.59, 0.95, cover_font)
 	end)
 	if not okh then
 		vise.log(TAG .. "no cover for the phone's button hints: " .. tostring(errh))
 	end
 end
+
+F.apply_lang()
 
 vise.on_tick(function(dt: number)
 	cover_on = (COVER_HINTS or F.opt("keys") == 2) and visible and with_phone
@@ -6282,9 +6288,9 @@ vise.on_tick(function(dt: number)
 				SURF.found, SURF.look_in = nil, 0
 				F.show_console(true, {
 					F.L("$ ./brute --door", "term"),
-					F.L(if kind == nil then "> no tracker" elseif gone then "> tracker dead" else "> tracker did not answer", "dim"),
+					F.L(if kind == nil then T("door_no_tracker") elseif gone then T("door_tracker_dead") else T("door_tracker_no_ans"), "dim"),
 					F.L("$ clone fob 0x" .. F.hx(4), "term"),
-					F.L(if okk then "ACCESS GRANTED" else "!! NO ANSWER", if okk then "green" else "red", true),
+					F.L(if okk then T("con_access_granted") else T("door_no_answer"), if okk then "green" else "red", true),
 				}, 0.35, 1.8)
 				cp.dn = 6.5
 				return
@@ -6306,7 +6312,7 @@ vise.on_tick(function(dt: number)
 	end
 	if vise.input.just_pressed(OPEN_KEY) then
 		if visible and F.hacking() then
-			F.hack_failed("you cut the link") -- its console shows, then the app closes
+			F.hack_failed(T("fail_cut_link")) -- its console shows, then the app closes
 		elseif visible then
 			F.close_app("key")
 		else
@@ -6348,7 +6354,7 @@ vise.on_tick(function(dt: number)
 		-- Putting the phone away during a hack is a failed hack; the app
 		-- goes with the phone, no screen is played over the game.
 		if F.hacking() then
-			F.hack_failed("phone put away")
+			F.hack_failed(T("fail_phone_away"))
 		end
 		F.close_app("the phone was put away")
 		return
@@ -6449,9 +6455,9 @@ vise.on_tick(function(dt: number)
 		end
 	elseif GAME_TICK[screen] ~= nil then
 		if hit.back then
-			F.hack_failed("you cut the link")
+			F.hack_failed(T("fail_cut_link"))
 		elseif F.job == nil and F.current_vehicle() ~= target then
-			F.hack_failed("you left the vehicle")
+			F.hack_failed(T("fail_left_veh"))
 		else
 			local okt, state, why = pcall(GAME_TICK[screen], dt)
 			if not okt then
