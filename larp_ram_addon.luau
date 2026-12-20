@@ -131,7 +131,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.50"
+local VERSION = "0.51"
 
 local ops: { any } = {}
 
@@ -576,6 +576,9 @@ local BOTS: { Bot } = {
 			return oy, true, nil
 		end,
 		perk = function(cpu, ram, cap, t)
+			if t < PK.t then
+				PK.t = t -- Larp Bot was reloaded: its clock started again
+			end
 			if t - PK.t < 30 then
 				return nil
 			end
@@ -705,6 +708,9 @@ local BOTS: { Bot } = {
 		end,
 		-- cold-blooded: worn down under half, it gets two points back every thirty seconds
 		perk = function(cpu, ram, _cap, t)
+			if t < PK.t then
+				PK.t = t -- Larp Bot was reloaded: its clock started again
+			end
 			if t - PK.t < 30 then
 				return nil
 			end
@@ -2023,12 +2029,13 @@ local function away_back(why: string)
 	if h == nil then
 		return
 	end
-	CC.away = nil
 	local ped = player()
 	if ped == nil then
-		say("away: no player to put back (" .. why .. ")")
+		-- home is kept: the next call, or the next start, puts the player back
+		say("away: no player to put back yet (" .. why .. ")")
 		return
 	end
+	CC.away = nil
 	local okc, ec = call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, h[1], h[2], h[3], false, false, false, 0.0)
 	call("ENTITY::SET_ENTITY_HEADING", "h,f32->", ped, h[4])
 	call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, true)
@@ -4951,7 +4958,7 @@ end
 -- Every command this add-on gives Larp Bot. pick: what running it does (true:
 -- open its screen; a string: a note). frame: one tick of its screen; it draws
 -- with rect() and words() and returns done, note, cost.
-type Command = { id: string, label: string, pick: (info: any) -> any, frame: ((dt: number, keys: any, info: any) -> (boolean, string?, number?))? }
+type Command = { id: string, label: string, pick: (info: any) -> any, frame: ((dt: number, keys: any, info: any) -> (boolean, string?, number?))?, shown: (() -> boolean)? }
 
 local t = 0.0
 
@@ -4997,6 +5004,25 @@ local COMMANDS: { Command } = {
 
 if TEST then
 	table.insert(COMMANDS, 2, { id = "tag", label = "./cctv --tag", pick = tag_pick })
+end
+
+-- (0.51) Links to other people's mods (lib/larp_links.luau, optional): a command for each
+-- of those mods that is running beside this one, on the menu only while it answers.
+local LK: any = { c = { rect = rect, words = words, T = T, log = function(s: string)
+	vise.log(TAG .. s)
+end } }
+do
+	local okl, mod = pcall(require, "larp_links")
+	if okl and type(mod) == "table" and type(mod.commands) == "function" then
+		LK.mod = mod
+		for _, cmd in ipairs(mod.commands(LK.c)) do
+			table.insert(COMMANDS, cmd)
+		end
+		if type(mod.selftest) == "function" then
+			local oks, bad, most = pcall(mod.selftest, T)
+			vise.log(TAG .. "links: " .. (if not oks then "check FAULT " .. tostring(bad) elseif bad ~= nil then "screen FAULT " .. tostring(bad) else string.format("6 commands, screens drawn clean, %s pieces at most", tostring(most))))
+		end
+	end
 end
 
 local open: Command? = nil
@@ -5494,7 +5520,13 @@ local function serve(what: any, a: any, b: any, c: any, d: any, e: any, f: any, 
 	if what == "rows" then
 		local rows = {}
 		for _, cmd in ipairs(COMMANDS) do
-			table.insert(rows, { cmd.id, cmd.label })
+			local ok_s, on = true, true
+			if cmd.shown ~= nil then
+				ok_s, on = pcall(cmd.shown)
+			end
+			if ok_s and on == true then
+				table.insert(rows, { cmd.id, cmd.label })
+			end
 		end
 		return rows
 	elseif what == "skins" then
@@ -5727,6 +5759,9 @@ end
 -- if Larp Bot stops asking for frames while a feed is up.
 vise.on_tick(function(dt: number)
 	CC.clock += dt
+	if LK.mod ~= nil and type(LK.mod.tick) == "function" then
+		pcall(LK.mod.tick, LK.c, dt)
+	end
 	-- (0.47) ./config's season goes on to the weather script (living_weather.luau),
 	-- if it is installed: asked for once a second until it has taken it
 	PK.st -= dt
@@ -5768,6 +5803,9 @@ vise.on_tick(function(dt: number)
 		-- the phone was put away while a far spot was being loaded
 		far_drop()
 		CC.woke = false
+		if not CC.live then
+			CC.stage = "off"
+		end
 	end
 	if not CC.homed and player() ~= nil then
 		-- a game that stopped while the player was held over a far shop
@@ -5778,7 +5816,7 @@ vise.on_tick(function(dt: number)
 			away_back("left over from the last session")
 		end
 	end
-	if CC.thaw > 0 and CC.away == nil then
+	if CC.thaw > 0 and CC.away == nil and player() ~= nil then
 		CC.thaw -= 1
 		if CC.thaw == 0 then
 			local ped = player()
@@ -5817,4 +5855,22 @@ if type(vise.exports) == "table" and type(vise.exports.provide) == "function" th
 	vise.log(TAG .. (if ok then "ready (" .. VERSION .. "): offered to Larp Bot as larpbot.ram, " .. #COMMANDS .. " command(s), " .. #BOTS .. " bot(s)" else "not offered: " .. tostring(err)))
 else
 	vise.log(TAG .. "this VISE has no exports: the add-on cannot reach Larp Bot")
+end
+
+if type(vise.on_unload) == "function" then
+	vise.on_unload(function()
+		-- nothing ticks after this: a feed, a far spot or a held player is put right here
+		pcall(view_stop, "unload")
+		pcall(far_drop)
+		pcall(away_back, "unload")
+		local ped = player()
+		if ped ~= nil and (CC.thaw > 0 or CC.live or CC.link) then
+			call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, false)
+			call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, false)
+			call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, true)
+		end
+		if LK.mod ~= nil and type(LK.mod.unload) == "function" then
+			pcall(LK.mod.unload)
+		end
+	end)
 end

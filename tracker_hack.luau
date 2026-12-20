@@ -843,6 +843,7 @@ function F.hack_won()
 	end
 	F.car_record(veh).hacked = true
 	total_kills += 1
+	F.tell("tracker_removed", veh)
 	pcall(vise.storage.set, "kills", total_kills)
 	local slow = F.low_power()
 	F.show_console(true, {
@@ -1582,6 +1583,7 @@ function F.brute_force(veh: any, kind: string)
 	if ok then
 		F.car_record(veh).hacked = true
 		total_kills += 1
+		F.tell("tracker_removed", veh)
 		pcall(vise.storage.set, "kills", total_kills)
 		table.insert(lines, F.L(T("brute_try_hit", F.hx(4)), "green"))
 		table.insert(lines, F.L(T("con_access_granted"), "green", true))
@@ -1787,6 +1789,13 @@ end
 -- The Larp RAM Addon (larp_ram_addon.luau, which documents the calls): this file is near
 -- VISE's size limit, so new things live in a second script that offers "larpbot.ram".
 F.ram = { at = -9.0, rows = {} :: { any }, lab = {} :: { [string]: string }, ops = nil :: any }
+
+-- told to any script that listens (vise.events "larpbot.<what>", { v = value })
+function F.tell(what: string, v: any)
+	pcall(function()
+		vise.events.emit("larpbot." .. what, { v = v })
+	end)
+end
 
 function F.ram_call(...: any): any
 	local ex = (vise :: any).exports
@@ -2458,6 +2467,7 @@ function F.auto_do(veh: any): (string?, boolean, boolean)
 		if gone then
 			rec.hacked = true
 			total_kills += 1
+			F.tell("tracker_removed", veh)
 			pcall(vise.storage.set, "kills", total_kills)
 			if F.tracker_item(veh) ~= nil then
 				pending = { veh = veh, t = 0.0, again = 1.0 }
@@ -2470,6 +2480,7 @@ function F.auto_do(veh: any): (string?, boolean, boolean)
 	local o3, e3 = call("VEHICLE::SET_VEHICLE_NEEDS_TO_BE_HOTWIRED", "h,b->", veh, false)
 	local o4, e4 = call("VEHICLE::SET_VEHICLE_ALARM", "h,b->", veh, false)
 	local o5, e5 = call("VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", veh, 1) -- 1: unlocked
+	F.tell("car_hacked", veh)
 	local ol2, lock1 = call("VEHICLE::GET_VEHICLE_DOOR_LOCK_STATUS", "h->i32", veh)
 	local okk = o1 and o2 and o3
 	rec.keyed = okk
@@ -2846,14 +2857,19 @@ end
 -- witnesses' and the record's memory of the player is cleared every two
 -- seconds, the calls the game's own scripts use to un-identify the player.
 -- A failure sets the site's alarm off.
--- ./lights --kill: for a minute and a half the cars around the player go dark
--- one after another and the distant city lights are off. (No call was found
--- that switches street lamps.) Everything is put back at the end.
+-- ./lights --kill: a blackout for the block. For a minute and a half every lamp, window and sign
+-- within F.DARK_R metres of where the breaker was tripped is out; walking out of the block brings
+-- the light back over F.DARK_EDGE metres, walking back in takes it away again. Done with the
+-- runtime's timecycle override (the two light-intensity variables scaled to zero; each was seen to
+-- put every lamp out by itself on 2026-12-19), held every tick and cleared at
+-- the end. The far city lights stay on: it is a block, not the city.
 F.job = nil
 F.cam = { left = 0.0, cool = 0.0, t = 0.0, site = 0, wipes = 0 }
-F.dark = { left = 0.0, cool = 0.0, t = 0.0, cars = {}, n = 0 }
+-- (on starts true: the first tick lets go of whatever a session that ended badly left held)
+F.dark = { left = 0.0, cool = 0.0, t = 0.0, total = 0.0, k = 0.0, on = true }
+F.DARK_R, F.DARK_EDGE = 150.0, 70.0
+F.DARK_VARS = { vise.joaat("light_intensity_mult"), vise.joaat("light_override_mapdata_intensity") }
 F.SIDE_COST = 15
-F.DARK_FLAGS = { 70, 0, 2, 4, 6, 7, 23, 127 }
 
 function F.side_pick(id: string)
 	F.res_refresh()
@@ -2912,16 +2928,19 @@ function F.side_won()
 	local long = if F.oc() then 2 else 1
 	if id == "cam" then
 		F.cam.left, F.cam.t, F.cam.wipes = 180.0 * long, 0.0, 0
+		F.tell("cctv_wiped", 180 * long)
 		vise.log(string.format("%scctv: feeds looped for %d s", TAG, 180 * long))
 		F.show_console(true, {
 			F.L("$ ./cctv --wipe", "term"), F.L(T("side_cam_spliced"), "green"), F.L(T("side_cam_wiped", 3 * long), "green"),
 			F.L(T("side_cam_cloud"), "orange"), F.L(T("side_cam_leave"), "term"),
 		}, 0.3, 2.5)
 	else
-		F.dark.left, F.dark.t, F.dark.cars, F.dark.n = 90.0 * long, 0.0, {}, 0
-		F.dark.try, F.dark.flag, F.dark.said, F.dark.dry = 0, nil, false, 0
-		local okl = call("GRAPHICS::DISABLE_LODLIGHTS", "b->", true)
-		vise.log(TAG .. "lights: out for " .. tostring(90 * long) .. " s (distant lights call ok " .. tostring(okl) .. ")")
+		local d = F.dark
+		d.left, d.total, d.t, d.k, d.said, d.near = 90.0 * long, 90.0 * long, 0.0, 0.0, false, 0.0
+		local okh, hx, hy, hz = F.here()
+		d.at = if okh then { hx, hy, hz } else nil
+		F.tell("lights_out", 90 * long)
+		vise.log(string.format("%slights: out for %d s within %d m (centre known: %s)", TAG, 90 * long, F.DARK_R, tostring(okh)))
 		F.show_console(true, {
 			F.L("$ ./lights --kill", "term"), F.L(T("side_lights_trip"), "green"), F.L(T("side_lights_cars"), "green"),
 			F.L(if long == 2 then T("side_lights_back_3") else T("side_lights_back_130"), "orange"), F.L(T("side_lights_move"), "term"),
@@ -2952,21 +2971,41 @@ function F.side_failed(why: string)
 	}, 0.3, 2.5)
 end
 
+-- How dark it is where the player stands, 0 to 1: full inside the block, fading over its edge,
+-- with a short flicker-free ramp at the start and at the end of the time.
+function F.dark_set(k: number)
+	local d = F.dark
+	if k > 0.004 then
+		-- cubed: the game's exposure makes up for a half-dimmed street, so the fade would not be seen
+		for _, h in F.DARK_VARS do
+			local ok, r = call("VISE::_SET_TIMECYCLE_VAR_OVERRIDE", "u32,f32->b", h, (1.0 - k) ^ 3)
+			if ok and r == true then
+				d.on = true
+			elseif not d.said then
+				d.said = true
+				vise.log(TAG .. "lights: this runtime did not take the override: " .. tostring(r))
+			end
+		end
+	elseif d.on then
+		-- let go; a call that does not go through (a loading screen) is asked again next tick
+		local all = true
+		for _, h in F.DARK_VARS do
+			local ok, r = call("VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE", "u32->b", h)
+			all = all and ok and r == true
+		end
+		-- (a runtime without the call would be asked forever: ten seconds of tries is the limit)
+		d.tries = if all then 0 else (d.tries or 0) + 1
+		d.on = not all and d.tries < 600
+	end
+	d.k = k
+end
+
 function F.dark_end()
 	local d = F.dark
-	local back = 0
-	for veh in pairs(d.cars) do
-		local oke, there = call("ENTITY::DOES_ENTITY_EXIST", "h->b", veh)
-		if oke and there == true then
-			call("VEHICLE::_SET_VEHICLE_LIGHTS_FORCED_OFF", "h,b->", veh, false)
-			call("VEHICLE::SET_VEHICLE_LIGHTS", "h,i32->", veh, 0)
-			back += 1
-		end
-	end
-	call("GRAPHICS::DISABLE_LODLIGHTS", "b->", false)
-	vise.log(string.format("%slights: back on (%d cars had gone dark, %d still there; %d looks for a car, search flag %s)", TAG, d.n, back, d.try or 0,
-		tostring(d.flag)))
-	d.left, d.cars, d.n, d.cool = 0.0, {}, 0, 240.0
+	d.left, d.cool = 0.0, 240.0
+	F.dark_set(0)
+	vise.log(TAG .. "lights: back on (let go at once: " .. tostring(not d.on) .. ")")
+	F.tell("lights_back", 0)
 end
 
 -- Runs every tick, app open or not: the two effects while their time lasts.
@@ -3021,39 +3060,15 @@ function F.side_tick(dt: number)
 	if d.left > 0 then
 		d.left -= dt
 		d.t -= dt
-		if d.t <= 0 and d.n < 40 then
+		if d.t <= 0 then
+			-- where the player stands is asked five times a second; the hold itself is every tick.
+			-- No answer (a death, a loading screen) keeps the last one.
 			d.t = 0.2
 			local ok, px, py, pz = F.here()
 			if ok then
-				-- (v105 asked with search flag 0 only and found no car in a whole run, seen
-				-- 2026-12-17. The flag says which cars count; until one answers, each look
-				-- tries the next, and the one that finds a car is kept and logged.)
-				d.try = (d.try or 0) + 1
-				local fl = d.flag or F.DARK_FLAGS[(d.try - 1) % #F.DARK_FLAGS + 1]
-				local okv, veh = call("VEHICLE::GET_RANDOM_VEHICLE_IN_SPHERE", "v3,f32,u64,i32->h", px, py, pz, 60.0, 0, fl)
-				local found = okv and veh ~= nil and veh ~= NO_HANDLE and veh ~= 0
-				if found and d.flag == nil then
-					d.flag = fl
-					vise.log(string.format("%slights: a car answered search flag %d (look %d)", TAG, fl, d.try))
-				end
-				if found and not d.cars[veh] then
-					d.cars[veh] = true
-					d.n += 1
-					local okf = call("VEHICLE::_SET_VEHICLE_LIGHTS_FORCED_OFF", "h,b->", veh, true)
-					local okf2 = call("VEHICLE::SET_VEHICLE_LIGHTS", "h,i32->", veh, 1) -- 1: off whatever the driver wants
-					if d.n == 1 then
-						vise.log(string.format("%slights: first car dark (forced-off call ok %s, lights-off call ok %s)", TAG, tostring(okf), tostring(okf2)))
-					end
-					d.dry = 0
-				elseif okv and d.flag ~= nil then
-					d.dry = (d.dry or 0) + 1
-					if d.dry >= 25 then
-						d.flag, d.dry = nil, 0 -- nothing new from this flag: try the others again
-					end
-				elseif not okv and not d.said then
-					d.said = true
-					vise.log(TAG .. "lights: the nearby-car call failed: " .. tostring(veh))
-				end
+				d.at = d.at or { px, py, pz }
+				local dx, dy = px - d.at[1], py - d.at[2]
+				d.near = math.clamp((F.DARK_R + F.DARK_EDGE - math.sqrt(dx * dx + dy * dy)) / F.DARK_EDGE, 0, 1)
 			end
 		end
 		if d.left <= 0 then
@@ -3061,7 +3076,14 @@ function F.side_tick(dt: number)
 			if type(vise.gameui) == "table" and type(vise.gameui.notice) == "function" then
 				pcall(vise.gameui.notice, "toast", "Larp Bot", T("toast_lights_back"), nil, 5)
 			end
+		else
+			local ramp = math.clamp(math.min((d.total - d.left) / 1.2, d.left / 2.5), 0, 1)
+			local want = (d.near or 0.0) * ramp
+			-- the edge is eased so that a sprint across it is not a switch
+			F.dark_set(d.k + math.clamp(want - d.k, -dt * 1.5, dt * 1.5))
 		end
+	elseif d.on then
+		F.dark_set(0) -- the letting go did not go through yet
 	end
 end
 
@@ -3104,7 +3126,7 @@ function F.fmt_boost(dt: number)
 	f.flash = math.max(0, f.flash - dt)
 	local skin = F.opt("skin")
 	local r = if skin > 3 then F.ram_call("fmt", skin - 3, dt, lock_left, lock_total) else nil
-	if type(r) == "table" and lock_left > 8 then
+	if type(r) == "table" and type(r[1]) == "number" and lock_left > 8 then
 		lock_left = math.max(1, lock_left - r[1])
 		f.took += r[1]
 		if r[2] then
@@ -6366,20 +6388,23 @@ vise.on_tick(function(dt: number)
 		local cp = F.cp
 		if cp.go ~= nil then
 			cp.go -= dt
-			if cp.go <= 0 and not visible then
+			if cp.go <= 0 then
+				-- (v124) asked for with the app up: dropped, not kept for the next time the app closes
 				cp.go = nil
-				local kind, gone, okk = F.auto_do(cp.gv)
-				visible, with_phone, off_phone, open_for, game = true, true, false, 0.0, "idle"
-				F.mute = 4.0
-				SURF.found, SURF.look_in = nil, 0
-				F.show_console(true, {
-					F.L("$ ./brute --door", "term"),
-					F.L(if kind == nil then T("door_no_tracker") elseif gone then T("door_tracker_dead") else T("door_tracker_no_ans"), "dim"),
-					F.L("$ clone fob 0x" .. F.hx(4), "term"),
-					F.L(if okk then T("con_access_granted") else T("door_no_answer"), if okk then "green" else "red", true),
-				}, 0.35, 1.8)
-				cp.dn = 6.5
-				return
+				if not visible then
+					local kind, gone, okk = F.auto_do(cp.gv)
+					visible, with_phone, off_phone, open_for, game = true, true, false, 0.0, "idle"
+					F.mute = 4.0
+					SURF.found, SURF.look_in = nil, 0
+					F.show_console(true, {
+						F.L("$ ./brute --door", "term"),
+						F.L(if kind == nil then T("door_no_tracker") elseif gone then T("door_tracker_dead") else T("door_tracker_no_ans"), "dim"),
+						F.L("$ clone fob 0x" .. F.hx(4), "term"),
+						F.L(if okk then T("con_access_granted") else T("door_no_answer"), if okk then "green" else "red", true),
+					}, 0.35, 1.8)
+					cp.dn = 6.5
+					return
+				end
 			end
 		end
 		if cp.dn ~= nil then
@@ -6622,7 +6647,7 @@ vise.on_tick(function(dt: number)
 end)
 
 vise.on_unload(function()
-	if F.dark.left > 0 then
+	if F.dark.left > 0 or F.dark.on then
 		pcall(F.dark_end) -- never leave the lights off behind a reload
 	end
 	pcall(F.cp_drop)
@@ -6634,4 +6659,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v121); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v124); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

@@ -21,8 +21,9 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.6.1 beta**, and the add-on on this page is **0.50**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.1-beta). 1.6.1 adds the
+> is **1.6.2 beta**, and the add-on on this page is **0.51**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.2-beta). 1.6.2 makes
+> `./lights --kill` a real blackout for the block (see "Cameras and lights"); 1.6.1 added the
 > admin jailbreak (see "Admin jailbreak"). The beta
 > passes the script checks and loads in the game. New since 1.5.4: six languages (English,
 > Brazilian Portuguese, Spanish, French, German, Italian; the language layer and the Portuguese
@@ -57,7 +58,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `./autohack` | Hack car: kills the tracker and clones the key, no game. Appears once the bot has grown (see below). |
 | `./cctv --wipe` | *(beta)* Near a store with cameras: win a game and the bot keeps wiping what the cameras caught for three minutes. See "Cameras and lights". |
 | `./cctv --connect` | *(beta, needs the Larp RAM Addon)* Break into a shop's security cameras and watch them live, near you or at a shop marked on the map. See "Live cameras". |
-| `./lights --kill` | *(beta)* Win a game and the distant lights and the lights of cars near you go out for a minute and a half. See "Cameras and lights". |
+| `./lights --kill` | *(beta)* Win a game and the block around you goes dark for a minute and a half: every lamp, sign and lit fixture within 150 m stops giving light. See "Cameras and lights". |
 | `./ask --ai` | Ask the bot questions about the map around you. It answers and sets the waypoint. |
 | `./config` | Settings, with a little show underneath. |
 | `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
@@ -242,9 +243,15 @@ game, the same as a tracker hack.
   first version of this did not stop the police getting a description in play. This version
   uses a different, stronger method that has not been tried in play yet. Treat it as an
   experiment.
-- **`./lights --kill`** turns off the game's distant lights and the lights of cars near you for
-  a minute and a half, then puts them back. There is no game call for street lamps, so those
-  stay on. It has not been run in play yet.
+- **`./lights --kill`** *(new in 1.6.2)* is a blackout for the block. Win and for a minute and
+  a half every street lamp, sign and lit fixture within 150 m of where you tripped it gives no
+  light; the far skyline and lit windows stay, so it reads as one block without power, not a
+  dead city. Walk out of the block and the light comes back over the next 70 m; walk back in
+  and it goes again. At the end, on a reload and when the script is unloaded everything is put
+  back. Car headlights are left alone (the earlier car search could close the game and is
+  gone). **How far it has been tried:** run by a script at night on VODKA 0.8.1: dark inside,
+  half-lit on the edge, lit outside, dark again on the way back, lights back at the end. Not
+  yet played by hand, and not looked at indoors.
 
 Both show the seconds left on their menu line and need a cool-down before the next use.
 
@@ -503,6 +510,9 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.51 (with Larp Bot 1.6.2): fixes from a code review. Unloading the add-on while a
+  camera feed is up now puts the camera and the player back; the flyer's and yeti's perks keep
+  working after Larp Bot is reloaded.
 - Version 0.50 (with Larp Bot 1.6.1): it draws the admin jailbreak's star-system start-up.
 - Version 0.49 (with Larp Bot 1.6.0): its words come from the language files, so it follows
   the `language` setting.
@@ -575,7 +585,7 @@ script storage.
 
 - *(beta)* New in 1.6.1: the admin jailbreak was played on the install page and with its star
   system; its 150% and doubled timers are new and were not checked one by one.
-- *(beta)* New in 1.6.0: the install page was seen in play; the `reinstall` setting was not.
+- *(beta)* New in 1.6.0: the install page and the `reinstall` setting were both seen in play.
   Spanish, French, German and Italian have not been seen in the game: some words may run
   long for their place. Scripts other than Latin (Russian, Chinese, Japanese and so on)
   cannot be drawn by the app's text yet.
@@ -601,8 +611,8 @@ script storage.
   a room, so a shop can list one camera fewer than it has. On a first visit the tuning adds a
   few seconds under the "ACQUIRING SIGNAL" screen.
 - *(beta)* `./cctv --wipe` has not yet been shown to keep your description from the police,
-  and `./lights --kill` found no cars to darken in its one run in play; 1.3.1 looks for them
-  in more ways. See "Cameras and lights".
+  and the new `./lights --kill` blackout (1.6.2) has been run by a script, not yet played by
+  hand. See "Cameras and lights".
 - *(beta)* New in 1.5.0: the add-on's brute and flyer. Seen in play: both load, can be picked,
   and show on the menu and the phone's tile. Not yet tried: the wrecking ball and the juiced
   battery, the flyer's gusts, both bots in the flood, and the two perks.
