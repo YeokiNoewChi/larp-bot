@@ -328,14 +328,6 @@ end
 local total_kills = F.stored("kills")
 local total_fails = F.stored("fails")
 
--- What each kind of tracker asks of the player: blocks to eat, seconds allowed.
-local TOUGH: { [string]: { need: number, time: number } } = {
-	standard = { need = 6, time = 45 },
-	advanced = { need = 8, time = 45 },
-	aircraft = { need = 9, time = 45 },
-	military = { need = 10, time = 40 },
-}
-
 -- The phone's processor and memory, as parts of a hundred, for the game day.
 -- A brute force drains both; a new game day brings them back. While either
 -- is low the hack is harder: more blocks in the snake, a second game after
@@ -428,11 +420,6 @@ function F.low_power(): boolean
 	return cpu < LOW or ram < LOW
 end
 
-function F.blocks_for(kind: string): number
-	local t = TOUGH[kind] or TOUGH.advanced
-	return t.need + (if F.low_power() then 3 else 0)
-end
-
 -- The phone's connection. Bars come from how far the player is from the
 -- nearest mast: the city's masts reach far and give four bars, the small
 -- towns' give three at best, open country one. Fewer bars is a slower link:
@@ -494,48 +481,30 @@ end
 local r1_ok = F.stored("r1_ok") == 1
 
 
--- ------------------------------------------------------------------ snake --
+-- ------------------------------------------------------------------ state --
 
-local COLS = 14
-local ROWS = 18
-local STEP_START = 0.15
-local STEP_MIN = 0.10
-
-type Cell = { x: number, y: number }
-local snake: { Cell } = {}
-local dir_x, dir_y = 1, 0
-local want_x, want_y = 1, 0
-local food: Cell = { x = 0, y = 0 }
 local eaten = 0
 local need = 8
-local time_limit = 45.0
-local time_left = 45.0
-local step_in = 0.0
 local game: "idle" | "play" | "won" | "lost" = "idle"
-local lost_why = ""
-
-
-
-
-
-
 
 -- -------------------------------------------------------------------- app --
 
 local visible = false
 local presses = 0 -- presses read while the app is up (logged when it closes)
-local screen: string = "home" -- home, boot, locked, result, or a game: snake sync math wave route crack
+local screen: string = "home" -- home, boot, locked, result, or a game: sync math wave route crack
 -- The app starts like a shell: some seconds of console lines filling the
 -- display, then the menu. No button skips it.
 local BOOT_SECONDS = 4.0 -- set anew at each start, by the memory that is free
 local BOOT_LINE_EVERY = 0.085
-local BOOT_SHOWN = 11
 local boot_t = 0.0
 local boot_lines: { string } = {}
 local blink = 0.0
 local anim_t = 0.0
 local ticker = ""
 local ticker_in = 0.0
+local tick_n = 0
+local home_veh: any? = nil
+local home_kind: string? = nil
 
 function F.hx(n: number): string
 	local out = ""
@@ -780,9 +749,6 @@ local con_t = 0.0
 local con_every = 0.3
 local con_hold = 2.5
 local con_good = false
--- True while a failure's console is shown with the phone already put away:
--- it is then drawn over the screen where the phone was.
-local off_phone = false
 local selected = 1
 local target: any? = nil -- the car being hacked
 local target_kind = ""
@@ -811,6 +777,7 @@ end
 function F.show_console(good: boolean, lines: { Line }, every: number, hold: number)
 	screen = "result"
 	con, con_t, con_every, con_hold, con_good = lines, 0, every, hold, good
+	F.tw.scene = false
 end
 
 -- Puts the phone away the way the game's own scripts do it.
@@ -940,24 +907,6 @@ end
 
 F.ROWS_HOME = Lang.tbl("rows_home")
 local ROWS_TERM = { "./hack --tracker", "sudo ./brute can0", "mkfs.ram --cool", "insmod tracker.ko", "defrag /dev/mem", "route --techshop", "./autohack" }
-
--- The second game, played after the snake while the phone is low on power:
--- a marker runs along a bar, A has to be pressed while it is in the window,
--- three times. Two presses outside it, or running out of time, fail the hack.
-
-
-
-
--- The third game: three equations, each with four answers to pick from. One
--- wrong pick is forgiven; a second, or the clock, fails the hack. The equation
--- is set the way a textbook prints it: a fraction with its bar, a raised power.
-type Tok = { t: string, s: string?, n: string?, d: string?, e: string? }
-
-
-
-
-
-
 
 -- WAVE: the carrier. Two waves on a scope; left / right change the frequency
 -- of yours, up / down its height. Lay it on the target's and hold it there
@@ -1544,7 +1493,6 @@ end
 F.BRUTE_COST = 75
 F.AUTO_COST = 50
 local brute_day = F.stored("brute_day")
-local brute_session = false -- used this session (counts where the game gives no date)
 local brute_ok = true
 
 function F.brute_refresh()
@@ -1555,7 +1503,6 @@ end
 function F.brute_force(veh: any, kind: string)
 	local ok, how = F.tracker_remove(veh)
 	local day = F.game_day()
-	brute_session = true
 	if day >= 0 then
 		brute_day = day
 		pcall(vise.storage.set, "brute_day", day)
@@ -1716,7 +1663,6 @@ end
 -- 50 of the processor and of the memory. (Until v105: once a game day, and no
 -- tech shop service that day.) auto_day is still stored, for the log only.
 F.auto_day = F.stored("auto_day")
-F.auto_session = false -- used this session (counts where the game gives no date)
 
 function F.auto_ok(): boolean
 	return math.min(cpu, ram) >= F.AUTO_COST
@@ -1727,7 +1673,7 @@ end
 -- command that hands the stock exchange to the bot: it trades on its own with
 -- a quarter of the bank until told to stop. A grown bot trades harder:
 -- x2 leverage, x5 from 150% and x10 at 200%.
-F.lx = { has = false, on = false, at = -10.0, calls = 0 }
+F.lx = { has = false, on = false, at = -10.0 }
 
 function F.lx_call(what: string, lev: number?, budget: number?): any
 	local ex = (vise :: any).exports
@@ -1739,11 +1685,8 @@ function F.lx_call(what: string, lev: number?, budget: number?): any
 end
 
 function F.lx_here(): boolean
-	-- asked again every 150 looks (a second or two with the menu up): this host has no clock
-	F.lx.calls += 1
-	local now = F.lx.calls / 75
-	if now - F.lx.at >= 2 then
-		F.lx.at = now
+	if anim_t - F.lx.at >= 2 then
+		F.lx.at = anim_t
 		local ex = (vise :: any).exports
 		local ok, has = false, false
 		if type(ex) == "table" and type(ex.has) == "function" then
@@ -1760,7 +1703,13 @@ end
 
 -- The menu's commands in order: the six every bot has, hack car once it has
 -- grown, the exchange takeover when that mod runs, then the ai and settings.
+local rows_cache: { any }? = nil
+local rows_tick = -1
+
 function F.row_ids(): { any }
+	if rows_cache ~= nil and rows_tick == tick_n then
+		return rows_cache
+	end
 	local ids: { any } = { 1, 2, 3, 4, 5, 6 }
 	if F.cap() >= 125 then
 		table.insert(ids, 7)
@@ -1777,8 +1726,10 @@ function F.row_ids(): { any }
 	end
 	table.insert(ids, "cam")
 	table.insert(ids, "dark")
+	table.insert(ids, "sig")
 	table.insert(ids, "ask")
 	table.insert(ids, "set")
+	rows_cache, rows_tick = ids, tick_n
 	return ids
 end
 
@@ -1788,7 +1739,7 @@ end
 
 -- The Larp RAM Addon (larp_ram_addon.luau, which documents the calls): this file is near
 -- VISE's size limit, so new things live in a second script that offers "larpbot.ram".
-F.ram = { at = -9.0, rows = {} :: { any }, lab = {} :: { [string]: string }, ops = nil :: any }
+F.ram = { at = -9.0, has_at = -9.0, has = false, rows = {} :: { any }, lab = {} :: { [string]: string }, ops = nil :: any }
 
 -- told to any script that listens (vise.events "larpbot.<what>", { v = value })
 function F.tell(what: string, v: any)
@@ -1799,11 +1750,17 @@ end
 
 function F.ram_call(...: any): any
 	local ex = (vise :: any).exports
-	if type(ex) ~= "table" or type(ex.has) ~= "function" then
+	if type(ex) ~= "table" or type(ex.has) ~= "function" or type(ex.call) ~= "function" then
 		return nil
 	end
-	local okh, has = pcall(ex.has, "larpbot.ram")
-	if not okh or has ~= true then
+	if anim_t - F.ram.has_at >= 2 then
+		if anim_t > 0 then
+			F.ram.has_at = anim_t
+		end
+		local okh, has = pcall(ex.has, "larpbot.ram")
+		F.ram.has = okh and has == true
+	end
+	if not F.ram.has then
 		return nil
 	end
 	local ok, res = pcall(ex.call, "larpbot.ram", ...)
@@ -1853,7 +1810,7 @@ function F.ram_info(): any
 	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn"), adm = F.set.val.adm, lang = Lang.code() }
 end
 
-F.ROW_WORDS = { cam = { "./cctv --wipe", "loop the cameras" }, dark = { "./lights --kill", "lights out" }, lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
+F.ROW_WORDS = { cam = { "./cctv --wipe", "loop the cameras" }, dark = { "./lights --kill", "lights out" }, sig = { "./towers --scramble", "scramble towers" }, lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
 F.menu = { top = 1, hint_t = 0.0 } -- the first command in view; how long the menu has been up
 
 function F.row_label(rows: { string }, i: number): string
@@ -1872,6 +1829,8 @@ function F.row_label(rows: { string }, i: number): string
 		words ..= string.format(" [%ds]", math.ceil(F.cam.left))
 	elseif id == "dark" and F.dark.left > 0 then
 		words ..= string.format(" [%ds]", math.ceil(F.dark.left))
+	elseif id == "sig" and F.tw.left > 0 then
+		words ..= string.format(" [%ds]", math.ceil(F.tw.left))
 	end
 	return words
 end
@@ -1992,6 +1951,7 @@ function F.apply_lang()
 	if F.ask ~= nil then
 		F.ask.list = nil
 	end
+	F.ram.has_at = -9.0
 	F.ram_call("lang", code)
 	F.ram.at = -9.0
 end
@@ -2454,7 +2414,6 @@ function F.auto_do(veh: any): (string?, boolean, boolean)
 	local rec = F.car_record(veh)
 	local kind = F.tracker_on(veh)
 	local day = F.game_day()
-	F.auto_session = true
 	if day >= 0 then
 		F.auto_day = day
 		pcall(vise.storage.set, "auto_day", day)
@@ -2869,13 +2828,17 @@ F.cam = { left = 0.0, cool = 0.0, t = 0.0, site = 0, wipes = 0 }
 F.dark = { left = 0.0, cool = 0.0, t = 0.0, total = 0.0, k = 0.0, on = true }
 F.DARK_R, F.DARK_EDGE = 150.0, 70.0
 F.DARK_VARS = { vise.joaat("light_intensity_mult"), vise.joaat("light_override_mapdata_intensity") }
+-- ./towers --scramble: the bot takes down the police radio masts around the player. The stars and
+-- what the law holds on the player are cleared, and kept cleared for twenty seconds, so the
+-- units already on the way lose the call. wait: the console's animation before it takes hold.
+F.tw = { left = 0.0, cool = 0.0, t = 0.0, wait = 0.0, n = 1, scene = false }
 F.SIDE_COST = 15
 
 function F.side_pick(id: string)
 	F.res_refresh()
-	local st = if id == "cam" then F.cam else F.dark
-	if st.left > 0 then
-		home_note = T("side_left", if id == "cam" then T("side_feeds_looped") else T("side_lights_out"), math.ceil(st.left))
+	local st = if id == "cam" then F.cam elseif id == "sig" then F.tw else F.dark
+	if st.left > 0 or id == "sig" and st.wait > 0 then
+		home_note = T("side_left", if id == "cam" then T("side_feeds_looped") elseif id == "sig" then T("side_tw_down") else T("side_lights_out"), math.ceil(st.left))
 		return
 	elseif st.cool > 0 then
 		home_note = T("side_cooling", math.ceil(st.cool))
@@ -2883,6 +2846,16 @@ function F.side_pick(id: string)
 	elseif F.low_power() then
 		home_note = T("lx_no_power")
 		return
+	end
+	if id == "sig" then
+		-- nothing to scramble without a star
+		local okp, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+		local okw, now = call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", ped)
+		if not (okp and okw and type(now) == "number" and now >= 1) then
+			home_note = T("side_tw_none")
+			return
+		end
+		st.n = math.clamp(now, 1, 5)
 	end
 	if id == "cam" then
 		st.site = 0
@@ -2934,6 +2907,14 @@ function F.side_won()
 			F.L("$ ./cctv --wipe", "term"), F.L(T("side_cam_spliced"), "green"), F.L(T("side_cam_wiped", 3 * long), "green"),
 			F.L(T("side_cam_cloud"), "orange"), F.L(T("side_cam_leave"), "term"),
 		}, 0.3, 2.5)
+	elseif id == "sig" then
+		F.tw.wait = 5.0
+		vise.log(string.format("%stowers: scramble won at %d star(s)", TAG, F.tw.n))
+		F.show_console(true, {
+			F.L("$ ./towers --scramble", "term"), F.L(T("side_tw_up"), "term"), F.L(T("side_tw_bot"), "term"),
+			F.L(T("side_tw_drop"), "term"), F.L(T("side_tw_gone"), "term"),
+		}, 0.3, 5.6)
+		F.tw.scene = true
 	else
 		local d = F.dark
 		d.left, d.total, d.t, d.k, d.said, d.near = 90.0 * long, 90.0 * long, 0.0, 0.0, false, 0.0
@@ -2951,7 +2932,7 @@ end
 function F.side_failed(why: string)
 	local id = F.job
 	F.job = nil
-	local st = if id == "cam" then F.cam else F.dark
+	local st = if id == "cam" then F.cam elseif id == "sig" then F.tw else F.dark
 	st.cool = 120.0
 	local law = "none"
 	if id == "cam" then
@@ -2965,8 +2946,8 @@ function F.side_failed(why: string)
 	end
 	vise.log(string.format("%s%s hack failed (%s); law: %s; cooling 120 s", TAG, tostring(id), why, law))
 	F.show_console(false, {
-		F.L(if id == "cam" then T("side_cam_rej") else T("side_lights_held"), "red", true), F.L("> " .. why, "white"),
-		F.L(if id == "cam" then T("side_cam_alarm") else T("side_lights_lit"), "orange"),
+		F.L(if id == "cam" then T("side_cam_rej") elseif id == "sig" then T("side_tw_held") else T("side_lights_held"), "red", true), F.L("> " .. why, "white"),
+		F.L(if id == "cam" then T("side_cam_alarm") elseif id == "sig" then T("side_tw_lit") else T("side_lights_lit"), "orange"),
 		F.L(T("side_tool_cool"), "white"), F.L(T("con_closing"), "term"),
 	}, 0.3, 2.5)
 end
@@ -3023,6 +3004,39 @@ function F.side_tick(dt: number)
 		end
 	end
 	c.cool, d.cool = math.max(0, c.cool - dt * F.adm_x()), math.max(0, d.cool - dt * F.adm_x())
+	local w = F.tw
+	w.cool = math.max(0, w.cool - dt)
+	if w.wait > 0 then
+		w.wait -= dt
+		if w.wait <= 0 then
+			w.wait, w.left, w.t = 0.0, 20.0, 0.0
+		end
+	end
+	if w.left > 0 then
+		w.left -= dt
+		w.t -= dt
+		if w.t <= 0 then
+			w.t = 0.5
+			local okp, ped = call("PLAYER::PLAYER_PED_ID", "->h")
+			if okp and ped ~= NO_HANDLE then
+				local _, was = call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", ped)
+				call("PLAYER::CLEAR_PLAYER_WANTED_LEVEL", "h->", ped)
+				call("PLAYER::SET_PLAYER_WANTED_LEVEL", "h,i32->", ped, 0)
+				call("LAW::_ABSOLVE_PED_FROM_WITNESSES", "h,u32,b->", ped, 0, true)
+				call("AUDIO::CANCEL_ALL_POLICE_REPORTS", "->")
+				call("LAW::_CLEAR_PED_LAW_JURISDICTION", "h,u32->", ped, LAW_FACTION)
+				call("LAW::_CLEAR_PED_LAW_JURISDICTION", "h,u32->", ped, 0)
+				call("LAW::_CLEAR_CRIME_RECORD_FOR_PED", "h,b->", ped, true)
+				if w.left > 19 or w.left <= 0 then
+					local _, now = call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", ped)
+					vise.log(string.format("%stowers: %s: stars %s -> %s; the law knows (%s)", TAG, if w.left > 19 then "down" else "back up", tostring(was), tostring(now), F.law_known(ped)))
+				end
+			end
+		end
+		if w.left <= 0 then
+			w.left, w.cool = 0.0, 300.0
+		end
+	end
 	if c.left > 0 then
 		c.left -= dt
 		c.t -= dt
@@ -3159,7 +3173,7 @@ end
 function F.home_pick()
 	home_note = ""
 	local id = F.row_ids()[selected]
-	if id == "cam" or id == "dark" then
+	if id == "cam" or id == "dark" or id == "sig" then
 		F.side_pick(id)
 		return
 	elseif type(id) == "string" and string.sub(id, 1, 4) == "ram:" then
@@ -3239,6 +3253,7 @@ function F.home_pick()
 		home_note = if ok then T("note_tracker_fitted") else T("note_tracker_fail")
 		if ok then
 			F.car_record(veh).hacked = false
+			ticker_in = 0
 		end
 		vise.log(TAG .. "test fit: " .. (if ok then "worked" else "did NOT work") .. " (" .. how .. ")")
 		return
@@ -3265,77 +3280,17 @@ function F.home_pick()
 	F.stage_begin()
 end
 
--- While the app is up the phone's other apps are locked, so a press that
--- also reaches the home screen under the app cannot open one of them (seen
--- 2026-12-16: another app was open when the hack app closed). They are
--- unlocked again when the app closes. Switching the game's buttons off
--- instead was tried twice: it also cut the app off from the pad.
-local locked_apps: { number } = {}
-
-function F.apps_unlock()
-	if #locked_apps == 0 or type(vise.gameui) ~= "table" or type(vise.gameui.phone) ~= "table" then
-		locked_apps = {}
-		return
-	end
-	local n = 0
-	for _, id in ipairs(locked_apps) do
-		local ok, res = pcall(vise.gameui.phone.app_lock, id, false)
-		if ok and res == true then
-			n += 1
-		end
-	end
-	vise.log(string.format("%sphone apps unlocked again: %d of %d", TAG, n, #locked_apps))
-	locked_apps = {}
-end
-
-function F.apps_lock()
-	F.apps_unlock()
-	if type(vise.gameui) ~= "table" or type(vise.gameui.phone) ~= "table" then
-		return
-	end
-	local phone = vise.gameui.phone
-	local ok, apps, why = pcall(phone.home_apps)
-	if not ok or type(apps) ~= "table" then
-		vise.log(TAG .. "phone apps not listed (" .. tostring(if ok then why else apps) .. "): other apps stay open to presses")
-		return
-	end
-	local bad: string? = nil
-	for _, a in ipairs(apps) do
-		if type(a) == "table" and a.id ~= phone_tile and a.tile_id ~= phone_tile and a.display_name ~= "Larp Bot" and a.locked ~= true then
-			local done = false
-			for _, key in ipairs({ a.id, a.tile_id, a.label_hash }) do
-				if not done and type(key) == "number" then
-					local okl, res, err = pcall(phone.app_lock, key, true)
-					if okl and res == true then
-						table.insert(locked_apps, key)
-						done = true
-					else
-						bad = tostring(if okl then err else res)
-					end
-				end
-			end
-			if not done then
-				F.say_once("app-" .. tostring(a.slot), string.format("app not locked: id %s tile %s label %s slot %s custom %s name %s (%s)", tostring(a.id),
-					tostring(a.tile_id), tostring(a.label_hash), tostring(a.slot), tostring(a.custom), tostring(a.display_name), tostring(bad)))
-			end
-		end
-	end
-	vise.log(string.format("%sphone apps locked while the app is up: %d of %d%s", TAG, #locked_apps, #apps, if bad ~= nil then ", refused: " .. bad else ""))
-end
-
 -- ------------------------------------------------ the phone's own hints --
 -- The phone's own button words (REMINDERS, SELECT, EXIT) cannot be moved by a
 -- script. A larp with the text table shows larp-text.ini's words instead while
 -- the table is on: asked for with text key 0x4C545801 (on) / 0x4C545800 (off).
 local HINT = {
 	up = false,
-	phone_was = false,
 	stock = false, -- the tile is tied to one of the phone's own apps
 	stock_tried = false,
 	by_tile = false,
 	held = false,
 	cool = 0.0,
-	check_in = 0.0,
 	said = {} :: { [string]: boolean },
 }
 
@@ -3401,7 +3356,6 @@ function F.hints_free()
 end
 
 function F.close_app(why: string)
-	F.apps_unlock()
 	if HINT.up then
 		F.hints_put(false)
 	end
@@ -3409,7 +3363,6 @@ function F.close_app(why: string)
 	visible = false
 	screen = "home"
 	game = "idle"
-	off_phone = false
 	hold_reading = false
 	surface_release()
 	vise.log(TAG .. "closed (" .. why .. "), presses read while open: " .. presses)
@@ -3428,7 +3381,6 @@ local C_WHITE = { 255, 255, 255, 1 }
 local C_DIM = { 110, 170, 140, 1 }
 local C_RED = { 255, 72, 64, 1 }
 local C_GREEN = { 96, 240, 140, 1 }
-local C_GRID = { 255, 255, 255, 0.045 }
 local C_INK = { 20, 8, 24, 1 } -- text on a pink row
 local C_TERM = { 80, 255, 150, 1 } -- terminal green
 
@@ -3730,7 +3682,9 @@ function F.draw_console(x: number, y: number, w: number, h: number, lines: { Lin
 	local mood = if c == "red" then "fail" elseif c == "green" then "win" elseif c == "orange" then "warn" else "work"
 	local col, P = F.mood(mood)
 	local u = h * 0.011
-	F.draw_mascot(x + w - pad - u * 9, y + h * 0.82, u, P, col)
+	if not F.tw.scene then
+		F.draw_mascot(x + w - pad - u * 9, y + h * 0.82, u, P, col)
+	end
 	return ly
 end
 
@@ -3991,8 +3945,8 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
 	local size = h * 0.032
 	local step = size * 1.5
 	local inner = w - pad * 2
-	local veh = F.current_vehicle()
-	local kind = if veh ~= nil then F.tracker_on(veh) else nil
+	local veh = home_veh
+	local kind = home_kind
 	local rec = if veh ~= nil then cars[veh] else nil
 	local ly = y + h * 0.04
 	text("$ ./larpbot --run", x + pad, ly, size, C_TERM, nil, nil, inner)
@@ -4132,8 +4086,8 @@ function F.draw_mascot(x: number, y: number, u0: number, P: any?, col: any?)
 	if skin ~= 1 and F.WARM ~= nil and F.WARM[c] and F.SKIN_BODY[skin] ~= nil then
 		c = F.SKIN_BODY[skin]
 	end
-	-- a bot of the add-on's
-	local X: any = F.ram_call("bot", skin - 3, anim_t, P.leaf ~= false, P.limbs == true, P.sq, c == C_TERM, P.eyes == "sleepy")
+	-- a bot of the add-on's (or grown gear on a built-in bot at 125%+)
+	local X: any = if skin > 3 or F.cap() >= 125 then F.ram_call("bot", skin - 3, anim_t, P.leaf ~= false, P.limbs == true, P.sq, c == C_TERM, P.eyes == "sleepy") else nil
 	X = if type(X) == "table" then X else {}
 	c = X.c or c
 	local leaf_c, ink = C_LEAF, C_INK
@@ -5106,8 +5060,8 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	local inner = w - pad * 2
 	local size = h * 0.03
 	local step = size * 1.5
-	local veh = F.current_vehicle()
-	local kind = if veh ~= nil then F.tracker_on(veh) else nil
+	local veh = home_veh
+	local kind = home_kind
 	local rec = if veh ~= nil then cars[veh] else nil
 	local fails = if rec ~= nil then rec.fails else 0
 	Draw.clip(nil) -- the whole display, from its top edge to near its bottom
@@ -5544,8 +5498,74 @@ end
 local GAME_DRAW: { [string]: (number, number, number, number) -> () } = { wave = F.draw_wave, route = F.draw_route, crack = F.draw_crack, ai = F.draw_ai, cams = F.draw_cams }
 local home_term_ok = true
 
+-- ./towers --scramble, under its console: four masts, and the bot hopping from one to the next.
+-- Each mast it lands on comes down; a star goes with it. L: when hop s lands.
+function F.draw_towers(x: number, y: number, w: number, h: number, t: number)
+	local u, gy = h * 0.008, y + h * 0.86
+	local function L(s: number): number
+		return if s >= 5 then 5.5 else 1.0 + s * 0.9
+	end
+	Draw.rect(x + w * 0.05, gy, w * 0.9, 1.5, C_DIM)
+	-- where the bot can stand: the ground on the left, the four tops, the ground on the right
+	local sx, sy = { [0] = x + w * 0.07 }, { [0] = gy }
+	for i = 1, 4 do
+		local tx = x + w * (0.07 + i * 0.172)
+		local k = math.clamp((t - L(i) - 0.15) / 0.5, 0, 1) -- how far it has come down
+		local top = gy - h * (0.19 + (i % 2) * 0.05) * (1 - 0.7 * k)
+		sx[i], sy[i] = tx, top
+		local c = if k > 0 then { C_RED[1], C_RED[2], C_RED[3], 1 - 0.5 * k } else C_TERM
+		local lean = k * u * 2.5 * (if i % 2 == 0 then 1 else -1)
+		Draw.rect(tx - u * 0.4 + lean, top, u * 0.8, gy - top, c)
+		for j = 1, 3 do
+			Draw.rect(tx - u * (0.6 + j) + lean * (1 - j / 3.4), top + (gy - top) * j / 3.4, u * (1.2 + 2 * j), u * 0.5, c)
+		end
+		if k == 0 then
+			if blink < 0.5 then
+				Draw.rect(tx - u * 0.5, top - u * 1.3, u, u, C_RED)
+			end
+			local q = (t * 1.3 + i * 0.3) % 1
+			local sig = { C_TERM[1], C_TERM[2], C_TERM[3], 0.7 * (1 - q) }
+			Draw.rect(tx + u * (2 + q * 4), top - u * q, u * 0.5, u * (1 + q * 2.5), sig)
+			Draw.rect(tx - u * (2.5 + q * 4), top - u * q, u * 0.5, u * (1 + q * 2.5), sig)
+		elseif k < 1 then
+			for j = 0, 4 do
+				Draw.rect(tx + math.cos(j * 1.9 + i) * u * 8 * k, top - math.abs(math.sin(j * 1.3 + 1)) * u * 7 * k, u * 0.8, u * 0.8, F.C_BOLT)
+			end
+		end
+	end
+	sx[5], sy[5] = x + w * 0.9, gy
+	local s = 0
+	while s < 5 and t >= L(s + 1) do
+		s += 1
+	end
+	local bx, by, air = sx[s], sy[s], false
+	if s < 5 and t >= L(s + 1) - 0.55 then
+		local p = (t - L(s + 1) + 0.55) / 0.55
+		bx, by, air = bx + (sx[s + 1] - bx) * p, by + (sy[s + 1] - by) * p - math.sin(p * math.pi) * h * 0.11, true
+	end
+	local col, P = F.mood(if s == 5 then "win" else "work")
+	if air then
+		P.walk, P.arms, P.eyes = false, 1, "wide"
+	elseif s > 0 and s < 5 then
+		P.walk, P.sq = false, 0.8 -- the landing
+	end
+	F.draw_mascot(bx - u * 3.5, by - u * 5.6, u, P, col)
+	-- the stars, going out with the masts
+	local n = F.tw.n
+	local leftn = math.ceil(n * (1 - math.clamp((t - 1.9) / 2.9, 0, 1)))
+	for j = 1, leftn do
+		text("*", x + w * 0.95 - j * h * 0.04, y + h * 0.36, h * 0.06, C_ORANGE)
+	end
+	if leftn == 0 then
+		text(T("side_tw_clean"), x + w * 0.95, y + h * 0.375, h * 0.032, C_GREEN, nil, "right")
+	end
+end
+
 function F.draw_result(x: number, y: number, w: number, h: number)
 	F.draw_console(x, y, w, h, con, con_t, con_every)
+	if F.tw.scene then
+		F.draw_towers(x, y, w, h, con_t)
+	end
 end
 
 -- The reformat, as its own shell: the work scrolls by, the bot walks the
@@ -6038,7 +6058,7 @@ function F.inst_ctx(): any
 end
 
 function F.draw_app(dt: number)
-	local on_phone = not off_phone and F.surface_step(dt)
+	local on_phone = F.surface_step(dt)
 	Draw.begin_frame(dt)
 	local x, y, w, h
 	if on_phone then
@@ -6067,6 +6087,8 @@ function F.draw_app(dt: number)
 		ticker_in = 0.35
 		ticker = F.shell_line()
 		F.net_refresh()
+		home_veh = F.current_vehicle()
+		home_kind = if home_veh ~= nil then F.tracker_on(home_veh) else nil
 		if screen == "locked" and lock_kind == "FMT" then
 			local pick = math.random(1, 6)
 			local line = if pick == 1 then F.L(string.format("mkfs /dev/ram0 blk %s", F.hx(4)), "term")
@@ -6164,10 +6186,9 @@ end
 
 -- ------------------------------------------------------------------- tick --
 
--- The game's up / down / left / right / accept actions are switched off each
--- tick the app is up, after this script has read them, so the phone's home
--- screen under the app does not act on the same presses. Back is left alone.
-local hold = { on = false, proven = false, trips = 2, quiet = 0.0, tripped_at = -1.0 } -- off: it cut the pad off from the app (twice, 2026-12-16)
+-- The game's up / down / left / right / accept actions are switched off while
+-- a boot or result console plays, so the phone's home screen under the app
+-- does not act on presses. Back is left alone.
 local HOLD_BACK = { "up", "down", "left", "right", "accept" }
 
 -- The phone's own button hints (REMINDERS / SELECT / EXIT, bottom right) stay
@@ -6216,6 +6237,7 @@ end
 F.apply_lang()
 
 vise.on_tick(function(dt: number)
+	tick_n += 1
 	cover_on = (COVER_HINTS or F.opt("keys") == 2) and visible and with_phone
 	local phone = if type(vise.gameui) == "table" then vise.gameui.phone else nil
 	local phone_open = false
@@ -6393,7 +6415,7 @@ vise.on_tick(function(dt: number)
 				cp.go = nil
 				if not visible then
 					local kind, gone, okk = F.auto_do(cp.gv)
-					visible, with_phone, off_phone, open_for, game = true, true, false, 0.0, "idle"
+					visible, with_phone, open_for, game = true, true, 0.0, "idle"
 					F.mute = 4.0
 					SURF.found, SURF.look_in = nil, 0
 					F.show_console(true, {
@@ -6447,13 +6469,10 @@ vise.on_tick(function(dt: number)
 		F.flood.t, F.flood.asked = 0.0, false
 		with_phone = phone_open or HINT.by_tile
 		HINT.by_tile = false
-		off_phone = false
-		hold.on = hold.proven or hold.trips < 2
-		hold.quiet = 0
-		hold.tripped_at = -1
 		F.brute_refresh()
 		SURF.found = nil -- the phone is looked for afresh each time
 		SURF.look_in = 0
+		ticker_in = 0
 		local x, y, w, h = F.phone_rect()
 		vise.log(string.format("%sopened: phone out %s, app at %.0f %.0f %.0f x %.0f of %.0f x %.0f units, drawing with %s, font %s", TAG,
 			tostring(phone_open), x, y, w, h, Draw.width(), Draw.height(), tostring(Draw.backend()), Draw.font_source()))
@@ -6464,7 +6483,7 @@ vise.on_tick(function(dt: number)
 		return
 	end
 	open_for += dt
-	if with_phone and not phone_open and not HINT.held and open_for > 0.5 and not off_phone and F.mute <= 0 then
+	if with_phone and not phone_open and not HINT.held and open_for > 0.5 and F.mute <= 0 then
 		-- Putting the phone away during a hack is a failed hack; the app
 		-- goes with the phone, no screen is played over the game.
 		if F.hacking() then
@@ -6473,37 +6492,10 @@ vise.on_tick(function(dt: number)
 		F.close_app("the phone was put away")
 		return
 	end
-	local pressed = false
 	for _, name in ipairs(HOLD_BACK) do
 		if hit[name] then
 			presses += 1
-			pressed = true
 		end
-	end
-	-- The phone's own home screen is held still while the app is up: its
-	-- up / down / left / right / accept are switched off for the game (back is
-	-- left alone: the phone can always be put away). While a console plays no
-	-- press is needed, so this is always done. On the other screens the app
-	-- needs the same buttons, read another way (see read_input); if no press
-	-- arrives for six seconds the hold is let go, so the app is never dead.
-	local shell = screen == "boot" or screen == "result"
-	if not shell and hold.on and not hold.proven then
-		if pressed then
-			hold.proven = true
-			vise.log(TAG .. "the phone's screen is held still and the buttons still reach the app")
-		else
-			hold.quiet += dt
-			if hold.quiet > 6 then
-				hold.on = false
-				hold.trips += 1
-				hold.tripped_at = open_for
-				vise.log(TAG .. "no press in 6 s with the phone's screen held: hold let go (time " .. hold.trips .. ")")
-			end
-		end
-	elseif not shell and not hold.on and pressed and hold.tripped_at >= 0 and open_for - hold.tripped_at < 6 then
-		hold.trips = 2 -- presses came back as soon as it was let go: it was the hold
-		hold.tripped_at = -1
-		vise.log(TAG .. "presses came back once the hold was let go: not held again this session")
 	end
 	-- The phone's select button is switched off for the game for as long as
 	-- the app is up, so nothing on the home screen under it can be opened;
@@ -6512,7 +6504,8 @@ vise.on_tick(function(dt: number)
 	for _, h in ipairs(GAME_ACTIONS.accept) do
 		pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, false)
 	end
-	local holding = shell or hold.on
+	-- While a console plays no press is needed, so all menu buttons are held back.
+	local holding = screen == "boot" or screen == "result"
 	hold_reading = holding
 	if holding then
 		for _, name in ipairs(HOLD_BACK) do
@@ -6611,7 +6604,7 @@ vise.on_tick(function(dt: number)
 		con_t += dt
 		local over = con_t >= #con * con_every + con_hold
 		if over then -- no button skips a console
-			local good, held = con_good, with_phone and not off_phone
+			local good, held = con_good, with_phone
 			F.close_app(if good then "hack done" else "thrown out after a failed hack")
 			if good and held then
 				F.phone_down()
@@ -6653,10 +6646,9 @@ vise.on_unload(function()
 	pcall(F.cp_drop)
 	F.surface_free()
 	F.hints_free()
-	F.apps_unlock()
 	if phone_tile ~= nil and type(vise.gameui) == "table" and type(vise.gameui.phone) == "table" then
 		pcall(vise.gameui.phone.app_remove, phone_tile)
 	end
 end)
 
-vise.log(TAG .. "ready (v124); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v125); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

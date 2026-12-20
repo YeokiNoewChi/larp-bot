@@ -21,9 +21,10 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.6.2 beta**, and the add-on on this page is **0.51**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.2-beta). 1.6.2 makes
-> `./lights --kill` a real blackout for the block (see "Cameras and lights"); 1.6.1 added the
+> is **1.6.3 beta**, and the add-on on this page is **0.51**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.3-beta). 1.6.3 adds
+> `./towers --scramble`, which clears your stars; 1.6.2 made `./lights --kill` a real blackout
+> for the block (see "Cameras and lights" for both); 1.6.1 added the
 > admin jailbreak (see "Admin jailbreak"). The beta
 > passes the script checks and loads in the game. New since 1.5.4: six languages (English,
 > Brazilian Portuguese, Spanish, French, German, Italian; the language layer and the Portuguese
@@ -59,6 +60,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `./cctv --wipe` | *(beta)* Near a store with cameras: win a game and the bot keeps wiping what the cameras caught for three minutes. See "Cameras and lights". |
 | `./cctv --connect` | *(beta, needs the Larp RAM Addon)* Break into a shop's security cameras and watch them live, near you or at a shop marked on the map. See "Live cameras". |
 | `./lights --kill` | *(beta)* Win a game and the block around you goes dark for a minute and a half: every lamp, sign and lit fixture within 150 m stops giving light. See "Cameras and lights". |
+| `./towers --scramble` | *(beta, 1.6.3)* Wanted: win a game and the bot takes down the police radio masts. Your stars and what the police hold on you are cleared. See "Cameras and lights". |
 | `./ask --ai` | Ask the bot questions about the map around you. It answers and sets the waypoint. |
 | `./config` | Settings, with a little show underneath. |
 | `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
@@ -235,7 +237,7 @@ the classic one until it is back.
 
 ## Cameras and lights
 
-*(beta)* Two side hacks on the menu. Each costs 15 processor and 15 memory to start and is one
+*(beta)* Three side hacks on the menu. Each costs 15 processor and 15 memory to start and is one
 game, the same as a tracker hack.
 
 - **`./cctv --wipe`** needs a store with cameras within 150 m. Win and for three minutes the bot
@@ -252,8 +254,16 @@ game, the same as a tracker hack.
   gone). **How far it has been tried:** run by a script at night on VODKA 0.8.1: dark inside,
   half-lit on the edge, lit outside, dark again on the way back, lights back at the end. Not
   yet played by hand, and not looked at indoors.
+- **`./towers --scramble`** *(new in 1.6.3)* only starts while you have at least one star. Win
+  and the console shows the bot hopping from one police mast to the next; each mast it lands
+  on comes down and a star goes with it. Five seconds in, your stars are cleared together with
+  the witnesses, the radio description and the crime record, and they are kept clear for twenty
+  seconds so units already on the way lose the call. Then it cools down for five minutes.
+  **How far it has been tried:** run by a script at three stars on VODKA 0.8.1: the animation
+  played and the stars went from 3 to 0 and stayed there. Not yet played by hand, and not tried
+  in a chase with police close by.
 
-Both show the seconds left on their menu line and need a cool-down before the next use.
+All three show the seconds left on their menu line and need a cool-down before the next use.
 
 ## Live cameras
 
@@ -431,9 +441,11 @@ A hack is one game, drawn at random: the frequency match, an AI crack or *(beta)
 
 ## Performance
 
-Good news first: the app does almost nothing while it is closed, and nothing here was seen to
-slow the game in play. An honest note to go with that: **the frame-rate cost has not been
-measured**, so treat the list below as where a cost would come from, not as numbers.
+**Measured (1.6.3, 2026-12-19):** one still scene on VODKA 0.8.1, app closed, a few minutes
+each way. With Larp Bot, the add-on and Living Weather loaded the game ran at 32.4 frames a
+second with no hitches; with no scripts at all it ran at 32.0 with none. So closed, the app
+costs nothing that this could measure. With the app open, and while moving through the city,
+it has not been measured; the list below says where a cost would come from.
 
 - **While the app is closed** the script only keeps its timers. The one extra is the hack car
   prompt: once the bot has grown to 125%, it checks for a locked car door near you about five
@@ -464,6 +476,10 @@ If it happens to be installed, Larp Bot notices and adds a little:
   hook for people who script their own copy, and it is unsupported. When it is on, the bot
   places and closes exchange orders by itself using the `takeover stake` share of your in-game
   money. In-game money can be lost as well as made.
+- If you script that hook yourself: do not let the exchange sync the bank after each of the
+  bot's orders. In our own copy every order froze the game for 4 to 7 seconds on VODKA 0.8.1
+  until the bot's orders skipped that sync (found and fixed 2026-12-19; it was never in a
+  release).
 
 Please do not ask the Leonida Exchange author for help with anything Larp Bot does.
 
@@ -582,6 +598,18 @@ flood) in VISE's
 script storage.
 
 ## Known issues
+
+**Fixed, and when each came in**
+
+| Problem | Came in with | Fixed in |
+|---|---|---|
+| The game could close during `./lights --kill` (the search for nearby cars faulted inside the game) | 1.3.0 beta | 1.6.2 beta: the car search is gone |
+| `./lights --kill` left street lamps on (only the far city lights went out) | 1.3.0 beta | 1.6.2 beta: a blackout for the block |
+| A hack-car request made just before opening the app fired later, on an old car | 1.5.4 beta | 1.6.2 beta |
+| Add-on: unloading it during a camera feed left the camera and the player held | add-on 0.38 | add-on 0.51 (with 1.6.2 beta) |
+| Stalls of 4 to 7 seconds with the experimental exchange takeover hook | never in a release (own scripted copies only) | 2026-12-19, see "Optional: Leonida Exchange" |
+
+**Open**
 
 - *(beta)* New in 1.6.1: the admin jailbreak was played on the install page and with its star
   system; its 150% and doubled timers are new and were not checked one by one.
