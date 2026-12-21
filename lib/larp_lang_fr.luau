@@ -121,6 +121,7 @@ return {
 		flood = "fix inondation srv",
 		sn = "saison",
 		lang = "langue",
+		sm = "mode simple",
 		re = "reinstaller",
 	},
 	set_names = {

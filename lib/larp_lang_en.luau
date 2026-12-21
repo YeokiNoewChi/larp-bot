@@ -121,6 +121,7 @@ return {
 		flood = "server flood fix",
 		sn = "season",
 		lang = "language",
+		sm = "simple mode",
 		re = "reinstall",
 	},
 	set_names = {

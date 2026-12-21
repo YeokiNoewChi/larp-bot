@@ -121,6 +121,7 @@ return {
 		flood = "fix server allagati",
 		sn = "stagione",
 		lang = "lingua",
+		sm = "modo semplice",
 		re = "reinstalla",
 	},
 	set_names = {

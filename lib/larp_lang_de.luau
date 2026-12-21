@@ -121,6 +121,7 @@ return {
 		flood = "server-flut fix",
 		sn = "saison",
 		lang = "sprache",
+		sm = "einfacher modus",
 		re = "neu installieren",
 	},
 	set_names = {

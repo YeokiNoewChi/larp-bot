@@ -121,6 +121,7 @@ return {
 		flood = "fix inundacao",
 		sn = "estacao",
 		lang = "idioma",
+		sm = "modo simples",
 		re = "reinstalar",
 	},
 	set_names = {

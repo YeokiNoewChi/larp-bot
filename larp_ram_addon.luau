@@ -139,7 +139,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.53"
+local VERSION = "0.54"
 
 local ops: { any } = {}
 
@@ -4349,7 +4349,7 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 				CC.stage = "off"
 				return true, nil, nil
 			end
-		elseif keys.act or keys.accept then
+		elseif keys.act or keys.accept or (info.sm == true and math.abs(CC.pos - CC.gate) <= 0.04) then -- (0.54) Larp Bot's simple mode: the carrier locks by itself
 			if math.abs(CC.pos - CC.gate) <= 0.15 then
 				CC.locks += 1
 				CC.gate = 0.18 + math.random() * 0.64

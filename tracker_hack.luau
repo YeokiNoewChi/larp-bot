@@ -1,3 +1,10 @@
+-- Bot tile and run the hack: win and the tracker is taken off the car, lose
+-- and the tracker phones home.
+--
+-- Open: the "Larp Bot" tile on the phone's home screen (if missing, F7).
+-- D-pad up / down moves, D-pad right or R1 runs, B or D-pad left goes back.
+-- How it all plays (stakes, phone power, growth, hack car, the channel) is in
+-- the README. This file is at VISE's size limit (262,144 bytes): new things
 -- go in larp_ram_addon.luau, which this file asks through F.ram_call.
 --
 -- Drawn with VISE's UI kit in the game's own font (lib/ui_kit*.luau and
@@ -12,6 +19,11 @@ local T = Lang.t
 -- Most functions live in this one table: a Luau script may hold 200 local
 -- variables at most, and this one grew past that.
 local F = {}
+-- (v126) lib/larp_simple: the simple look (tiles for a menu, a timed shell run for every game)
+F.SM = select(2, pcall(require, "larp_simple"))
+function F.sm()
+	return F.set.val.sm == 2 and type(F.SM) == "table"
+end
 
 local TAG = "[tracker-hack] "
 local OPEN_KEY = "F7"
@@ -619,7 +631,6 @@ function F.boot_start()
 	if F.set.val.adm == 2 then
 		BOOT_SECONDS = 4.0
 	end
-	-- the wizard: one start-up in two it casts haste and the whole load is over in three and a half seconds
 	F.boot_spell = false
 	F.ram_poll()
 	local skin = F.opt("skin")
@@ -702,7 +713,6 @@ function F.boot_start()
 			F.boot_slow[i] = true
 		end
 	end
-	-- the pace: most lines at a walk, some in a burst, the loads slow; together they fill the start-up
 	local wt, sum = {}, 0.0
 	for i = 1, #boot_lines do
 		local v = if F.boot_slow[i] then 7 elseif math.random() < 0.3 then 0.3 else 1
@@ -826,7 +836,10 @@ end
 
 function F.hack_failed(why: string)
 	game = "idle"
-	if F.job ~= nil then
+	if F.job == "dfr" then
+		F.job, screen = nil, "home"
+		return
+	elseif F.job ~= nil then
 		F.side_failed(why)
 		return
 	end
@@ -1436,7 +1449,9 @@ function F.cams_tick(dt: number): (string, string)
 	return "play", ""
 end
 
-local GAME_TICK: { [string]: (number) -> (string, string) } = { wave = F.wave_tick, route = F.route_tick, crack = F.crack_tick, ai = F.ai_tick, cams = F.cams_tick }
+local GAME_TICK: { [string]: (number) -> (string, string) } = { wave = F.wave_tick, route = F.route_tick, crack = F.crack_tick, ai = F.ai_tick, cams = F.cams_tick, sim = function(dt)
+	return F.SM.tick(F, dt)
+end }
 
 -- Which games a hack asks for: one, picked at random; two different ones
 -- while the phone is low on power. The snake starts somewhere new each time.
@@ -1445,7 +1460,10 @@ local stage_i = 0
 
 function F.stage_begin()
 	local g = stages[stage_i]
-	if g == "route" then
+	if F.sm() then
+		g, screen = "sim", "sim"
+		F.SM.start(F)
+	elseif g == "route" then
 		F.route_start()
 	elseif g == "crack" then
 		F.crack_start()
@@ -1462,7 +1480,10 @@ end
 function F.stage_done()
 	stage_i += 1
 	if stage_i > #stages then
-		if F.job ~= nil then
+		if F.job == "dfr" then
+			F.job, screen, cpu, ram = nil, "home", math.min(F.cap(), cpu + 5), math.min(F.cap(), ram + 5)
+			F.res_save()
+		elseif F.job ~= nil then
 			F.side_won()
 		else
 			F.hack_won()
@@ -1797,7 +1818,7 @@ function F.ov(k: string, x: number, y: number, w: number, h: number, a: any, b: 
 end
 
 function F.ram_info(): any
-	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn"), adm = F.set.val.adm, lang = Lang.code() }
+	return { cpu = cpu, ram = ram, cap = F.cap(), skin = F.opt("skin"), oc = F.oc(), eco = F.eco(), sn = F.opt("sn"), adm = F.set.val.adm, lang = Lang.code(), sm = F.sm() }
 end
 
 F.ROW_WORDS = { cam = { "./cctv --wipe", "loop the cameras" }, dark = { "./lights --kill", "lights out" }, sig = { "./towers --scramble", "scramble towers" }, lx = { "./takeover", "takeover exchange" }, ask = { "./ask --ai", "ask the ai" }, set = { "./config", "settings" } }
@@ -1874,13 +1895,12 @@ F.SET = {
 	{ key = "eco", label = "low power mode", names = { "off", "on" }, first = 1 },
 	{ key = "skin", label = "bot", names = { "classic", "wizard", "tree" }, first = 1 },
 	{ key = "oc", label = "overclock", names = { "off", "on" }, first = 1 },
-	-- the session readout window on the desktop (tools\hud.ps1): it reads this choice from the stored settings and hides itself
 	{ key = "hud", label = "task hud", names = { "on", "off" }, first = 1 },
-	-- on: the day's server flood is only a few lines in the admin log, not the fifteen-second scene
 	{ key = "flood", label = "server flood fix", names = { "off", "on" }, first = 1 },
 	{ key = "sn", label = "season", names = { "auto", "spring", "summer", "autumn", "winter" }, first = 1 },
 	{ key = "adm", label = "admin", names = { "off", "on" }, first = 1 },
 	{ key = "lang", label = "language", names = Lang.NAMES, first = 1 },
+	{ key = "sm", label = "simple mode", names = { "off", "on" }, first = 1 },
 	-- (v121) back to the install page as new. Never stored: right once asks, right again does it.
 	{ key = "re", label = "reinstall", names = { "-", "sure?", "reset" }, first = 1 },
 }
@@ -1962,7 +1982,6 @@ function F.pace(): number
 	return 0.25 * (if F.eco() then 2 else 1) * (if F.oc() then 0.5 else 1)
 end
 
--- Reinstall (v121): lib/larp_install wipes what is kept and stops what runs; the counts held here follow.
 function F.reinstall()
 	Inst.wipe(F)
 	total_kills, total_fails, cpu, ram, res_day, brute_day, lock_left, home_note = 0, 0, 100, 100, 0, 0, 0, ""
@@ -2350,7 +2369,6 @@ function F.ask_run(i: number)
 			end
 		end
 		if ok or id == "self" then
-			-- thinking is not free: a random bite, bigger the farther the answer lies and the richer the score
 			local far = math.min(6, math.floor((a.d or 0) / 400))
 			local rich = (a.take or 0) * 2
 			local c1, c2 = math.random(2, 5) + far + rich, math.random(2, 5) + far + rich
@@ -3189,7 +3207,12 @@ function F.home_pick()
 		return
 	end
 	if selected == 5 then
-		F.defrag_start()
+		if F.sm() and not F.full() then
+			F.job, stages, stage_i = "dfr", {}, 1
+			F.stage_begin()
+		else
+			F.defrag_start()
+		end
 		return
 	end
 	if selected == 6 then
@@ -3298,7 +3321,6 @@ function F.hints_labels(on: boolean)
 	for _, key in ipairs(F.HINT_KEYS) do
 		local ok, res
 		if on then
-			-- an empty text, as a buffer holding only its end mark (v111's empty string was refused for every key)
 			ok, res = call("VISE::_SET_TEXT_LABEL", "u32,buf->b", key, buffer.create(1))
 			if not (ok and res == true) then
 				ok, res = call("VISE::_SET_TEXT_LABEL", "u32,str->b", key, "")
@@ -3582,7 +3604,6 @@ function F.surface_step(dt: number): boolean
 end
 
 local function text(s: string, x: number, y: number, size: number, color: any, face: string?, align: string?, max_w: number?)
-	-- nothing runs off the display: a line too wide is made smaller, then wrapped (or cut where it has a set room)
 	-- (words only: a line of signs with no space in it is drawing, and may run past the edge)
 	local m = max_w
 	if F.pw and string.find(s, " ", 1, true) then
@@ -4643,7 +4664,6 @@ F.LOOK_TINTS = { { 218, 119, 86, 1 }, { 232, 150, 70, 1 }, { 226, 96, 110, 1 }, 
 -- a leaf. Only its everyday orange changes colour: red, grey and the other
 -- moods stay as they are.
 F.SKIN_BODY = { [2] = { 70, 130, 230, 1 }, [3] = { 104, 150, 72, 1 } }
--- (the happy green of a clean car or a win is a mood of the classic bot: the others keep their own colour and just smile)
 F.WARM = { [C_BODY] = true, [C_GREEN] = true }
 for _, t in ipairs(F.LOOK_TINTS) do
 	F.WARM[t] = true
@@ -5158,7 +5178,6 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	end
 	-- the button line shows for the menu's first seconds only; its letters then go to the log
 	F.menu.hint_t += BOT.dt
-	-- (v106: no button line on the menu any more unless the setting asks for it; the room goes to the log)
 	local hint_on = F.opt("hint") == 2
 	-- the stream: as many of the newest lines as the frame's letters allow.
 	-- Off in the settings, and off while the low power mode setting is on.
@@ -5502,7 +5521,9 @@ function F.draw_cams(x: number, y: number, w: number, h: number)
 	F.hint(x + pad, y + h * 0.93, size * 0.85, { "btn_dpad_left", "btn_dpad_right", "btn_dpad_up", "btn_dpad_down", T("hint_feed"), T("hint_tag"), "btn_b", T("hint_stop") }, C_DIM)
 end
 
-local GAME_DRAW: { [string]: (number, number, number, number) -> () } = { wave = F.draw_wave, route = F.draw_route, crack = F.draw_crack, ai = F.draw_ai, cams = F.draw_cams }
+local GAME_DRAW: { [string]: (number, number, number, number) -> () } = { wave = F.draw_wave, route = F.draw_route, crack = F.draw_crack, ai = F.draw_ai, cams = F.draw_cams, sim = function(x, y, w, h)
+	F.SM.run(F.inst_ctx(), x, y, w, h)
+end }
 local home_term_ok = true
 
 -- ./towers --scramble, under its console: four masts, and the bot hopping from one to the next.
@@ -5644,7 +5665,6 @@ function F.draw_format(x: number, y: number, w: number, h: number)
 	F.ov("fmt", x, y, w, h, done, (mx - x) / h, (bar - y) / h)
 	local f = F.fmt
 	if f.flash > 0 then
-		-- the hurry just now: the wizard's sparks or the tree's leaves fly out from the bot, and what came off the clock
 		local k = f.flash / 1.6
 		local spark = if skin == 3 then { C_LEAF[1], C_LEAF[2], C_LEAF[3], k } else { F.C_BOLT[1], F.C_BOLT[2], F.C_BOLT[3], k }
 		local r = u * (4 + 7 * (1 - k))
@@ -6184,6 +6204,12 @@ function F.draw_app(dt: number)
 			F.say_once("draw-" .. screen, "drawing " .. screen .. " faulted: " .. tostring(erra))
 			screen = "home"
 		end
+	elseif F.sm() then
+		local oks, errs = pcall(F.SM.home, F.inst_ctx(), x, y, w, h, selected, home_note, anim_t)
+		if not oks then
+			F.set.val.sm = 1
+			vise.log(TAG .. "simple menu faulted: " .. tostring(errs))
+		end
 	elseif home_term_ok then
 		local okh, errh = pcall(F.draw_home_term, x, y, w, h)
 		if not okh then
@@ -6329,7 +6355,6 @@ vise.on_tick(function(dt: number)
 		F.say_once("side-tick", "cctv / lights tick faulted: " .. tostring(errst))
 	end
 	if F.tile_dirty and phone_tile ~= nil and not visible and type(phone) == "table" then
-		-- another bot was chosen: take the tile off and let it be placed again with that bot's picture
 		F.tile_dirty = false
 		pcall(phone.app_remove, phone_tile)
 		phone_tile = nil
@@ -6541,7 +6566,6 @@ vise.on_tick(function(dt: number)
 			F.close_app("back")
 			return
 		elseif r == "done" then
-			-- installed: remembered, the tile gets the bot's own picture when the app is next down, and the start-up plays
 			F.inst_ok, F.tile_dirty = true, true
 			pcall(vise.storage.set, "set_inst", 1)
 			vise.log(string.format("%sinstalled: bot %d, language %s", TAG, F.opt("skin"), Lang.code()))
@@ -6550,7 +6574,6 @@ vise.on_tick(function(dt: number)
 		end
 	elseif screen == "boot" then
 		boot_t += dt
-		-- the start-up's seconds are used: one piece of fetching a frame until the list is through (v121)
 		if F.pre_i < #F.PRE then
 			F.pre_i += 1
 			pcall(F.PRE[F.pre_i])
@@ -6641,6 +6664,9 @@ vise.on_tick(function(dt: number)
 	else
 		selected = math.min(selected, F.rows_n())
 		F.flood_check(dt)
+		if F.sm() then
+			selected = F.SM.nav(hit, selected, F.rows_n())
+		end
 		if hit.up then
 			selected = if selected > 1 then selected - 1 else F.rows_n()
 		elseif hit.down then
@@ -6667,4 +6693,4 @@ vise.on_unload(function()
 	end
 end)
 
-vise.log(TAG .. "ready (v125); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)
+vise.log(TAG .. "ready (v126); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

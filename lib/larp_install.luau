@@ -62,9 +62,10 @@ local function rows(c: any): { any }
 	if S.rows == nil then
 		local F = c.F
 		local r = {}
-		for _, key in ipairs({ "skin", "lang", if X then X.key else "" }) do
+		-- ("sm": the simple look, where lib/larp_simple is installed)
+		for _, key in ipairs({ "skin", "lang", "sm", if X then X.key else "" }) do
 			local st = find(F, key)
-			if st ~= nil and F.set.val[key] ~= nil then
+			if st ~= nil and F.set.val[key] ~= nil and (key ~= "sm" or type(F.SM) == "table") then
 				table.insert(r, { key = key, st = st })
 			end
 		end
@@ -96,6 +97,8 @@ local function shown(c: any, row: any): string
 	local v = F.set.val[row.key] or 1
 	if X and row.key == X.key then
 		return X.shown(c, v)
+	elseif row.key == "sm" then
+		return if v == 2 then "simple" else "console"
 	end
 	return tostring(row.st.names[v] or row.st.names[1])
 end
@@ -375,7 +378,7 @@ local HEAD: { { any } } = {
 	{ 1.5, "$ nano setup.sh && ./preload --all", "TERM" },
 }
 local EDIT_AT = 2.4 -- the script opens in its editor
-local VARS = { skin = "BOT", lang = "LANG" }
+local VARS = { skin = "BOT", lang = "LANG", sm = "UI" }
 
 -- the status line under the title bar: the phone's signal as bars, the network, the link's rate
 local function status(c: any, x: number, y: number, w: number, size: number)

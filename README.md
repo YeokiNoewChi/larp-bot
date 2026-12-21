@@ -18,12 +18,14 @@ a spray shop. It has grown into a small pretend operating system on the phone:
   red brute, a yellow flyer, a white yeti and a dark shadow, and *(1.6.5)* a pink glitch, a
   teal diver, a steel chrome, a blue volt, a sand miner, a green alien and a coral cat.
 
-![The seven bots: classic, wizard, tree, and the add-on's brute, flyer, yeti and shadow](media/bots7.png)
+![The fourteen bots: classic, wizard, tree, and the add-on's brute, flyer, yeti, shadow, glitch, diver, chrome, volt, miner, alien and cat](media/bots14.png)
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.6.5 beta**, and the add-on on this page is **0.53**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.5-beta). 1.6.5 adds
+> is **1.7.0 beta**, and the add-on on this page is **0.54**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.7.0-beta). 1.7.0 adds
+> **simple mode**: a menu of tiles with icons and plain names, and no games (see "Simple
+> mode"; it needs the new `lib/larp_simple.luau`); 1.6.5 added
 > seven more bots with the add-on: glitch, diver, chrome, volt, miner, alien and cat (see
 > "Choose your bot"; they need the new `lib/larp_bots2.luau`); 1.6.4 added
 > `./pilot --engage`, an autopilot for planes (see "Autopilot"), and made long lines fit the
@@ -158,6 +160,7 @@ is kept between sessions.
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
 | language *(beta, 1.6.0)* | **english**, pt-br, espanol, francais, deutsch, italiano | Language for menus, prompts, chats, AI answers and the RAM add-on. Terminal commands stay in English. Spanish, French, German and Italian are machine translations, written without accents so every letter draws; corrections are welcome. |
 | admin *(beta, 1.6.1)* | **off**, on | The admin jailbreak: the bot counts as grown to 150%, plain waits run twice as fast, and with the Larp RAM Addon the start-up is a star system. See "Admin jailbreak". |
+| simple mode *(beta, 1.7.0)* | **off**, on | The menu as tiles with icons and plain names, and a timed shell run in place of every game. See "Simple mode". |
 | reinstall *(beta, 1.6.0)* | **-** | Back to the first-time install page with everything as new. D-pad right once asks ("sure?") and shows a warning; right again does it. It wipes the hacks counted, the tech shop services (the bot's growth), the day's processor and memory and every setting, and stops a running exchange takeover or lights-out. Moving off the row or going back cancels. |
 
 Bold is the default. Under the settings a good bot and an evil bot fight it out: twelve kinds
@@ -167,6 +170,42 @@ round can go. It is only there to be watched.
 *(beta)* Watching is not free: while the settings screen is open it takes 1 off processor and
 memory every second (every two in low power mode), never below 25. The button line at the
 bottom goes after five seconds and the fight moves down into its room.
+
+## Simple mode
+
+*(beta, new in 1.7.0, needs `lib/larp_simple.luau`)* A second look for the app, for anyone who
+wants the hacks without the console and without the games. Pick it on the first-time install
+page (the `UI` line: `console` or `simple`) or switch it any time with `simple mode` in
+`./config`.
+
+![Simple mode: the menu of tiles, the lights tile picked, and a hack's shell run](media/simple-menu.jpg)
+
+| | |
+|---|---|
+| ![The lights tile picked](media/simple-menu-lights.jpg) | ![The shell run that stands in for a game](media/simple-run.jpg) |
+
+- **The menu is a page of square tiles**, three across, each with an icon and a short name:
+  TRACKER, BRUTE, REFORMAT, DEFRAG, SHOP, HACK CAR, CAMERAS, PILOT, WIPE, LIGHTS, TOWERS, ASK,
+  SETUP and so on. The bot stands at the top with the processor and memory bars.
+- **Under the tiles** the picked one's title and one line on what it does, then the admin
+  server log (when `admin log` is on), then the buttons.
+- **D-pad moves** over the tiles in all four directions. **A or R1 opens** the picked one
+  (D-pad right is a step here, not "open"). B goes back.
+- **No games.** Where the console look starts a game (the tracker hack, the camera wipe, the
+  lights, the towers, defrag), a shell run plays instead: the bot at work, a bar, a few lines
+  of shell. It takes 8 seconds on a good signal, longer on a weak one, half with overclock;
+  defrag takes 20 and gives 5 points of each. Then the hack goes through as if the game had
+  been won. With the Larp RAM Addon 0.54 the live cameras' handshake locks by itself too.
+- **Backing out of a shell run counts as a failed hack**, as leaving a game does.
+- **Everything else is as it was:** what each hack costs, how long its effect lasts, the
+  reformat's five minutes, the lock after two fails, the tech shops that refill the app, the
+  start-up with the bot's own trick, the settings, the AI.
+- All six languages. A tile this file does not know (a later add-on's) shows with a plug icon
+  and its own label.
+
+How far it has been tried: the tile page, the install page's `UI` line and a lights hack
+through the shell run were seen in the game with nobody at the controls. Not yet played by
+hand: every other tile's run, defrag's, and the cameras' handshake.
 
 ## First-time install
 
@@ -180,7 +219,9 @@ install is done the phone's tile wears an install picture, not the bot's.
 - *(1.6.1)* **The mode** is the third line: normal, or admin jailbreak. Picking the jailbreak
   lights a red warning, and the bot breaks out of its stage and has the run of the page.
   This line is there when `lib/larp_install_x.luau` is installed.
-- A new install starts on the classic bot, English and normal mode.
+- *(1.7.0)* **The look** is the `UI` line: `console` (the terminal menu and the games) or
+  `simple` (see "Simple mode"). This line is there when `lib/larp_simple.luau` is installed.
+- A new install starts on the classic bot, English, the console look and normal mode.
 - Under the editor a shell **preloads** the app's files (the language packs, the pictures, the
   add-on's link); the **RUN INSTALLATION** button is locked until that is through, and blinks
   once it is picked. D-pad right or R1 presses it.
@@ -586,6 +627,8 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Version 0.52 (with Larp Bot 1.6.4): it loads the optional `lib/larp_pilot.luau` and shows
   its `./pilot --engage` (see "Autopilot"). `./cctv --connect` now says at once, in a vehicle,
   that a marked shop cannot be reached from a car.
+- Version 0.54 (with Larp Bot 1.7.0): in Larp Bot's simple mode the live cameras' handshake
+  locks by itself.
 - Version 0.53 (with Larp Bot 1.6.5): seven more bots (glitch, diver, chrome, volt, miner,
   alien, cat), kept in `lib/larp_bots2.luau`. The add-on's self test draws each of them and
   finds no faults; they have not been played through yet.
@@ -639,7 +682,7 @@ first-time install page, or turn `admin` on under `./config`. It is off on a new
 ## Install
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
-2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, from 1.6.4 `larp_pilot.luau`, the autopilot, and from 1.6.5 `larp_bots2.luau`, the seven new bots) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
+2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, from 1.6.4 `larp_pilot.luau`, the autopilot, from 1.6.5 `larp_bots2.luau`, the seven new bots, and from 1.7.0 `larp_simple.luau`, the simple mode) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
 3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
    *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
 4. Start the game. The scripts load once you are in the world.
