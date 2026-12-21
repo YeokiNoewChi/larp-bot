@@ -1,13 +1,3 @@
--- tracker_hack.luau  (VISE Luau script, game build 1.0.2.1, single-player)
--- A phone app, "Larp Bot": a little green-shell hacking tool with a bot for a
--- mascot. Sit in a car that has a tracker, take out the phone, open the Larp
--- Bot tile and run the hack: win and the tracker is taken off the car, lose
--- and the tracker phones home.
---
--- Open: the "Larp Bot" tile on the phone's home screen (if missing, F7).
--- D-pad up / down moves, D-pad right or R1 runs, B or D-pad left goes back.
--- How it all plays (stakes, phone power, growth, hack car, the channel) is in
--- the README. This file is at VISE's size limit (262,144 bytes): new things
 -- go in larp_ram_addon.luau, which this file asks through F.ram_call.
 --
 -- Drawn with VISE's UI kit in the game's own font (lib/ui_kit*.luau and
@@ -3592,7 +3582,24 @@ function F.surface_step(dt: number): boolean
 end
 
 local function text(s: string, x: number, y: number, size: number, color: any, face: string?, align: string?, max_w: number?)
-	Draw.text(s, x, y, { size = size, color = color, face = face, align = align, max_width = max_w })
+	-- nothing runs off the display: a line too wide is made smaller, then wrapped (or cut where it has a set room)
+	-- (words only: a line of signs with no space in it is drawing, and may run past the edge)
+	local m = max_w
+	if F.pw and string.find(s, " ", 1, true) then
+		local r = if align == "right" then x - F.px elseif align == "center" then 2 * math.min(x - F.px, F.px + F.pw - x) else F.px + F.pw - x
+		m = if r > 0 then math.min(m or r, r) else m
+	end
+	if m then
+		local wd = Draw.measure(s, size, face)
+		if wd > m then
+			size *= math.max(0.62, m / wd)
+			if wd * 0.62 > m and not max_w and not align then
+				Draw.text(s, x, y, { size = size, color = color, face = face, wrap = m })
+				return
+			end
+		end
+	end
+	Draw.text(s, x, y, { size = size, color = color, face = face, align = align, max_width = m })
 end
 
 -- A line of hints: words, and the game's own button pictures for the parts
@@ -4008,8 +4015,8 @@ function F.draw_home_plain(x: number, y: number, w: number, h: number)
 	end
 	ly += step * 0.3
 	if home_note ~= "" then
-		text("! " .. home_note, x + pad, ly, size, C_ORANGE, nil, nil, inner)
-		ly += step
+		text("! " .. home_note, x + pad, ly, size, C_ORANGE)
+		ly += step * (if Draw.measure(home_note, size) > inner then 1.7 else 1)
 	end
 	text("root@ifruit:~# " .. (if blink < 0.5 then "_" else ""), x + pad, ly, size, C_TERM, nil, nil, inner)
 	text(T("hint_run_exit"), x + pad, y + h * 0.93, size * 0.85, C_DIM, nil, nil, inner)
@@ -5046,7 +5053,7 @@ function F.draw_set(x: number, y: number, w: number, h: number)
 	end
 	if F.set.val.re == 2 then
 		Draw.rect(x + pad * 0.5, hint_y - size * 3.3, w - pad, size * 2.9, { C_RED[1], C_RED[2], C_RED[3], 0.17 + 0.07 * math.sin(anim_t * 8) })
-		text("! " .. T("set_re_warn"), x + pad, hint_y - size * 3.0, size * 0.85, C_RED, nil, nil, inner)
+		text("! " .. T("set_re_warn"), x + pad, hint_y - size * 3.0, size * 0.85, C_RED)
 		text(T("set_re_how"), x + pad, hint_y - size * 1.8, size * 0.85, C_WHITE, nil, nil, inner)
 	elseif F.opt("fight") == 2 then
 		local u = h * 0.011
@@ -5146,8 +5153,8 @@ function F.draw_home_term(x: number, y: number, w: number, h: number)
 	end
 	ly += step * 0.2
 	if home_note ~= "" then
-		text("! " .. home_note, x + pad, ly, size, C_TERM, nil, nil, inner)
-		ly += step
+		text("! " .. home_note, x + pad, ly, size, C_TERM)
+		ly += step * (if Draw.measure(home_note, size) > inner then 1.7 else 1)
 	end
 	-- the button line shows for the menu's first seconds only; its letters then go to the log
 	F.menu.hint_t += BOT.dt
@@ -5752,13 +5759,21 @@ end
 function F.ops(o: any, x: number, y: number, w: number, h: number, a: number)
 	local pal = { C_TERM, C_DIM, F.C_HI, C_RED, C_INK, C_CYAN, C_ORANGE, C_BG }
 	local i = 1
+	-- a line on the left stops short of the line on the right of the same row
+	local R = {}
+	for j = 1, (if type(o) == "table" then #o else 0) - 6, 7 do
+		if o[j] == "t" and o[j + 6] == 1 then
+			R[o[j + 3]] = x + o[j + 2] * w - Draw.measure(tostring(o[j + 1]), o[j + 4] * h) - w * 0.02
+		end
+	end
 	while type(o) == "table" and i + 6 <= #o do
 		local n = o[i + 5]
 		local c = if n > 8 then { n // 65536, n // 256 % 256, n % 256, 1 } else pal[n] or C_TERM
 		if o[i] == "r" then
 			Draw.rect(x + o[i + 1] * w, y + o[i + 2] * h, o[i + 3] * w, o[i + 4] * h, { c[1], c[2], c[3], o[i + 6] * a })
 		else
-			Draw.text(tostring(o[i + 1]), x + o[i + 2] * w, y + o[i + 3] * h, { size = o[i + 4] * h, color = c, align = if o[i + 6] == 1 then "right" else nil })
+			local tx, rt = x + o[i + 2] * w, o[i + 6] == 1
+			text(tostring(o[i + 1]), tx, y + o[i + 3] * h, o[i + 4] * h, c, nil, if rt then "right" else nil, if R[o[i + 3]] and not rt then R[o[i + 3]] - tx else nil)
 		end
 		i += 7
 	end
@@ -6079,6 +6094,7 @@ function F.draw_app(dt: number)
 		F.draw_glass(C_BG)
 	end
 	Draw.clip({ x, y, w, h })
+	F.px, F.pw = x + w * 0.02, w * 0.96
 	blink = (blink + dt) % 1
 	anim_t += dt
 	BOT.dt = dt

@@ -10,6 +10,10 @@
 --
 -- What is in here:
 --   ./ram --addon   a menu command with a status screen
+--   ./pilot --engage   (0.52) the bot flies the plane or helicopter you are flying:
+--                   hold course, fly to the map marker (then circle), circle here.
+--                   Any push on the flying controls takes it back. It never lands.
+--                   The flying is in lib/larp_pilot.luau.
 --   ./cctv --connect   (experimental) break into the nearest building's cameras
 --                   and watch them live: it finds the building itself (a list
 --                   only when more than one is in range), a two-lock handshake
@@ -131,7 +135,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.51"
+local VERSION = "0.52"
 
 local ops: { any } = {}
 
@@ -4150,6 +4154,14 @@ local function cctv_frame(dt: number, keys: any, info: any): (boolean, string?, 
 		-- once, while it is loaded; then the handshake.
 		head(T("cctv_head_reach", CC.place.name))
 		local pl = CC.place
+		-- a far place is reached on foot only: said at once, not after the wait
+		local me = player()
+		local okv, inveh = call("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", me, false, false, false)
+		if me ~= nil and okv and inveh == true then
+			CC.stage = "off"
+			far_drop()
+			return true, if pl.map then T("cctv_in_car") else T("cctv_on_foot", pl.name), nil
+		end
 		if not CC.woke then
 			CC.woke = true
 			-- (0.28 asked with a focus alone: enough at 137 m, but a bank marked on
@@ -5025,6 +5037,24 @@ do
 	end
 end
 
+-- (0.52) ./pilot --engage (lib/larp_pilot.luau): Larp Bot flies the plane or helicopter
+-- the player is flying: hold course, fly to the map marker, circle. The library flies
+-- from this script's tick, so it keeps flying with the phone away.
+local PL: any = { c = { rect = rect, words = words, T = T, log = function(s: string)
+	vise.log(TAG .. s)
+end } }
+do
+	local okp, mod = pcall(require, "larp_pilot")
+	if okp and type(mod) == "table" and type(mod.commands) == "function" then
+		PL.mod = mod
+		for _, cmd in ipairs(mod.commands(PL.c)) do
+			table.insert(COMMANDS, cmd)
+		end
+	else
+		vise.log(TAG .. "pilot: library not loaded: " .. tostring(mod))
+	end
+end
+
 local open: Command? = nil
 local faulted: { [string]: boolean } = {}
 
@@ -5762,6 +5792,13 @@ vise.on_tick(function(dt: number)
 	if LK.mod ~= nil and type(LK.mod.tick) == "function" then
 		pcall(LK.mod.tick, LK.c, dt)
 	end
+	if PL.mod ~= nil then
+		local okt, bad = pcall(PL.mod.tick, PL.c, dt)
+		if not okt and not PL.bad then
+			PL.bad = true
+			vise.log(TAG .. "pilot: tick faulted: " .. tostring(bad))
+		end
+	end
 	-- (0.47) ./config's season goes on to the weather script (living_weather.luau),
 	-- if it is installed: asked for once a second until it has taken it
 	PK.st -= dt
@@ -5871,6 +5908,9 @@ if type(vise.on_unload) == "function" then
 		end
 		if LK.mod ~= nil and type(LK.mod.unload) == "function" then
 			pcall(LK.mod.unload)
+		end
+		if PL.mod ~= nil then
+			pcall(PL.mod.unload, PL.c)
 		end
 	end)
 end

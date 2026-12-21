@@ -21,9 +21,10 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.6.3 beta**, and the add-on on this page is **0.51**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.3-beta). 1.6.3 adds
-> `./towers --scramble`, which clears your stars; 1.6.2 made `./lights --kill` a real blackout
+> is **1.6.4 beta**, and the add-on on this page is **0.52**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.4-beta). 1.6.4 adds
+> `./pilot --engage`, an autopilot for planes (see "Autopilot"), and makes long lines fit the
+> display; 1.6.3 added `./towers --scramble`, which clears your stars; 1.6.2 made `./lights --kill` a real blackout
 > for the block (see "Cameras and lights" for both); 1.6.1 added the
 > admin jailbreak (see "Admin jailbreak"). The beta
 > passes the script checks and loads in the game. New since 1.5.4: six languages (English,
@@ -61,6 +62,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `./cctv --connect` | *(beta, needs the Larp RAM Addon)* Break into a shop's security cameras and watch them live, near you or at a shop marked on the map. See "Live cameras". |
 | `./lights --kill` | *(beta)* Win a game and the block around you goes dark for a minute and a half: every lamp, sign and lit fixture within 150 m stops giving light. See "Cameras and lights". |
 | `./towers --scramble` | *(beta, 1.6.3)* Wanted: win a game and the bot takes down the police radio masts. Your stars and what the police hold on you are cleared. See "Cameras and lights". |
+| `./pilot --engage` | *(beta, 1.6.4, needs the Larp RAM Addon)* Flying a plane or helicopter: the bot holds your course, flies to your map marker, or circles. In some planes you can leave the seat while it flies. See "Autopilot". |
 | `./ask --ai` | Ask the bot questions about the map around you. It answers and sets the waypoint. |
 | `./config` | Settings, with a little show underneath. |
 | `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
@@ -317,6 +319,41 @@ cameras and shows them live, full screen.
 - A place with no cameras of its own (a bar, some small shops) is not listed.
 - Not checked: what the people around your character do while you are away for those seconds.
 
+## Autopilot
+
+*(beta, new in 1.6.4, needs the Larp RAM Addon and `lib/larp_pilot.luau`)* While you fly a plane
+or a helicopter, `./pilot --engage` opens a small screen with the aircraft's heading, height
+and speed, and these rows:
+
+| Row | What the bot does |
+|---|---|
+| hold course | Keeps the heading and height you had when you picked it. |
+| fly to marker | Flies to your map marker at the height you had. About 400 m from it, it eases into a circle. Set a marker first. |
+| circle here | Leans into one wide, steady circle from where you are, rising and falling slowly by about 25 m. |
+| leave the seat (cockpit) | See below. |
+| leave the seat (farther back) | See below. |
+| disengage | Gives the aircraft back. |
+
+- **Any push on the flight stick or throttle gives the aircraft back at once.** The stick is
+  not read while this screen is open, because the same stick moves the rows.
+- It never asks for less than 60 m above the ground in a plane, 30 m in a helicopter.
+- **Leaving the seat.** In a plane with a cabin, the bot first flies straight until the wings
+  are level (up to about 25 seconds from a steep turn; the screen says "levelling off"), then
+  a bot pilot takes the seat and you are stood inside. "Back to the controls" seats you again
+  and your circle or marker route carries on. If you end up outside the plane you are put
+  back in the seat.
+- **Which planes.** Tried by script on game build 1.0.2.1: the airliner (model `jet`) flies on
+  while you stand at the cockpit or farther back among the seats; the `nimbus` flies on with
+  you at the front. In `jet2` and the `shamal` the floor does not hold a person while the
+  plane moves, so the plane is **held still in the air** while you are out of the seat. Small
+  planes (`dodo`, `duster`, `lazer`, `mammatus`) have no cabin and the screen says so. A plane
+  not in this list is tried flying on, and is held still for the rest of the session if it
+  loses you.
+- **How far it has been tried.** Hold course, fly to marker, circle and the stick hand-back
+  were flown by hand in an earlier form. The versions in this release, and all of leaving the
+  seat, were flown by a script with nobody at the controls, standing still: **walking about
+  the cabin has not been tried**, and neither have helicopters.
+
 ## The bot grows
 
 Every time a tech shop services the app, it counts.
@@ -526,6 +563,9 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Versions 0.3 and 0.4 fix the bots' colours. The brute and the flyer now always wear their
   own red and yellow, a little dimmer when the app is worn down, where the other bots go grey.
   Seen in play on the menu and the loading screen.
+- Version 0.52 (with Larp Bot 1.6.4): it loads the optional `lib/larp_pilot.luau` and shows
+  its `./pilot --engage` (see "Autopilot"). `./cctv --connect` now says at once, in a vehicle,
+  that a marked shop cannot be reached from a car.
 - Version 0.51 (with Larp Bot 1.6.2): fixes from a code review. Unloading the add-on while a
   camera feed is up now puts the camera and the player back; the flyer's and yeti's perks keep
   working after Larp Bot is reloaded.
@@ -576,7 +616,7 @@ first-time install page, or turn `admin` on under `./config`. It is off on a new
 ## Install
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
-2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau` and the `larp_lang_*.luau` language files) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
+2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, and from 1.6.4 `larp_pilot.luau`, the autopilot) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
 3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
    *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
 4. Start the game. The scripts load once you are in the world.
@@ -607,10 +647,17 @@ script storage.
 | `./lights --kill` left street lamps on (only the far city lights went out) | 1.3.0 beta | 1.6.2 beta: a blackout for the block |
 | A hack-car request made just before opening the app fired later, on an old car | 1.5.4 beta | 1.6.2 beta |
 | Add-on: unloading it during a camera feed left the camera and the player held | add-on 0.38 | add-on 0.51 (with 1.6.2 beta) |
+| A long line ran off the display, or was cut: an error on the menu, a long shop name over its distance in the camera list | as long as the app has drawn on the phone | 1.6.4 beta: lines are made smaller to fit, then wrapped; a name stops short of the distance beside it |
+| `./cctv --connect` to a marked shop from a car gave a message that did not name the car as the reason | add-on 0.38 | add-on 0.52 (with 1.6.4 beta): said at once |
 | Stalls of 4 to 7 seconds with the experimental exchange takeover hook | never in a release (own scripted copies only) | 2026-12-19, see "Optional: Leonida Exchange" |
 
 **Open**
 
+- *(beta)* New in 1.6.4: the fitting of long lines was seen once on the phone and then changed
+  (a menu error was still cut; it now wraps). A wrapped line may sit close to the line under
+  it on a full screen. `./pilot --engage`: see "How far it has been tried" under "Autopilot".
+  After "back to the controls" the bot pilot is put out of the plane, not removed: it may be
+  seen falling.
 - *(beta)* New in 1.6.1: the admin jailbreak was played on the install page and with its star
   system; its 150% and doubled timers are new and were not checked one by one.
 - *(beta)* New in 1.6.0: the install page and the `reinstall` setting were both seen in play.
