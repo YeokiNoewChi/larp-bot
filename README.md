@@ -22,8 +22,10 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.7.0 beta**, and the add-on on this page is **0.54**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.7.0-beta). 1.7.0 adds
+> is **1.7.1 beta**, and the add-on on this page is **0.54**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.7.1-beta). 1.7.1 only
+> changes the language files: long lines in German, Spanish, French, Italian and Brazilian
+> Portuguese that were cut off on the phone are shorter. 1.7.0 added
 > **simple mode**: a menu of tiles with icons and plain names, and no games (see "Simple
 > mode"; it needs the new `lib/larp_simple.luau`); 1.6.5 added
 > seven more bots with the add-on: glitch, diver, chrome, volt, miner, alien and cat (see

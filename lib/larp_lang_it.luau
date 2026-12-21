@@ -382,7 +382,7 @@ return {
 	note_serviced = "revisione: %d%% (visita %d)",
 	toast_grew = "IA cresciuta: processore e memoria ora tengono %d%%%s",
 	toast_grew_cmd = ". Nuovo comando: hackera auto",
-	toast_serviced_next = "Telefono revisionato: %d%%. Altre %d revisioni e l'IA cresce",
+	toast_serviced_next = "Telefono revisionato: %d%%. Altre %d e l'IA cresce",
 	toast_serviced = "Telefono revisionato: processore e memoria al %d%%",
 
 	-- ----------------------------------------------------------- side hacks --
@@ -604,7 +604,7 @@ return {
 	cctv_cams_online = "%d cam online",
 	cctv_head = "tty3: cctv",
 	cctv_scanning = "scansiono la rete locale...",
-	cctv_none_range = "cctv: nessuna cam a tiro - avvicinati, o segna un negozio in mappa",
+	cctv_none_range = "cctv: nessuna cam a tiro - avvicinati o segna un negozio",
 	cctv_head_list = "tty3: reti cctv a tiro",
 	cctv_tag_map = "map ",
 	cctv_tag_far = "lon ",
@@ -621,8 +621,8 @@ return {
 	cctv_acquiring = "aggancio il segnale",
 	cctv_acquiring_big = "AGGANCIO SEGNALE",
 	cctv_no_pic = "cctv: no immagine (vedi vise.log)",
-	cctv_on_foot = "cctv: non puoi essere in auto per %s - scendi prima",
-	cctv_in_car = "cctv: non puoi essere in auto per un cctv segnato - scendi prima",
+	cctv_on_foot = "cctv: scendi dall'auto per %s",
+	cctv_in_car = "cctv: scendi dall'auto per un cctv segnato",
 	cctv_connected = "connessione stabilita",
 	cctv_no_place = "nessuna cam piazzabile qui",
 	cctv_cams_hint = "destra / R1 guarda    B scollega",

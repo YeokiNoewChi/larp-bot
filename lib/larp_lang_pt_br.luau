@@ -382,7 +382,7 @@ return {
 	note_serviced = "revisado: %d%% (visita %d)",
 	toast_grew = "A IA cresceu: CPU e memoria agora vao ate %d%%%s",
 	toast_grew_cmd = ". Novo comando: hackear carro",
-	toast_serviced_next = "Celular revisado: %d%%. Faltam %d revisoes para a IA crescer",
+	toast_serviced_next = "Celular revisado: %d%%. Faltam %d para a IA crescer",
 	toast_serviced = "Celular revisado: CPU e memoria em %d%%",
 
 	-- ----------------------------------------------------------- side hacks --
@@ -621,8 +621,8 @@ return {
 	cctv_acquiring = "buscando sinal",
 	cctv_acquiring_big = "BUSCANDO SINAL",
 	cctv_no_pic = "cctv: sem imagem (veja vise.log)",
-	cctv_on_foot = "cctv: nao pode estar no carro para %s - saia primeiro",
-	cctv_in_car = "cctv: nao pode estar no carro para um cctv marcado - saia primeiro",
+	cctv_on_foot = "cctv: saia do carro para %s",
+	cctv_in_car = "cctv: saia do carro para um cctv marcado",
 	cctv_connected = "conexao estabelecida",
 	cctv_no_place = "nenhuma camera disponivel aqui",
 	cctv_cams_hint = "dir / R1 ver    B desconectar",

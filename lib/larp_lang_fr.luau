@@ -382,7 +382,7 @@ return {
 	note_serviced = "revise: %d%% (visite %d)",
 	toast_grew = "L'IA a grandi: processeur et memoire tiennent %d%%%s",
 	toast_grew_cmd = ". Nouvelle cmd: hacker auto",
-	toast_serviced_next = "Tel revise: %d%%. Encore %d revisions avant que l'IA grandisse",
+	toast_serviced_next = "Tel revise: %d%%. Encore %d avant que l'IA grandisse",
 	toast_serviced = "Tel revise: processeur et memoire a %d%%",
 
 	-- ----------------------------------------------------------- side hacks --
@@ -604,7 +604,7 @@ return {
 	cctv_cams_online = "%d camera(s) en ligne",
 	cctv_head = "tty3: cctv",
 	cctv_scanning = "scan du reseau local...",
-	cctv_none_range = "cctv: pas de cameras a portee - approche, ou marque un shop sur la carte",
+	cctv_none_range = "cctv: pas de cameras a portee - approche ou marque un shop",
 	cctv_head_list = "tty3: reseaux cctv a portee",
 	cctv_tag_map = "plan ",
 	cctv_tag_far = "loin ",
