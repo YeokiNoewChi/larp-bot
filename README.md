@@ -14,16 +14,19 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 - **An AI you can ask:** best score nearby, hidden things, the nearest cash machine, shop or
   food, answered with a waypoint.
 - **Settings and bots to choose from:** the classic orange one, a blue wizard and a green
-  tree, each with its own start-up trick. *(beta)* Four more come with the Larp RAM Addon: a
-  red brute, a yellow flyer, a white yeti and a dark shadow.
+  tree, each with its own start-up trick. *(beta)* Eleven more come with the Larp RAM Addon: a
+  red brute, a yellow flyer, a white yeti and a dark shadow, and *(1.6.5)* a pink glitch, a
+  teal diver, a steel chrome, a blue volt, a sand miner, a green alien and a coral cat.
 
 ![The seven bots: classic, wizard, tree, and the add-on's brute, flyer, yeti and shadow](media/bots7.png)
 
 > **Versions.** The last stable version is
 > [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.6.4 beta**, and the add-on on this page is **0.52**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.4-beta). 1.6.4 adds
-> `./pilot --engage`, an autopilot for planes (see "Autopilot"), and makes long lines fit the
+> is **1.6.5 beta**, and the add-on on this page is **0.53**; both are in the
+> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.6.5-beta). 1.6.5 adds
+> seven more bots with the add-on: glitch, diver, chrome, volt, miner, alien and cat (see
+> "Choose your bot"; they need the new `lib/larp_bots2.luau`); 1.6.4 added
+> `./pilot --engage`, an autopilot for planes (see "Autopilot"), and made long lines fit the
 > display; 1.6.3 added `./towers --scramble`, which clears your stars; 1.6.2 made `./lights --kill` a real blackout
 > for the block (see "Cameras and lights" for both); 1.6.1 added the
 > admin jailbreak (see "Admin jailbreak"). The beta
@@ -149,7 +152,7 @@ is kept between sessions.
 | task hud *(beta)* | **on**, off | For a separate desktop readout tool that is not part of this mod; without it the setting does nothing. |
 | server flood fix *(beta)* | **off**, on | On: the daily server flood is only a few lines in the admin log (fifty variations of who fixed it and how) instead of the scene. See "The server flood". |
 | ai bot looks *(beta)* | **changing**, classic | The changing bot on the ask screen, or the plain one. |
-| bot *(beta)* | **classic**, wizard, tree; with the add-on also brute, flyer, yeti, shadow | Which bot you get, everywhere it shows. See "Choose your bot". |
+| bot *(beta)* | **classic**, wizard, tree; with the add-on also brute, flyer, yeti, shadow, and *(1.6.5)* glitch, diver, chrome, volt, miner, alien, cat | Which bot you get, everywhere it shows. See "Choose your bot". |
 | low power mode *(beta)* | **off**, on | Halves what asking and the settings screen cost the app. In return the start-up takes half as long again, answers print at half speed and the admin log on the menu is hidden. |
 | season *(beta, 1.5.4)* | **auto**, spring, summer, autumn, winter | Only with the Larp RAM Addon and the optional `living_weather.luau` installed: picks the season the weather script works to. The phone shows the change for three seconds and the season's fair sky blends in over about ten. Without those two scripts the setting does nothing. See "Optional: Living Weather". |
 | overclock *(beta)* | **off**, on | Twice everything. Start-up, answers, consoles and lock-ons take half the time; a defrag block gives 2; the camera wipe and the lights-out last twice as long, and a reformat takes 2:30. The price: asking, the settings screen and the side hacks cost double, the defrag timer is halved, and the chip burns 1 processor and 1 memory every six seconds while the app is open (never below 25). Things that do not drain are unchanged. |
@@ -209,8 +212,8 @@ twenty-second scene and nothing else: it costs nothing and changes nothing.
 
 ## Choose your bot
 
-*(beta)* `./config` → `bot` picks one of three, or one of seven with the Larp RAM Addon
-installed. The choice shows everywhere: the menu, the
+*(beta)* `./config` → `bot` picks one of three, or one of fourteen with the Larp RAM Addon
+installed (seven until 1.6.4). The choice shows everywhere: the menu, the
 loading screen, the ask screen, the small logo beside log lines, the fighter under the settings,
 and the app's tile on the phone's home screen (the tile changes once you close the app).
 
@@ -236,6 +239,23 @@ the classic one until it is back.
 | **flyer** | Yellow, with beating wings, goggles, a red scarf, and its leaf for a propeller. It never lands. | **Start-up:** a tailwind, 30% sooner, or 60% one time in three. **Reformat:** every 11 seconds a gust crosses the display and takes 6 seconds off. **Flood:** it stays over the water with a rescue ring on a line. **Perk:** air-cooled, it wins a point of processor and memory back every 30 seconds the menu is up. |
 | **yeti** *(0.45, not yet played)* | White fur, horns of ice, a frosted belly, its leaf frozen stiff, snow coming down round it and its breath on the air. | **Start-up:** a cold start, 25% sooner, worn down or not. **Reformat:** the clock runs three tenths faster all the way, and every 15 seconds a cold snap takes 4 more seconds off. **Flood:** the sea freezes under it and it stands on the floe. **Perk:** cold-blooded: under half strength it wins 2 points back every 30 seconds the menu is up. |
 | **shadow** *(0.45, not yet played)* | Dark violet and hooded, with no feet: it trails off into smoke, an after-image hangs behind it, and its lit eyes are the only light on it. Its leaf is a small cold flame. | **Start-up:** one time in three it "was already inside" and the load takes 2 seconds; otherwise 20% sooner. **Reformat:** every 12 seconds it eats 5 seconds of the clock (one time in five, 9). **Flood:** it lies on the water as a shadow does. **Perk:** it works unseen: three tenths of any charge under 20 comes back. |
+
+*(beta, 1.6.5 with add-on 0.53, not yet played)* Seven more bots follow the shadow on the same
+setting. They need `lib/larp_bots2.luau` beside the other `lib` files (the add-on's own file is
+near the size a script may have, so they live in their own). Each has its own picture for the
+app's tile. On the loading screen and at the aerial they stand as the classic bot does, in
+their own colours. They pass the script checks and load in the game with no faults; their
+perks and tricks have not been played through yet.
+
+| Bot | Looks | What it does |
+|---|---|---|
+| **glitch** | Hot pink and never quite loaded: its colours pull apart, bands of it slide sideways, pixels come loose. | **Start-up:** it drops frames, 25% sooner, or 55% one time in three. **Reformat:** it skips 5 seconds every 13. **Perk:** one charge in four of 5 or more "never registered" and comes back whole. |
+| **diver** | Teal, in a brass helmet, with a tank, flippers and bubbles. Its leaf is seaweed. | **Start-up:** it goes under the loader, 30% sooner. **Reformat:** a current takes 4 seconds off every 14. **Perk:** worn down under 30 it opens its reserve tank: 3 points every 30 seconds. |
+| **chrome** | Polished steel, a visor with a red light sweeping it, an aerial. | **Start-up:** it skips the self test, 35% sooner. **Reformat:** no events; the clock runs four tenths faster all the way. **Perk:** a tenth of every charge of 5 or more comes back. |
+| **volt** | Electric blue, an arc between two prongs on its head, sparks off its sides. | **Start-up:** one time in two it is struck by lightning and the load takes half the time; otherwise a static start, 15% sooner. **Reformat:** a bolt takes 3 seconds off every 9. **Perk:** 4 points every minute. |
+| **miner** | Sand yellow, a hard hat with a lamp, a pick it swings. | **Start-up:** it tunnels under, 30% sooner. **Reformat:** every 14 seconds it strikes a vein: 5 seconds off, or 10 one time in six. **Perk:** it digs up 2 points every 45 seconds. |
+| **alien** | Lime green, three eyes, two feelers, riding a saucer. | **Start-up:** one time in four it warps in and the load takes 2 seconds; otherwise it drifts in, 20% sooner. **Reformat:** every 16 seconds it lifts a sector out, 6 seconds off. **Perk:** under 25 the mothership sends 4 points every 30 seconds. |
+| **cat** | Coral, with ears, whiskers, a bell and a tail that never keeps still. | **Start-up:** it lands on its feet, 28% sooner. **Reformat:** it pounces on the bar every 10 seconds, 4 off. **Perk:** nine lives: under 10, once in five minutes, it is back with 25 more. |
 
 ## Cameras and lights
 
@@ -566,6 +586,9 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 - Version 0.52 (with Larp Bot 1.6.4): it loads the optional `lib/larp_pilot.luau` and shows
   its `./pilot --engage` (see "Autopilot"). `./cctv --connect` now says at once, in a vehicle,
   that a marked shop cannot be reached from a car.
+- Version 0.53 (with Larp Bot 1.6.5): seven more bots (glitch, diver, chrome, volt, miner,
+  alien, cat), kept in `lib/larp_bots2.luau`. The add-on's self test draws each of them and
+  finds no faults; they have not been played through yet.
 - Version 0.51 (with Larp Bot 1.6.2): fixes from a code review. Unloading the add-on while a
   camera feed is up now puts the camera and the player back; the flyer's and yeti's perks keep
   working after Larp Bot is reloaded.
@@ -616,7 +639,7 @@ first-time install page, or turn `admin` on under `./config`. It is off on a new
 ## Install
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
-2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, and from 1.6.4 `larp_pilot.luau`, the autopilot) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
+2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, from 1.6.4 `larp_pilot.luau`, the autopilot, and from 1.6.5 `larp_bots2.luau`, the seven new bots) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
 3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
    *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
 4. Start the game. The scripts load once you are in the world.

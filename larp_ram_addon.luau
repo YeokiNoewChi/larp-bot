@@ -61,6 +61,10 @@
 --                   grown (125, 150, 200: see grown below), has ten ways to
 --                   break the star of the loading scene, and reaches a far shop
 --                   in its own words with its own aerial.
+--   (0.53) glitch, diver, chrome, volt, miner, alien, cat: seven more bots, kept
+--                   in lib/larp_bots2.luau (this file is near its size limit). In
+--                   the loading scene and at the aerial they stand as the classic
+--                   bot does, in their own colours.
 --   A self test runs once per version at the start of a session (see ST).
 --
 -- How the two talk: this script offers one function, "larpbot.ram", through
@@ -135,7 +139,7 @@ local TAG = "[larp-ram] "
 -- The camera-marking tools (./cctv --tag, F5, F6, and marked cameras in the
 -- lists) are for working on this script, not part of the app.
 local TEST = false
-local VERSION = "0.52"
+local VERSION = "0.53"
 
 local ops: { any } = {}
 
@@ -273,6 +277,10 @@ local function grown(skin: number, t: number, sq: number, mono: boolean, back: {
 	elseif skin == 7 then
 		rect(-1.8, 1.0 + math.sin(t * 3) * 0.6, 1.2, 0.5, acc, 0.6)
 		rect(7.6, 2.0 + math.cos(t * 3) * 0.6, 1.2, 0.5, acc, 0.6)
+	elseif skin > 7 then
+		-- (0.53) the bots of lib/larp_bots2: a stud on each shoulder
+		rect(-0.5, 0.3 * sq, 0.5, 0.6, acc)
+		rect(7.0, 0.3 * sq, 0.5, 0.6, acc)
 	end
 	if cap >= 150 then
 		local n = if cap >= 200 then 4 else 2
@@ -925,6 +933,39 @@ local BOTS: { Bot } = {
 		end,
 	},
 }
+
+-- (0.53) seven more bots, from lib/larp_bots2.luau: its one function is given
+-- the drawing tools and gives back the bots and what NB keeps for each
+do
+	local okb, make = pcall(require, "larp_bots2")
+	local got: any = nil
+	local why: any = make
+	if okb and type(make) == "function" then
+		local okm, res = pcall(make, {
+			rect = rect, words = words, rgb = rgb, T = T, U = U, barx = barx, PK = PK,
+			WHITE = WHITE, STEEL = STEEL, LEAF = LEAF, YELLOW = YELLOW,
+			set = function(o: { any })
+				ops = o
+			end,
+			log = function(line: string)
+				vise.log(TAG .. line)
+			end,
+		})
+		got = if okm then res else nil
+		why = res
+	end
+	if type(got) == "table" and type(got.bots) == "table" then
+		for i, b in ipairs(got.bots) do
+			table.insert(BOTS, b)
+			local n = #BOTS + 3
+			for _, key in ipairs({ "glow", "halo", "drift", "reach", "wave", "theme" }) do
+				(NB :: any)[key][n] = got[key][i]
+			end
+		end
+	else
+		vise.log(TAG .. "bots: lib/larp_bots2 not loaded: " .. tostring(why))
+	end
+end
 
 local function num(v: any, d: number): number
 	return if type(v) == "number" then v else d
@@ -3693,17 +3734,19 @@ end
 local function wake_draw(pl: any, limit: number)
 	local t = CC.t
 	local skin = CC.skin
-	if skin < 1 or skin > 7 or skin % 1 ~= 0 then
+	if skin < 1 or skin > #BOTS + 3 or skin % 1 ~= 0 then
 		skin = 1
 	end
-	local body = SC_BODY[skin]
+	local look = skin
+	skin = if skin > 7 then 1 else skin -- (0.53) a bot of lib/larp_bots2 stands as the classic one does, in its own colours
+	local body = SC_BODY[look]
 	if body == nil then
-		local b = BOTS[skin - 3]
+		local b = BOTS[look - 3]
 		body = if b ~= nil then rgb(b.body[1], b.body[2], b.body[3]) else SC_BODY[1]
 	end
 	local spin = string.sub("|/-|", math.floor(t * 8) % 4 + 1, math.floor(t * 8) % 4 + 1)
 	-- (0.45: every bot reaches in its own words, with its own aerial and its own waves)
-	words(NB.reach[skin], 0.05, 0.07, 0.026, 1)
+	words(NB.reach[look], 0.05, 0.07, 0.026, 1)
 	local log = {
 		{ 0.0, T("cctv_route_line", math.floor(pl.d), if pl.map then T("cctv_via_pin") else T("cctv_direct")), "ok" },
 		{ 0.5, string.format("> stream.focus %d %d", math.floor(pl.x), math.floor(pl.y)), "ok" },
@@ -3735,7 +3778,7 @@ local function wake_draw(pl: any, limit: number)
 	rect(0.04, SC_GY, 0.92, SC_U * 0.35, 1, 1)
 	local P = { dx = 0.0, lift = math.sin(t * 3) * 0.25 + (if skin == 5 then SC_FLY + math.sin(t * 4) * 0.8 else 0), lean = 0.0, arm = 300.0 + math.sin(t * 6) * 14, grow = 0.0, eyes = if t % 2.4 < 0.15 then 1 else 0, kick = 0.0, noleaf = false, spin = false, flap = false }
 	sc_bot(P, skin, body, -1)
-	local tip = NB.glow[skin] or SC_GOLD
+	local tip = NB.glow[look] or SC_GOLD
 	local wy = 14.6
 	if skin == 2 then
 		-- a crystal ball on a stand
@@ -3761,7 +3804,7 @@ local function wake_draw(pl: any, limit: number)
 		sB(20, 14.6, if skin == 4 then 5.6 else 2.6, 1.2, tip, 1)
 	end
 	local w = math.floor(t * 4) % 4
-	local wv = NB.wave[skin] or ")"
+	local wv = NB.wave[look] or ")"
 	for k = 1, w do
 		sC(wv, 22 + k * 2.2, wy, 0.03, if k <= level - 1 then 1 else 2)
 		sC(if wv == ")" then "(" else wv, 18 - k * 2.2, wy, 0.03, if k <= level - 1 then 1 else 2)
@@ -3770,9 +3813,11 @@ local function wake_draw(pl: any, limit: number)
 end
 
 local function breach_ops(t: number, name: string, count: number, skin: number)
-	if skin < 1 or skin > 7 or skin % 1 ~= 0 then
+	if skin < 1 or skin > #BOTS + 3 or skin % 1 ~= 0 then
 		skin = 1
 	end
+	local look = skin
+	skin = if skin > 7 then 1 else skin -- (0.53) as at the aerial
 	-- A far shop gets a longer scene: SC.pre seconds of the star being probed
 	-- come first (its real loading goes on behind), then the move as ever.
 	local rt = t
@@ -3790,7 +3835,7 @@ local function breach_ops(t: number, name: string, count: number, skin: number)
 			out = out % 6 + 1
 		end
 		SC.out, SC.lo = out, out
-		SC.bg = if math.random() < 0.55 then NB.theme[skin] else math.random(1, 5)
+		SC.bg = if math.random() < 0.55 then (NB.theme[look] or 2) else math.random(1, 5)
 		SC.pal = math.random(0, 5) % 4
 		local fc = SC.force
 		if fc ~= nil then
@@ -3813,9 +3858,9 @@ local function breach_ops(t: number, name: string, count: number, skin: number)
 	local since = t - SC_HIT
 	local shake = if since > 0 and since < 0.35 then (0.35 - since) * 0.05 else 0
 	SC.ox, SC.oy = (math.random() - 0.5) * shake, (math.random() - 0.5) * shake
-	local body = SC_BODY[skin]
+	local body = SC_BODY[look]
 	if body == nil then
-		local b = BOTS[skin - 3]
+		local b = BOTS[look - 3]
 		body = if b ~= nil then rgb(b.body[1], b.body[2], b.body[3]) else SC_BODY[1]
 	end
 	-- the move: its pose, and its own things (drawn over the bot, so kept aside for now)
@@ -3928,7 +3973,7 @@ local function breach_ops(t: number, name: string, count: number, skin: number)
 				local pt = SC.parts[k]
 				local life = since / (pt[3] * 1.8)
 				local x = S.x + pt[1] * 0.3 * since + math.sin(since * 4 + k) * 1.5
-				local y = S.y + pt[2] * 0.2 * since + (NB.drift[skin] or -10) * since
+				local y = S.y + pt[2] * 0.2 * since + (NB.drift[look] or -10) * since
 				if life < 1 and y > 0.8 and x > -11 and x < 33 then
 					if skin == 3 or skin == 4 then
 						sB(x, y, 1.6, 0.8, if skin == 3 then LEAF else STEEL, 1 - life)
@@ -4999,7 +5044,7 @@ local COMMANDS: { Command } = {
 				rect(0.36, y + 0.006, 0.58 * math.clamp(v / cap, 0, 1), 0.02, if v < 50 then 4 else 1, 1)
 			end
 			words("$ ls bots/", 0.05, 0.36, 0.03, 1)
-			words(T("bot_brute") .. " " .. T("bot_flyer") .. " " .. T("bot_yeti") .. " " .. T("bot_shadow"), 0.05, 0.41, 0.03, 3)
+			words(string.format("%s %s %s %s +%d", T("bot_brute"), T("bot_flyer"), T("bot_yeti"), T("bot_shadow"), #BOTS - 4), 0.05, 0.41, 0.03, 3)
 			words(T("ram_pick_cfg"), 0.05, 0.46, 0.03, 2)
 			-- a small sign of life: a block walking along a line
 			local p = (t * 0.25) % 1
@@ -5043,17 +5088,18 @@ end
 local PL: any = { c = { rect = rect, words = words, T = T, log = function(s: string)
 	vise.log(TAG .. s)
 end } }
-do
-	local okp, mod = pcall(require, "larp_pilot")
+PL.mods = {}
+function PL.add(lib: string, okp: boolean, mod: any)
 	if okp and type(mod) == "table" and type(mod.commands) == "function" then
-		PL.mod = mod
+		table.insert(PL.mods, mod)
 		for _, cmd in ipairs(mod.commands(PL.c)) do
 			table.insert(COMMANDS, cmd)
 		end
 	else
-		vise.log(TAG .. "pilot: library not loaded: " .. tostring(mod))
+		vise.log(TAG .. lib .. ": library not loaded: " .. tostring(mod))
 	end
 end
+PL.add("larp_pilot", pcall(require, "larp_pilot"))
 
 local open: Command? = nil
 local faulted: { [string]: boolean } = {}
@@ -5792,11 +5838,11 @@ vise.on_tick(function(dt: number)
 	if LK.mod ~= nil and type(LK.mod.tick) == "function" then
 		pcall(LK.mod.tick, LK.c, dt)
 	end
-	if PL.mod ~= nil then
-		local okt, bad = pcall(PL.mod.tick, PL.c, dt)
-		if not okt and not PL.bad then
-			PL.bad = true
-			vise.log(TAG .. "pilot: tick faulted: " .. tostring(bad))
+	for i, mod in ipairs(PL.mods) do
+		local okt, bad = pcall(mod.tick, PL.c, dt)
+		if not okt and not PL["bad" .. i] then
+			PL["bad" .. i] = true
+			vise.log(TAG .. "pilot/drive " .. i .. ": tick faulted: " .. tostring(bad))
 		end
 	end
 	-- (0.47) ./config's season goes on to the weather script (living_weather.luau),
@@ -5909,8 +5955,8 @@ if type(vise.on_unload) == "function" then
 		if LK.mod ~= nil and type(LK.mod.unload) == "function" then
 			pcall(LK.mod.unload)
 		end
-		if PL.mod ~= nil then
-			pcall(PL.mod.unload, PL.c)
+		for _, mod in ipairs(PL.mods) do
+			pcall(mod.unload, PL.c)
 		end
 	end)
 end

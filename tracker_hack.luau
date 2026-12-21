@@ -1771,7 +1771,7 @@ function F.ram_poll()
 	local rows = F.ram_call("rows")
 	F.ram.rows = if type(rows) == "table" then rows else {}
 	local sk = F.ram_call("skins")
-	for i = 4, 9 do
+	for i = 4, 14 do
 		local b = if type(sk) == "table" then sk[i - 3] else nil
 		F.SET[11].names[i] = if b then b[1] else nil
 		F.SKIN_BODY[i] = if b then { b[2], b[3], b[4], 1 } else nil
