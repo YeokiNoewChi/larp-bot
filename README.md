@@ -571,7 +571,9 @@ If it happens to be installed, Larp Bot notices and adds a little:
   places and closes exchange orders by itself using the `takeover stake` share of your in-game
   money. In-game money can be lost as well as made.
 - *(1.8.0)* the patch in `extras/exchange-takeover` adds that function to the exchange you have.
-  Then BuckMe stays under its story limit, so cash machines and shops keep working, and money
+  Then BuckMe stays under its story limit, over which cash machines stop paying. *Known problem:*
+  after the bot has moved money into or out of BuckMe, the game can still refuse cash machines and
+  BuckMe purchases until you load your save again (see the extra's page). Money
   over the limit waits in the exchange. A tap of D-pad down shows a third row under BuckMe and
   cash: the bot, what the exchange holds for you, and a ring that fills towards $50 million,
   where the bot stops. Steps and details:

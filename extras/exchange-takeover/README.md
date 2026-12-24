@@ -25,6 +25,13 @@ ask the exchange's author for help with it.*
   bot cashes out its orders and rests until you have spent some. Nothing is taken away. The
   number is `MOST` in `lib/lx_autopilot.luau`.
 
+## Known problem
+
+VISE's own guide says that after a mod changes BuckMe the way VISE 0.6.2 allows, the game refuses
+cash machines and purchases paid with BuckMe **until the save is loaded again**. The exchange and
+this patch both move money that way. So if BuckMe is refused: save, then load that save. VISE 0.9.7
+and newer have a proper bank transaction for this. This patch does not use it yet.
+
 ## Steps
 
 1. Close the game. Back up your save and VISE's `scripts` folder.
@@ -77,7 +84,8 @@ about $10 million there and may not read an account that holds more.
   every page of the app opened, a share was bought and sold, and BuckMe stopped at exactly $2,000,000
   with the rest kept in the exchange. The exchange used up to 6.7 MB of the 8 MB VISE 0.6.2 gives a
   script; long sessions have not been tried.
-- 1.1.1 in the game: about 6 minutes, with a $300,000 spend that went through.
+- 1.1.1 in the game: about 6 minutes, with $300,000 taken out of BuckMe by a test script. A purchase in a
+  shop and a cash machine were not tried after the bot had moved money (see "Known problem").
 - The stop at $50 million has only been seen in the simulation.
 - The row was checked at 2560 x 1440. It scales with other 16:9 sizes; other shapes are untried.
 - It follows the D-pad only. When the game shows your money by itself, as after a purchase, the
