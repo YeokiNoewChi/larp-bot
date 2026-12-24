@@ -21,8 +21,9 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 ![The fourteen bots: classic, wizard, tree, and the add-on's brute, flyer, yeti, shadow, glitch, diver, chrome, volt, miner, alien and cat](media/bots14.png)
 
 > **Versions.** The main release is
-> [1.8.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.8.0), and it is what is on
-> this page (the add-on is **0.54**). New in it: with Leonida Exchange, `./takeover` keeps your
+> [1.8.1](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.8.1), and it is what is on
+> this page (the add-on is **0.54**). New in it: it works with **Leonida Exchange 1.3.3**. New in
+> 1.8.0: with Leonida Exchange, `./takeover` keeps your
 > **BuckMe** under the story's limit, and a **new row under BuckMe and cash** shows what the bot
 > holds for you, with a ring that fills towards $50 million (see "Leonida Exchange"). It takes
 > the place of the 1.3 to 1.7 betas and has all they added: simple mode, fourteen bots, the
@@ -556,6 +557,10 @@ it has not been measured; the list below says where a cost would come from.
 mod by Geovannisz. **Larp Bot does not need it**, does not include any of its files, and is not
 affiliated with or endorsed by its author. Everything described above works without it.
 
+> **Latest Leonida Exchange version it works with: 1.3.3** (Larp Bot 1.8.1, checked in the game on
+> VISE 0.6.2 on 2026-12-23). There is a patch for 1.1.1 as well. Not tried in the game yet: VISE
+> 0.9.7 and newer.
+
 If it happens to be installed, Larp Bot notices and adds a little:
 
 - The ask screen reads the exchange's shop list for finer answers, adds a "where do i fuel
@@ -678,7 +683,7 @@ first-time install page, or turn `admin` on under `./config`. It is off on a new
 2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, from 1.6.4 `larp_pilot.luau`, the autopilot, from 1.6.5 `larp_bots2.luau`, the seven new bots, from 1.7.0 `larp_simple.luau`, the simple mode, and from 1.8.0 `lx_autopilot.luau`, the bot's exchange trading) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
 3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
    *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
-4. *(1.8.0, optional, for Leonida Exchange 1.1.1)* Copy `exchange_hud.luau` and the `exchange_hud` folder into `scripts` as well, and apply the patch in [`extras/exchange-takeover`](extras/exchange-takeover/README.md) to your copy of the exchange.
+4. *(1.8.0, optional, for Leonida Exchange 1.3.3 or 1.1.1)* Copy `exchange_hud.luau` and the `exchange_hud` folder into `scripts` as well, and apply the patch for your version in [`extras/exchange-takeover`](extras/exchange-takeover/README.md) to your copy of the exchange.
 5. Start the game. The scripts load once you are in the world.
 
 The release zip is laid out this way already: unzip it into the `scripts` folder and steps 1 to 3 are done.

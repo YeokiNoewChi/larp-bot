@@ -50,8 +50,9 @@ local function mine(p)
 end
 
 -- The size of one two-second step for this stock, as the exchange works it out.
-local function swing(a)
+local function swing(m, a)
     local scale = if a.sector == "Crypto" then 0.00165 else 0.00105 - 0.000115 * a.size
+    if m.dividends and a.sector ~= "Crypto" then scale *= 1.25 end -- exchange 1.3 and newer
     return scale * math.sqrt(a.variance)
 end
 
@@ -79,6 +80,8 @@ local function quiet_close(m, index)
     local top = m.headlines[1]
     if top and top.key == "position_result" then
         table.remove(m.headlines, 1)
+        local notice = table.find(m.pendingAlerts, top)
+        if notice then table.remove(m.pendingAlerts, notice) end
         if tail and #m.headlines == 23 then
             table.insert(m.headlines, tail)
         end
@@ -137,7 +140,8 @@ end
 
 -- Seldom, and in one sum: fetch working money, or pay what is over into BuckMe.
 function Auto.transfer(app, bank)
-    if app.suspect or app.time < Auto.moveAt then return end
+    local m = app.market
+    if app.suspect or app.time < Auto.moveAt or (m.dividends and m.dividends.transfer) then return end
     if vise.gameui.phone.is_open() then
         Auto.moveAt = app.time + 3
         return
@@ -202,7 +206,7 @@ end
 
 function Auto.step(app, risk)
     local m, g = app.market, app.game
-    if not (Auto.on or Auto.closing) or app.awaiting then
+    if not (Auto.on or Auto.closing) or app.awaiting or m.wakeMinute then -- (time skipped: prices are catching up)
         return
     end
     local urgent = risk ~= nil
@@ -245,7 +249,7 @@ function Auto.step(app, risk)
             local picks = {}
             for _, a in m.assets do
                 if not held[a.ticker] and math.abs(a.trend) >= ENTRY then
-                    table.insert(picks, { a = a, score = math.abs(a.trend) * swing(a) })
+                    table.insert(picks, { a = a, score = math.abs(a.trend) * swing(m, a) })
                 end
             end
             if rest then picks = {} end
