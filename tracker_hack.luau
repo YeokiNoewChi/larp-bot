@@ -6693,4 +6693,10 @@ vise.on_unload(function()
 	end
 end)
 
+pcall(function()
+	(vise :: any).exports.provide("larpbot.bot", function()
+		local v = F.set.val.skin
+		return if v < 4 or (F.ram_call("skins") or {})[v - 3] then v else 1
+	end)
+end)
 vise.log(TAG .. "ready (v126); the phone's Larp Bot tile opens it, or " .. OPEN_KEY)

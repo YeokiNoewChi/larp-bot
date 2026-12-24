@@ -17,7 +17,7 @@ makes 1.3.3 for VISE 0.9.7 and newer. Please do not ask the exchange's author fo
 - **BuckMe stays under its story limit** ($15,000, $100,000, $500,000 or $2,000,000, by chapter).
   What does not fit stays in the exchange and moves over when there is room. The bot moves money
   into or out of BuckMe at most once a minute, and never while the phone is out.
-- **A third row under BuckMe and cash** with the bot in a ring and what the exchange holds for
+- **A third row under BuckMe and cash** with the bot you picked, a ring in its colour, and what the exchange holds for
   you (cash and open orders). A tap of D-pad down shows it with the game's own two, a second tap
   hides it.
 - **A limit of $50 million in the exchange.** The ring fills towards it. When it is reached the
@@ -67,7 +67,7 @@ back** without your backup: 1.1.1 cannot read an account once 1.3.3 has saved it
 | `exchange-takeover-1.3.3.patch` | The changes, against release 1.3.3: `leonida_exchange.luau`, `lib/lx_game.luau`, `lib/lx_save.luau`, `lib/lx_view.luau`. |
 | `exchange-takeover-1.1.1.patch` | The same for release 1.1.1, and `lib/lx_market.luau`. |
 | `lib/lx_autopilot.luau` *(main folder)* | The bot's trading. One file for both versions. |
-| `exchange_hud.luau`, `exchange_hud/ring.png`, `exchange_hud/numbers.png` *(main folder)* | The row on the HUD. It shows nothing without the changed exchange. |
+| `exchange_hud.luau`, `exchange_hud/bots.png`, `exchange_hud/numbers.png` *(main folder)* | The row on the HUD. It shows nothing without the changed exchange. |
 
 The changed copy is made to run as scripts only, without the exchange's own plugin: `./takeover` and
 the row can only talk to an exchange that runs beside Larp Bot. To stay inside VISE's step limit it

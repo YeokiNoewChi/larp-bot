@@ -99,7 +99,8 @@ With it and our patch, the bot can trade for you with `./takeover`. In-game mone
 
 - Works with exchange **1.3.3**, the latest version checked, and with 1.1.1.
 - BuckMe stays under the story's limit, and the rest waits in the exchange.
-- Tap D-pad down to see what the bot holds, under BuckMe and cash. The ring fills towards $50 million.
+- Tap D-pad down to see your bot and what it holds, under BuckMe and cash. The ring fills in your bot's colour,
+  towards $50 million.
 
 The exchange's files are not included here. **[How to set it up](extras/exchange-takeover/README.md)**
 

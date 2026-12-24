@@ -6,7 +6,8 @@
 
 Pick your bot on the install page, or later with `bot` in `./config`. It shows everywhere: the menu, the
 loading screen, the ask screen, the fight under the settings and the app's tile on your phone. The tile
-changes once you close the app.
+changes once you close the app. With [Leonida Exchange](guide.md#leonida-exchange), the money row shows your bot too, with a
+ring in its colour.
 
 Three bots are in the app. The other eleven come with the Larp RAM Addon, `larp_ram_addon.luau`, which is in the
 same download. If you take the add-on out, its bots show as the classic one until it is back.

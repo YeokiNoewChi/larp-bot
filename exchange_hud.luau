@@ -14,12 +14,13 @@ local REVEAL_HUD = 0xCF8A4ECA -- joaat("INPUT_REVEAL_HUD")
 local DELAY = 0.1 -- seconds from the signal until the game's money is on the screen
 local SHOW = 11.1 -- and until the game takes it away
 local FADE = 0.06
--- ring.png holds the bot in a grey ring with 0 to 128 parts filled. numbers.png holds
+-- bots.png holds a white ring with 0 to 128 parts filled, drawn in the bot's colour, and the fourteen bots on
+-- their dark discs; the one picked in Larp Bot is shown (its script answers "larpbot.bot"). numbers.png holds
 -- digits drawn for this mod, as wide and as high as the game's money on a 2560 x 1440 screen (saved
 -- at twice that size); without it the amount is drawn in the game's text font. PX turns those pixels into the kit's
 -- units (1080 high). Places were measured on the game's rows: 22 a digit, 11 a comma, the third
 -- row 51 under the second.
-local RING, RING_W, RING_H = "exchange_hud/ring.png", 1024, 512
+local RING, RING_W, RING_H = "exchange_hud/bots.png", 1024, 512
 local PICTURE, PIC_W, PIC_H = "exchange_hud/numbers.png", 512, 64
 local PX = 0.75
 local CHARS = "$0123456789,"
@@ -27,7 +28,14 @@ local CELL, CELL_H, PAD, ABOVE = 32, 44, 6, 8
 local DIGIT, COMMA, GLYPH = 22, 11, 19
 local DIGITS_RIGHT, DIGITS_TOP = 102, 147 -- the last digit's right edge from the screen's, the digits' top
 local BOT_RIGHT, BOT_TOP, BOT = 89, 138, 48
-local RING_X, RING_Y, RING_CELL, RING_ROW, RINGS = 1, 1, 50, 20, 128 -- the bot with 0 to 128 parts of its ring filled
+local RING_X, RING_Y, RING_CELL, RING_ROW, RINGS = 1, 1, 50, 20, 128 -- the ring with 0 to 128 parts filled
+local BOTS = 139 -- the bots' places in the picture come after this one
+local COLORS: { { number } } = { -- of the ring, in the app's order of bots
+	{ 218, 118, 86 }, { 70, 130, 230 }, { 116, 172, 80 }, -- classic, wizard, tree
+	{ 214, 44, 50 }, { 250, 206, 40 }, { 190, 228, 248 }, { 146, 98, 218 }, -- brute, flyer, yeti, shadow
+	{ 255, 60, 170 }, { 34, 186, 174 }, { 208, 216, 228 }, { 60, 200, 255 }, -- glitch, diver, chrome, volt
+	{ 222, 186, 112 }, { 150, 240, 60 }, { 255, 150, 130 }, -- miner, alien, cat
+}
 -- how far the game moves its money down, in the same 1440p pixels
 local STARS = 99 -- the stars and the row of what the police know
 local GUN, TOOL = 126, 42 -- most weapons with ammo; most without
@@ -63,6 +71,7 @@ local look_at = 0
 local age: number? = nil -- seconds since the signal that brought the money up
 local amount: number? = nil
 local most = 0
+local who = 1 -- the bot picked in Larp Bot
 local t, ask_at = 0, 0
 
 local function ask(): (number?, number)
@@ -71,6 +80,14 @@ local function ask(): (number?, number)
 	local ok, st = pcall(ex.call, "leonida.autopilot", "status")
 	if not ok or type(st) ~= "table" or type(st.total) ~= "number" then return nil, 0 end
 	return st.total, if type(st.max) == "number" then st.max else 0
+end
+
+-- the bot picked in Larp Bot; an older Larp Bot does not say, and then it is the classic one
+local function picked(): number
+	local ex = vise.exports
+	if type(ex) ~= "table" or type(ex.call) ~= "function" then return 1 end
+	local ok, n = pcall(ex.call, "larpbot.bot")
+	return if ok and type(n) == "number" and COLORS[n] ~= nil then n else 1
 end
 
 local function money(v: number): string
@@ -165,9 +182,16 @@ UI.hud(function(_dt)
 	end
 	-- the last part only when it is really full
 	local part = if most <= 0 then 0 elseif v >= most then RINGS else math.clamp(math.ceil(v / most * RINGS), 0, RINGS - 1)
-	local rx, ry = RING_X + part % RING_ROW * RING_CELL, RING_Y + part // RING_ROW * RING_CELL
-	Draw.image(bot, (right - BOT_RIGHT) * PX, (BOT_TOP + down) * PX, BOT * PX, BOT * PX, tint,
-		{ rx / RING_W, ry / RING_H, (rx + BOT) / RING_W, (ry + BOT) / RING_H })
+	local function badge(n: number, c: { number })
+		local bx, by = RING_X + n % RING_ROW * RING_CELL, RING_Y + n // RING_ROW * RING_CELL
+		Draw.image(bot, (right - BOT_RIGHT) * PX, (BOT_TOP + down) * PX, BOT * PX, BOT * PX, c,
+			{ bx / RING_W, by / RING_H, (bx + BOT) / RING_W, (by + BOT) / RING_H })
+	end
+	badge(BOTS + who, tint)
+	if part > 0 then
+		local c = COLORS[who]
+		badge(part, { c[1], c[2], c[3], tint[4] })
+	end
 end)
 
 vise.on_tick(function(dt)
@@ -193,6 +217,7 @@ vise.on_tick(function(dt)
 	if age ~= nil and t >= ask_at then
 		ask_at = t + 1
 		amount, most = ask()
+		who = picked()
 	end
 	UI.tick(dt)
 end)
