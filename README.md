@@ -1,22 +1,27 @@
 # Larp Bot
 
-A hacking app for the in-game phone of GTA VI (game build 1.0.2.1, single-player), run by a
-little shell bot. It started as one thing, hacking the tracker off a car instead of driving to
-a spray shop. It has grown into a small pretend operating system on the phone:
+A pretend hacker operating system for the in-game phone of GTA VI (game build 1.0.2.1,
+single-player), run by a little shell bot.
 
-- **Hacks:** take the tracker off a car with a quick game, or clone the key and take the whole
-  car in one press once the bot has grown. New in the beta: a store-camera hack and a lights
-  hack, and with the Larp RAM Addon a way into a shop's security cameras to watch them live.
-- **A bot that wears down and grows:** its own processor and memory, repaired by a defrag game,
-  a reformat or a tech shop, and growing to 200% with use.
-- **A live shell:** an admin log that scrolls, chats from other users, rival hackers, viruses
-  the bot eats and the odd officer.
-- **An AI you can ask:** best score nearby, hidden things, the nearest cash machine, shop or
+It started as one thing: hacking the tracker off a car instead of driving to a spray shop. Release
+by release the bot learned more, and now it does this:
+
+- **Cars:** take the tracker off with a quick game, or clone the key and take the whole car in one
+  press once the bot has grown.
+- **The block around you:** wipe what a store's cameras caught, black out the street lights, or
+  take down the police radio masts and lose your wanted stars.
+- **Live cameras and autopilot** *(with the Larp RAM Addon, in the same download)*: watch a shop's
+  security cameras live, or let the bot fly your plane or helicopter to your map marker.
+- **An AI you can ask:** the best score nearby, hidden things, the nearest cash machine, shop or
   food, answered with a waypoint.
-- **Settings and bots to choose from:** the classic orange one, a blue wizard and a green
-  tree, each with its own start-up trick. *(beta)* Eleven more come with the Larp RAM Addon: a
-  red brute, a yellow flyer, a white yeti and a dark shadow, and *(1.6.5)* a pink glitch, a
-  teal diver, a steel chrome, a blue volt, a sand miner, a green alien and a coral cat.
+- **Money** *(optional, needs Leonida Exchange and our patch)*: the bot trades for you, keeps
+  BuckMe under the story's limit, and shows what it holds under your BuckMe and cash.
+- **A bot that wears down and grows:** its own processor and memory, repaired by a defrag game, a
+  reformat or a tech shop, and growing to 200% with use.
+- **Fourteen bots to choose from:** three in the app and eleven more with the add-on, each with its
+  own start-up trick.
+- **Two ways to use it:** the console look, with a live admin log, rival hackers and quick games,
+  or simple mode, with icon tiles and no games. In six languages.
 
 ![The fourteen bots: classic, wizard, tree, and the add-on's brute, flyer, yeti, shadow, glitch, diver, chrome, volt, miner, alien and cat](media/bots14.png)
 
