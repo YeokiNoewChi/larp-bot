@@ -86,6 +86,7 @@ at the controls. *Loads* means it passed the script checks and its own self test
 
 | Problem | Came in with | Fixed in |
 |---|---|---|
+| The bot's money row sat too low, with a gap above it, after getting away from a chase | 1.8.2 | 1.8.4 |
 | The bot's money row was drawn over the game's with a weapon out or while wanted | 1.8.0 | 1.8.2 |
 | The game could close during `./lights --kill` | 1.3.0 beta | 1.6.2 beta: the search for nearby cars is gone |
 | `./lights --kill` left street lamps on | 1.3.0 beta | 1.6.2 beta |

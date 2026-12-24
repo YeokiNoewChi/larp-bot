@@ -37,7 +37,7 @@ local COLORS: { { number } } = { -- of the ring, in the app's order of bots
 	{ 222, 186, 112 }, { 150, 240, 60 }, { 255, 150, 130 }, -- miner, alien, cat
 }
 -- how far the game moves its money down, in the same 1440p pixels
-local STARS = 99 -- the stars and the row of what the police know
+local STARS, KNOWN = 56, 99 -- the stars alone; the stars and the row of what the police know
 local GUN, TOOL = 126, 42 -- most weapons with ammo; most without
 local MELEE, KIT = 0xD49321D4, 0xC715F939 -- the two weapon groups without ammo
 local FISTS = 0x5595784F
@@ -56,17 +56,20 @@ local DOWN: { [number]: number } = {
 -- three plain weapons have no picture; the game then keeps the height of the picture before
 local BARE: { [number]: boolean } = { [0xA13BCF8E] = true, [0xE33BF980] = true, [0x7F0243FE] = true }
 local AMMO = 62 -- the ammo row alone
--- after a chase the stars turn red and stay up for a while, though the wanted level is 0 again; no call tells
--- of them. They go one by one: the last takes 60 s, the second 262, the third 290 (measured; from four on
--- a guess). These are the sums for 1 to 6 stars: too long leaves a gap, too short an overlap.
-local RED = { 62, 330, 620, 960, 1320, 1720 }
+-- after a chase the wanted level is 0 again, but the stars stay up in red while the police still have the crimes on
+-- record and the player is near the place; the game answers for both at once. The marks under the stars say
+-- what the police know: the clothes, the face, the car. The game answers 3 for known and 1 for not, with the
+-- first flag for a chase that is on and with the third for one that is over; red stars keep the marks they had.
+local LAW = 0x11CA4541 -- joaat("law")
+local MARKS = { "APPEARANCE", "IDENTITY", "VEHICLE" }
 local MOVE = 0.3 -- seconds the game may take to move its rows: the row is not drawn then
 
 local was = false
 local down = 0 -- where the row stands now
 local picture = 64 -- height of the last weapon picture
 local moving = 0 -- seconds left of a move
-local stars_was, most_stars, red = 0, 0, 0 -- the wanted level seen last, the highest of this chase, seconds the red stars may still stay
+local marks = false -- the police know something of the player
+local stars_down = 0 -- how far the stars, white or red, move the money
 local look_at = 0
 local age: number? = nil -- seconds since the signal that brought the money up
 local amount: number? = nil
@@ -124,29 +127,39 @@ local function above(): number
 		d = if g == MELEE or g == KIT then TOOL else GUN
 	end
 	if d > 0 then picture = if d % 64 == 10 or d == TOOL then d - 10 else d - AMMO end
-	return d + (if stars_was > 0 or red > 0 then STARS else 0)
+	return d + stars_down
 end
 
--- the wanted level, looked at all the time: the end of a chase starts the red stars
-local function chase(d: number)
-	red = math.max(0, red - d)
+local function known(me: any, on: boolean): boolean
+	for _, mark in MARKS do
+		local v = call("LAW::_GET_RECOGNITION_STATE_FOR_PED_" .. mark, "h,u32,b,b,b,b->i32", me, LAW, on, false, not on, false)
+		if type(v) == "number" and v > 1 then return true end
+	end
+	return false
+end
+
+-- the stars, five times a second; the money goes away when the screen turns black, and with the player
+local function chase()
 	if t < look_at then return end
 	look_at = t + 0.2
-	local me = call("PLAYER::PLAYER_PED_ID", "->h")
-	local stars = if me ~= nil then call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me) else nil
 	if call("CAM::IS_SCREEN_FADED_OUT", "->b") == true then age = nil end
-	if type(stars) ~= "number" then return end
-	-- wasted or arrested: the chase is over and leaves no red stars, and the game takes its money away
+	local me = call("PLAYER::PLAYER_PED_ID", "->h")
+	if me == nil then return end
 	if call("ENTITY::IS_ENTITY_DEAD", "h->b", me) == true or call("PLAYER::IS_PLAYER_BEING_ARRESTED", "h,b->b", me, true) == true then
-		stars_was, most_stars, red, age = 0, 0, 0, nil
+		marks, stars_down, age = false, 0, nil
 		return
 	end
+	local stars = call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me)
+	if type(stars) ~= "number" then return end
 	if stars > 0 then
-		most_stars, red = math.max(most_stars, stars), 0
-	elseif stars_was > 0 then
-		most_stars, red = 0, RED[math.clamp(most_stars, 1, #RED)]
+		marks = known(me, true)
+	elseif call("LAW::_HAS_ENTITY_CRIMES_FOR_FACTION", "h,u32,b->b", me, LAW, true) == true then
+		marks = marks or known(me, false)
+	else
+		marks, stars_down = false, 0
+		return
 	end
-	stars_was = stars
+	stars_down = if marks then KNOWN else STARS
 end
 
 UI.hud(function(_dt)
@@ -207,7 +220,7 @@ vise.on_tick(function(dt)
 		age = if open then nil elseif age ~= nil then math.max(age, SHOW - 0.2) else 0
 		ask_at = 0
 	end
-	chase(d)
+	chase()
 	moving = math.max(0, moving - d)
 	if age ~= nil then
 		local to = above()
