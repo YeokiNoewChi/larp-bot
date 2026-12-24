@@ -20,26 +20,16 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 
 ![The fourteen bots: classic, wizard, tree, and the add-on's brute, flyer, yeti, shadow, glitch, diver, chrome, volt, miner, alien and cat](media/bots14.png)
 
-> **Versions.** The last stable version is
-> [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0). The file on this page
-> is **1.7.1 beta**, and the add-on on this page is **0.54**; both are in the
-> [beta release](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.7.1-beta). 1.7.1 only
-> changes the language files: long lines in German, Spanish, French, Italian and Brazilian
-> Portuguese that were cut off on the phone are shorter. 1.7.0 added
-> **simple mode**: a menu of tiles with icons and plain names, and no games (see "Simple
-> mode"; it needs the new `lib/larp_simple.luau`); 1.6.5 added
-> seven more bots with the add-on: glitch, diver, chrome, volt, miner, alien and cat (see
-> "Choose your bot"; they need the new `lib/larp_bots2.luau`); 1.6.4 added
-> `./pilot --engage`, an autopilot for planes (see "Autopilot"), and made long lines fit the
-> display; 1.6.3 added `./towers --scramble`, which clears your stars; 1.6.2 made `./lights --kill` a real blackout
-> for the block (see "Cameras and lights" for both); 1.6.1 added the
-> admin jailbreak (see "Admin jailbreak"). The beta
-> passes the script checks and loads in the game. New since 1.5.4: six languages (English,
-> Brazilian Portuguese, Spanish, French, German, Italian; the language layer and the Portuguese
-> are by [silviohmartins](https://github.com/silviohmartins)), a first-time install page that
-> looks like a shell session (seen in play), and a `reinstall` setting (not yet seen in play).
-> The **`lib` folder is now needed**: without it the app does not load. If you want the
-> tried one, take 1.2.0. Everything marked *(beta)* below is not in 1.2.0.
+> **Versions.** The main release is
+> [1.8.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.8.0), and it is what is on
+> this page (the add-on is **0.54**). New in it: with Leonida Exchange, `./takeover` keeps your
+> **BuckMe** under the story's limit, and a **new row under BuckMe and cash** shows what the bot
+> holds for you, with a ring that fills towards $50 million (see "Leonida Exchange"). It takes
+> the place of the 1.3 to 1.7 betas and has all they added: simple mode, fourteen bots, the
+> plane autopilot, six languages, the lights blackout and the admin jailbreak.
+> The **`lib` folder is needed**: without it the app does not load. Parts marked *(beta)* below
+> have been played less than the rest. [1.2.0](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.2.0),
+> the older small version, is still there.
 
 **Only the app is affected.** Larp Bot has its own pretend "processor" and "memory" that wear
 down and its own lock-outs. None of that touches the real phone: calls, camera, map and every
@@ -72,7 +62,7 @@ other app work exactly as normal, whatever state Larp Bot is in.
 | `./pilot --engage` | *(beta, 1.6.4, needs the Larp RAM Addon)* Flying a plane or helicopter: the bot holds your course, flies to your map marker, or circles. In some planes you can leave the seat while it flies. See "Autopilot". |
 | `./ask --ai` | Ask the bot questions about the map around you. It answers and sets the waypoint. |
 | `./config` | Settings, with a little show underneath. |
-| `./takeover` | Only shown with the optional exchange add-on (see "Optional: Leonida Exchange"). |
+| `./takeover` | Only shown with the optional exchange add-on (see "Leonida Exchange (optional)"). |
 
 The menu shows seven commands at a time and scrolls, with `^` and `v` marking that there is
 more. The app uses the whole phone display. *(beta)* The menu has no button line, so the log gets
@@ -560,7 +550,7 @@ it has not been measured; the list below says where a cost would come from.
 - **When the app's own memory is low** it drops the extras by itself (no log, a plain loading
   mascot, no ask answers), so a worn-down bot is also the lightest one.
 
-## Optional: Leonida Exchange
+## Leonida Exchange (optional)
 
 [Leonida Exchange](https://github.com/Geovannisz/leonida-exchange) is a separate stock market
 mod by Geovannisz. **Larp Bot does not need it**, does not include any of its files, and is not
@@ -575,10 +565,12 @@ If it happens to be installed, Larp Bot notices and adds a little:
   offer that, so with the stock release you will not see this command. When it is on, the bot
   places and closes exchange orders by itself using the `takeover stake` share of your in-game
   money. In-game money can be lost as well as made.
-- *(beta, 2026-12-23)* [`extras/exchange-takeover`](extras/exchange-takeover/README.md) adds that
-  function: a patch for your own copy of the exchange, the bot's trading script, and a third row
-  under BuckMe and cash with the bot and what the exchange holds. It keeps BuckMe under its story
-  limit and stops at $50 million in the exchange.
+- *(1.8.0)* the patch in `extras/exchange-takeover` adds that function to the exchange you have.
+  Then BuckMe stays under its story limit, so cash machines and shops keep working, and money
+  over the limit waits in the exchange. A tap of D-pad down shows a third row under BuckMe and
+  cash: the bot, what the exchange holds for you, and a ring that fills towards $50 million,
+  where the bot stops. Steps and details:
+  [`extras/exchange-takeover`](extras/exchange-takeover/README.md).
 
 Please do not ask the Leonida Exchange author for help with anything Larp Bot does.
 
@@ -683,10 +675,13 @@ first-time install page, or turn `admin` on under `./config`. It is off on a new
 ## Install
 
 1. Copy `tracker_hack.luau` and the `tracker_hack` folder (it holds the bots' pictures) into VISE's `scripts` folder.
-2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, from 1.6.4 `larp_pilot.luau`, the autopilot, from 1.6.5 `larp_bots2.luau`, the seven new bots, and from 1.7.0 `larp_simple.luau`, the simple mode) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
+2. Copy **all** the files in `lib/` (`larp_install.luau`, `larp_install_x.luau`, `larp_lang.luau`, the `larp_lang_*.luau` language files, from 1.6.4 `larp_pilot.luau`, the autopilot, from 1.6.5 `larp_bots2.luau`, the seven new bots, from 1.7.0 `larp_simple.luau`, the simple mode, and from 1.8.0 `lx_autopilot.luau`, the bot's exchange trading) into VISE's `scripts/lib` folder. *(1.6.0)* This step is needed: without these files the app does not load.
 3. *(beta, optional)* Copy `larp_ram_addon.luau` into VISE's `scripts` folder too. See "Larp RAM Addon".
    *(optional)* Copy `living_weather.luau` there as well, for the weather and the `season` setting.
-4. Start the game. The scripts load once you are in the world.
+4. *(1.8.0, optional, for Leonida Exchange 1.1.1)* Copy `exchange_hud.luau` and the `exchange_hud` folder into `scripts` as well, and apply the patch in [`extras/exchange-takeover`](extras/exchange-takeover/README.md) to your copy of the exchange.
+5. Start the game. The scripts load once you are in the world.
+
+The release zip is laid out this way already: unzip it into the `scripts` folder and steps 1 to 3 are done.
 
 ## Translations
 
