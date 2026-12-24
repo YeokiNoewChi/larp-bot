@@ -1,0 +1,429 @@
+diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
+--- a/leonida_exchange.luau
++++ b/leonida_exchange.luau
+@@ -6,9 +6,16 @@
+ local Handset = require("lx_handset")
+ local Locale = require("lx_locale")
+ local PhoneHud = require("lx_phone_hud")
++local Auto = require("lx_autopilot") -- Larp Bot takeover (added)
+ 
+ local NAME = "Leonida Exchange 0.1" -- Stable story save key across releases.
+-local LIMIT = 999999999
++-- local: the story's own BuckMe limits (chapters 1 to 4). Over its limit the game's ATMs stop
++-- paying out, so nothing here ever puts BuckMe above it: what does not fit stays in the
++-- exchange (m.cash, inside the story save) and moves over when there is room.
++-- The step is learned per story save from the balance; a number in BUCKME_LIMIT overrides it.
++local BUCKME_LIMIT = 0
++local BUCKME_TIERS = {15000, 100000, 500000, 2000000}
++local LIMIT_KEY = NAME .. " limit"
+ local phone = vise.gameui.phone
+ local input = vise.input
+ local app = {
+@@ -102,7 +109,11 @@
+     end
+     self.retryAt = nil
+     self.reading, self.origin = nil, nil
+-    self.bankFault = false
++    self.bankFault, self.suspect = false, nil
++    local _, step = vise.gameui.save_get(LIMIT_KEY)
++    step = tonumber(step)
++    self.limit = if step and table.find(BUCKME_TIERS, step) then step else BUCKME_TIERS[1]
++    Auto.reset()
+     self.nextCredit, self.orderRow, self.lastBank = 0, 1, -1
+     self.generation = generation
+     self.quick, self.chartEnd = nil, nil
+@@ -131,31 +142,93 @@
+     for k, v in snapshot do m[k] = v end
+ end
+ 
+--- m.cash persists only unposted credits and fractional dollars. BuckMe
+--- itself is never copied into the portfolio or restored from a story blob.
+-function app:trade(cost, mutate)
+-    if self.bankFault then self:messageFor("bank_locked") return end
++-- local: every bank reading goes through here. Nothing of ours passes the limit, so a balance
++-- above it means the story has moved the limit up.
++function app:balance()
++    local now = self.game:bank(0)
++    if not now then return nil end
++    if BUCKME_LIMIT > 0 then self.limit = BUCKME_LIMIT return now end
++    local step = BUCKME_TIERS[#BUCKME_TIERS]
++    for _, tier in BUCKME_TIERS do
++        if now <= tier then step = tier break end
++    end
++    if step > self.limit then
++        self.limit = step
++        self.limitDirty = true
++        log("BuckMe limit: $" .. step)
++    end
++    if self.limitDirty and self.generation and vise.gameui.save_set(LIMIT_KEY, self.generation, tostring(self.limit)) then
++        self.limitDirty = nil
++    end
++    return now
++end
++
++-- local: a change inside the exchange only (Takeover's orders). BuckMe is not touched.
++function app:internal(mutate)
++    if self.awaiting or not self:preflight() then return end
++    local m = self.market
++    local snapshot = snapshotOrders(m)
++    local done = mutate()
++    if done then
++        local ok, payload = pcall(m.encode, m)
++        done = ok and self:checkpoint(payload)
++    end
++    if not done then rollback(m, snapshot) return end
++    self.invalidate = true
++    return true
++end
++
++local function payFor(m, dollars)
++    m.cash = math.max(0, m.cash + dollars * 100)
++    m.dirty = true
++end
++
++-- local: a transfer whose result could not be read, or that may land late. Look again after a
++-- moment and put the difference right, instead of locking BuckMe for the rest of the session.
++function app:settle()
++    local s = self.suspect
++    if not s or self.time < s.at then return end
++    local now = self.game:bank(0)
++    if not now then s.at = self.time + 3 return end
++    local moved = now - s.before
++    if moved == s.delta then
++        if s.delta < 0 then
++            payFor(self.market, -s.delta) -- it left BuckMe after all: it is kept here
++        else
++            self.game:bank(-s.delta) -- it was also kept here: take the second one back
++        end
++        log(string.format("BuckMe transfer of %d landed late: put right", s.delta))
++    else
++        log(string.format("BuckMe transfer of %d did not land (balance moved %d)", s.delta, moved))
++    end
++    self.suspect, self.bankFault = nil, false
++end
++
++-- m.cash holds what is not in BuckMe: fractional dollars, Takeover's working money, and
++-- whatever is over BuckMe's limit. BuckMe itself is never copied into the portfolio.
++-- cost: dollars the change needs. post: dollars to pay into BuckMe (nil: all that is spare).
++function app:trade(cost, mutate, post)
++    if self.suspect then self:messageFor("bank_locked") return end
+     if not self:preflight() then return end
+     local g, m = self.game, self.market
+-    local before = g:bank(0)
++    local before = self:balance()
+     self.bankBalance = before
+     if not before then self:messageFor("bank_unavailable") return end
+-    if before < cost then self:messageFor("bank_limit") return end
++    local float = Auto.float(self, before)
++    local draw = math.max(0, cost - math.max(0, math.floor(m.cash / 100) - float))
++    -- BuckMe keeps $1: the game deletes one that reaches $0.
++    if draw > 0 and before - 1 < draw then self:messageFor("bank_limit") return end
+     local snapshot = snapshotOrders(m)
+-    m.cash += cost * 100
++    m.cash += draw * 100
+     if not mutate() then
+         rollback(m, snapshot)
+         self:messageFor("order_rejected")
+         return
+     end
+-    local credit = math.floor(m.cash / 100)
+-    local delta = credit - cost
+-    local expected = before + delta
+-    if expected > LIMIT then
+-        rollback(m, snapshot)
+-        self:messageFor("bank_limit")
+-        return
+-    end
++    local have = math.floor(m.cash / 100)
++    local room = math.max(0, self.limit - (before - draw))
++    local credit = math.clamp(post or have - float, 0, math.min(have, room))
++    local delta = credit - draw
+     m.cash -= credit * 100
+     -- Serialize before touching live money, including at maximum history depth.
+     local ok, payload = pcall(m.encode, m)
+@@ -164,27 +237,44 @@
+         self:messageFor("save_unavailable")
+         return
+     end
+-    local reported = g:bank(delta)
+-    local after = g:bank(0)
++    local expected = before + delta
++    local reported = if delta == 0 then before else g:bank(delta)
++    local after = if delta == 0 then before else g:bank(0)
+     local verified = reported == expected and after == expected
+     if not verified or not self:checkpoint(payload) then
+         rollback(m, snapshot)
+-        if after == nil then after = g:bank(0) end
+-        if after == expected and delta ~= 0 then
+-            g:bank(-delta)
+-        end
+-        self.bankBalance = g:bank(0, true)
+-        self.bankFault = self.bankBalance ~= before
+-        if self.bankFault then self:messageFor("bank_locked")
+-        elseif not verified then self:messageFor("bank_declined") end
++        if after and after ~= before then g:bank(before - after) end -- exactly what moved
++        local now = if delta == 0 then before else g:bank(0)
++        if now == nil or (now == before and after == before and reported ~= nil) then
++            self.suspect = {before = before, delta = delta, at = self.time + 3}
++            self.bankFault = true
++        elseif now < before then
++            payFor(m, before - now) -- could not be put back: it is kept here, not lost
++        end
++        self.bankBalance = now
++        if not verified then
++            log(string.format("BuckMe transfer: asked %d, before %d, answer %s, after %s, now %s",
++                delta, before, tostring(reported), tostring(after), tostring(now)))
++            self:messageFor("bank_declined")
++        end
+         return
+     end
+     self.bankBalance = after
+-    if delta ~= 0 then g:bank(0, true) end
+     self.invalidate = true
+     return true
+ end
+ 
++-- local: with Takeover off, what is kept here goes to BuckMe as soon as there is room.
++-- Never while the phone is out: a balance that moves under the BuckMe app upsets a purchase.
++function app:payout()
++    if self.market.cash < 100 or self.suspect or self.time < self.nextCredit then return end
++    if phone.is_open() and not self.overlay then self.nextCredit = self.time + 3 return end
++    self.nextCredit = self.time + 10
++    local now = self:balance()
++    if not now or now >= self.limit then return end
++    return self:trade(0, function() return true end)
++end
++
+ function app:quickTrade()
+     local m = self.market
+     local ticker = m.assets[self.asset].ticker
+@@ -365,14 +455,16 @@
+ 
+ -- Trust a real phone command even when the host's foreground-window
+ -- heuristic has stopped changing after an Alt-Tab.
++local DEVICE_KEYS = {"UP","DOWN","LEFT","RIGHT","ENTER","SHIFT","R","BACKSPACE","PGUP","PGDN","Q","E","F","G"}
++local DEVICE_PAD = {"DPAD_UP","DPAD_DOWN","DPAD_LEFT","DPAD_RIGHT","A","B","X","Y","LB","RB"}
+ function app:updateDevice()
+     local raw = input.last_pad and input.last_pad() or false
+     local pad = if raw ~= self.rawPad then raw else self.pad
+     self.rawPad = raw
+-    for _,key in {"UP","DOWN","LEFT","RIGHT","ENTER","SHIFT","R","BACKSPACE","PGUP","PGDN","Q","E","F","G"} do
++    for _,key in DEVICE_KEYS do
+         if input.just_pressed(key) then pad = false break end
+     end
+-    for _,key in {"DPAD_UP","DPAD_DOWN","DPAD_LEFT","DPAD_RIGHT","A","B","X","Y","LB","RB"} do
++    for _,key in DEVICE_PAD do
+         if input.pad_just_pressed(key) then pad = true break end
+     end
+     if self.pad ~= pad then self.pad, self.invalidate = pad, true end
+@@ -442,7 +534,7 @@
+     local wasOpen = self.overlay
+     self.overlay, self.nativeDirty = false, false
+     self.quick, self.chartEnd = nil, nil
+-    self.held = {}
++    if next(self.held) ~= nil then self.held = {} end
+     self.stalledAt = nil
+     if wasOpen then self.handset:endSession() end
+     self.phoneHud:close()
+@@ -456,7 +548,7 @@
+ 
+ local function compatible()
+     local ui = vise.gameui
+-    return type(ui.picture_rgba) == "function" and type(phone.app_hud) == "function"
++    return type(ui.picture_rgba) == "function"
+         and type(phone.app_add) == "function" and type(phone.app_poll) == "function"
+         and type(ui.picture_release) == "function" and type(vise.joaat) == "function"
+ end
+@@ -576,18 +668,33 @@
+             risk = g:world(m)
+         end
+         local changed = m:tick(math.clamp(dt or 0, 0, 0.25), g.hour, g.heat)
++        local autoOk, autoErr = pcall(Auto.step, app, risk) -- before the sweep, so it can get out first
++        if not autoOk and autoErr ~= app.autoError then
++            app.autoError = autoErr
++            log("autopilot: " .. tostring(autoErr))
++        end
++        app:settle()
++        if app.time >= (app.nextLook or 0) then -- learn the limit with Takeover off as well
++            app.nextLook = app.time + 5
++            app:balance()
++        end
++        local mine = Auto.watch(m, risk)
+         local settled = m:sweep(risk)
++        if settled then Auto.swept(m, mine) end
+         if settled then
+             m.dirty = true
+             app.orderRow = math.min(app.orderRow, 8 + #m.positions + #m.alerts)
+         end
+         local credited = false
+-        if m.cash >= 100 and not app.bankFault and app.time >= app.nextCredit then
+-            app.nextCredit = app.time + 2
+-            credited = app:trade(0, function() return true end)
+-            if credited then app.nextCredit = 0 end
++        if not Auto.on and not Auto.closing then credited = app:payout() == true end
++        -- local: with the app closed, routine price ticks are saved every 30 s, not every 2 s
++        -- (each save packs the whole market); trades and anything marked dirty still save at once.
++        local routine = changed and not credited
++        if routine and not m.dirty and not app.overlay and app.time - (app.lastRoutine or -1e9) < 30 then routine = false end
++        if routine or (m.dirty and app.time >= (app.retryAt or 0)) then
++            if routine then app.lastRoutine = app.time end
++            app:checkpoint()
+         end
+-        if (changed and not credited) or (m.dirty and app.time >= (app.retryAt or 0)) then app:checkpoint() end
+         if #m.pendingAlerts > 0 and app.time >= (app.nextAlert or 0) then
+             local item = m.pendingAlerts[1]
+             if g:alert(app.locale:headline(item)) then
+@@ -600,7 +707,7 @@
+         end
+         if app.overlay and app.time - app.lastBank > 0.35 then
+             app.lastBank = app.time
+-            local balance = g:bank(0, app.bankBalance == nil)
++            local balance = app:balance()
+             if app.bankBalance ~= balance then app.invalidate = true end
+             app.bankBalance = balance
+         end
+@@ -678,10 +785,19 @@
+ end)
+ 
+ vise.on_unload(function()
++    pcall(app.checkpoint, app) -- local: keep the price ticks since the last 30 s save
+     pcall(app.phoneHud.close, app.phoneHud)
+     pcall(app.handset.unload, app.handset)
+     if app.tile then pcall(phone.app_remove, app.tile) end
+     if app.icon then pcall(vise.gameui.picture_release, app.icon) end
+ end)
+ 
+-log("1.1.1 loaded")
++Auto.load()
++if type(vise.exports) == "table" and type(vise.exports.provide) == "function" then
++    local ok, err = pcall(vise.exports.provide, "leonida.autopilot", function(what, lev, budget)
++        if what == "status" then return Auto.status(app) end
++        return Auto.command(app, what, lev, budget)
++    end)
++    if not ok then log("autopilot not offered: " .. tostring(err)) end
++end
++log("1.1.1 loaded (script-only copy for VISE 0.6.2, with the Larp Bot autopilot)")
+diff -ru a/lib/lx_market.luau b/lib/lx_market.luau
+--- a/lib/lx_market.luau
++++ b/lib/lx_market.luau
+@@ -16,6 +16,7 @@
+     {label = "range_week", minutes = 360, count = 28},
+ }
+ local LIMIT = 999999999
++local CASH_LIMIT = 99999999999 -- local: cents held here when BuckMe is at its story limit
+ local MAX_ORDERS = 12
+ local MAX_ALERTS = 12
+ local IMPACT = {0.40, 0.30, 0.20, 0.10}
+@@ -503,7 +504,7 @@
+     if not p then return false end
+     local pnl = if liquidate then -p.margin else self:pnl(p)
+     local gross = p.margin + pnl
+-    if gross > LIMIT - self.cash then return false end
++    if gross > LIMIT or gross > CASH_LIMIT - self.cash then return false end
+     local credited = gross
+     self.cash += credited
+     self.realized = math.clamp(self.realized + credited - p.margin, -LIMIT, LIMIT)
+@@ -752,7 +753,7 @@
+     local lines = string.split(payload, "\n")
+     local header, cash, realized, clock = string.match(lines[1], "^(LX1) (%d+) (%-?%d+) (%d+)$")
+     cash, realized, clock = tonumber(cash), tonumber(realized), tonumber(clock)
+-    if not header or not isInteger(cash, 0, LIMIT) or not isInteger(realized, -LIMIT, LIMIT)
++    if not header or not isInteger(cash, 0, CASH_LIMIT) or not isInteger(realized, -LIMIT, LIMIT)
+         or not isInteger(clock, 0, 2147483647) then return false end
+     local quick, orders = {}, 0
+     local restored, positions, alerts, favorites = {}, {}, {}, {}
+diff -ru a/lib/lx_save.luau b/lib/lx_save.luau
+--- a/lib/lx_save.luau
++++ b/lib/lx_save.luau
+@@ -217,7 +217,7 @@
+     end
+     local prefix = table.concat(out) .. encodeNews(m)
+     -- Preserve the entire account even for pathological high-volume histories.
+-    local depth = 12
++    local depth = -30 -- play copy: no candles in the save (step limit of stock VISE)
+     while true do
+         local suffix = history(m,depth)
+         if suffix and #prefix+#suffix+15<=MAX then
+@@ -275,63 +275,7 @@
+     if hasNews then
+         pos = restoreNews(m,data,pos)
+     end
+-    local bits,bit = buffer.fromstring(data), (pos-1)*8
+-    local function read(width)
+-        if compact then
+-            local n = buffer.readbits(bits,bit,width)
+-            bit += width
+-            if n < 2^width-1 then return n end
+-            local value,mul = 0,1
+-            for _=1,7 do
+-                local byte = buffer.readbits(bits,bit,8)
+-                bit += 8
+-                value += byte%128*mul
+-                if byte<128 then return value end
+-                mul *= 128
+-            end
+-            error("invalid LX3 delta")
+-        end
+-        local first = string.byte(data, pos)
+-        pos += 1
+-        if first < 128 then return first end
+-        local value, mul = first - 128, 128
+-        for _ = 1, 6 do
+-            local byte = string.byte(data, pos)
+-            pos += 1
+-            value += (byte % 128) * mul
+-            if byte < 128 then return value end
+-            mul *= 128
+-        end
+-        error("invalid candle")
+-    end
+-    for index = 1, savedCount do
+-        local a = m.assets[index]
+-        for i, frame in m.frames do
+-            local w = widths[i]
+-            local n = read(6)
+-            assert(n <= frame.count + 12)
+-            local bars = table.create(n)
+-            local slot, close = math.floor(minute / frame.minutes), a.mark
+-            for j = n, 1, -1 do
+-                slot -= read(1)
+-                local begin = pos
+-                local d = read(w[2])
+-                local open = close + (if d % 2 == 0 then d / 2 else -(d+1) / 2)
+-                local high = math.max(open, close) + read(w[3])
+-                local low = math.min(open, close) - read(w[4])
+-                assert(slot >= 0 and low >= 1 and high <= 999999999)
+-                local volume = read(w[5])
+-                if j == n then
+-                    bars[j] = {start = slot * frame.minutes, o = open, h = high, l = low, c = close, v = volume}
+-                else
+-                    bars[j] = Save.freeze(slot*frame.minutes,open,high,low,close,volume)
+-                end
+-                slot, close = slot - 1, open
+-            end
+-            a.series[i] = bars
+-        end
+-    end
+-    assert(if compact then math.ceil(bit/8)==#data else pos == #data+1)
++    -- play copy: the candles in the save are not read back (step limit of stock VISE)
+ end
+ 
+ -- Keep the original save key. Publish the length and checksum last.
+diff -ru a/lib/lx_view.luau b/lib/lx_view.luau
+--- a/lib/lx_view.luau
++++ b/lib/lx_view.luau
+@@ -116,7 +116,13 @@
+     if app.message then
+         self:center(282, 23, 210, l:headline(app.message), 2, C.amber)
+     elseif app.tab ~= 1 then
+-        self:center(276, 23, 216, "BuckMe  " .. (if app.bankBalance then l:money(app.bankBalance*100) else "--"), 2, C.green)
++        local buck = "BuckMe  " .. (if app.bankBalance then l:money(app.bankBalance*100) else "--")
++        if app.market.cash >= 100 then -- local: money kept in the exchange
++            self:center(276, 11, 216, buck, 2, C.green)
++            self:center(276, 35, 216, "Exchange  " .. l:money(math.floor(app.market.cash/100)*100), 2, C.amber)
++        else
++            self:center(276, 23, 216, buck, 2, C.green)
++        end
+     else
+         self:center(275, 22, 210, l:t("market") .. "   /   " .. l:t("chart"), 2, C.dim)
+     end

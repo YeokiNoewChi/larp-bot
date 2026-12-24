@@ -572,14 +572,13 @@ If it happens to be installed, Larp Bot notices and adds a little:
   up?" question, and adds a stock tip.
 - `./takeover` appears on the menu **only** when the running exchange script offers a function
   named `leonida.autopilot` to other scripts. The exchange as its author releases it does not
-  offer that, so with the stock release you will not see this command. It is an experimental
-  hook for people who script their own copy, and it is unsupported. When it is on, the bot
+  offer that, so with the stock release you will not see this command. When it is on, the bot
   places and closes exchange orders by itself using the `takeover stake` share of your in-game
   money. In-game money can be lost as well as made.
-- If you script that hook yourself: do not let the exchange sync the bank after each of the
-  bot's orders. In our own copy every order froze the game for 4 to 7 seconds on VODKA 0.8.1
-  until the bot's orders skipped that sync (found and fixed 2026-12-19; it was never in a
-  release).
+- *(beta, 2026-12-23)* [`extras/exchange-takeover`](extras/exchange-takeover/README.md) adds that
+  function: a patch for your own copy of the exchange, the bot's trading script, and a third row
+  under BuckMe and cash with the bot and what the exchange holds. It keeps BuckMe under its story
+  limit and stops at $50 million in the exchange.
 
 Please do not ask the Leonida Exchange author for help with anything Larp Bot does.
 
@@ -717,7 +716,7 @@ script storage.
 | Add-on: unloading it during a camera feed left the camera and the player held | add-on 0.38 | add-on 0.51 (with 1.6.2 beta) |
 | A long line ran off the display, or was cut: an error on the menu, a long shop name over its distance in the camera list | as long as the app has drawn on the phone | 1.6.4 beta: lines are made smaller to fit, then wrapped; a name stops short of the distance beside it |
 | `./cctv --connect` to a marked shop from a car gave a message that did not name the car as the reason | add-on 0.38 | add-on 0.52 (with 1.6.4 beta): said at once |
-| Stalls of 4 to 7 seconds with the experimental exchange takeover hook | never in a release (own scripted copies only) | 2026-12-19, see "Optional: Leonida Exchange" |
+| Stalls of 4 to 7 seconds with the experimental exchange takeover hook | never in a release (own scripted copies only) | 2026-12-19, before the hook was published in `extras/exchange-takeover` |
 
 **Open**
 
@@ -808,7 +807,8 @@ script storage.
 - [VISE](https://github.com/letilav0/VISE) (MIT) for the script extender, the phone app API and
   the UI kit.
 - [Leonida Exchange](https://github.com/Geovannisz/leonida-exchange) by Geovannisz (MIT) is a
-  separate, optional mod that Larp Bot can talk to. None of it is included here.
+  separate, optional mod that Larp Bot can talk to. Its files are not included here; the optional
+  patch in `extras/exchange-takeover` quotes the lines it changes.
 - Native call forms were read from scripts decompiled with OpenRage.
 
 This mod contains no game files and no code from the game. It is not affiliated with or endorsed
