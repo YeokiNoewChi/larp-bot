@@ -19,12 +19,13 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
  local VERSION = "1.3.3"
  local phone = vise.gameui.phone
  local input = vise.input
-@@ -159,7 +167,11 @@
+@@ -159,7 +167,12 @@
      self.retryAt,self.writeError=nil,nil
      self.readError,self.protectedGeneration=nil,nil
      self.reading, self.origin = nil, nil
 -    self.bankFault = false
-+    self.bankFault, self.suspect = false, nil
++    self.bankFault, self.suspect, self.flight = false, nil, nil
++    self.nextLook = 0
 +    local _, step = vise.gameui.save_get(LIMIT_KEY)
 +    step = tonumber(step)
 +    self.limit, self.limitDirty = if step and table.find(BUCKME_TIERS, step) then step else BUCKME_TIERS[1], nil
@@ -32,7 +33,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      self.income,self.incomeReport,self.spendable,self.deferredDrip=nil,nil,nil,nil
      self.quantity,self.quantityTicker,self.accel=1,nil,nil
      self.sellChoices={}
-@@ -224,11 +236,12 @@
+@@ -224,11 +237,12 @@
      log("order rejected: "..key)
  end
  
@@ -47,7 +48,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      if not ok and not automatic then
          self:rejectOrder(if self.message and self.message~=previous then self.message.key else "order_rejected")
      end
-@@ -239,22 +252,112 @@
+@@ -239,22 +253,144 @@
      return ok
  end
  
@@ -58,6 +59,14 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +    local now = self.game:bank(0)
 +    if not now then return nil end
 +    if BUCKME_LIMIT > 0 then self.limit = BUCKME_LIMIT return now end
++    if self.game:books() then -- the game knows its limit: nothing to guess
++        local room = self.game:room()
++        if room and not self.flight then
++            if self.limit ~= now + room then log("BuckMe limit: $" .. now + room .. " (from the game)") end
++            self.limit = now + room
++        end
++        return now
++    end
 +    local step = BUCKME_TIERS[#BUCKME_TIERS]
 +    for _, tier in BUCKME_TIERS do
 +        if now <= tier then step = tier break end
@@ -118,6 +127,30 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +    self.suspect, self.bankFault = nil, false
 +end
 +
++-- local: one of the game's own bank transactions was accepted; it shows in the balance a moment
++-- later. Until then nothing else moves BuckMe money.
++function app:land()
++    local f = self.flight
++    if not f or self.time < f.poll then return end
++    f.poll = self.time + 0.1
++    local now = self.game:bank(0)
++    if not now then return end
++    if now == f.before + f.delta then
++        log("BuckMe verified delta=" .. f.delta .. " before=" .. f.before .. " after=" .. now)
++    elseif self.time < f.last then return
++    elseif now ~= f.before then -- something else moved money as well: the game took ours
++        log(string.format("BuckMe transfer of %d: balance %d -> %d, with another change", f.delta, f.before, now))
++    elseif f.delta < 0 and not f.again and self.game:debitOnce(-f.delta) == -f.delta then
++        f.again, f.last = true, self.time + 3
++        return
++    else
++        payFor(self.market, f.delta) -- it never moved: here again (or, for a debit, not here)
++        log(string.format("BuckMe transfer of %d did not land: put right", f.delta))
++    end
++    self.flight = nil
++    self.bankBalance, self.spendable, self.lastBank, self.invalidate = now, self.game:spendable(), self.time, true
++end
++
 +-- local: dividends are credited to the money kept here, and reach BuckMe with the rest of it.
 +function app:collect()
 +    local m = self.market
@@ -146,8 +179,9 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +-- cost: dollars the change needs. post: dollars to pay into BuckMe (nil: all that is spare).
 +function app:book(cost, mutate, post)
      if self.market.wakeMinute then self:messageFor("trade_sync") return end
-     if self.market.dividends.transfer then self:messageFor("trade_wait") return end
+-    if self.market.dividends.transfer then self:messageFor("trade_wait") return end
 -    if self.bankFault then self:messageFor("bank_locked") return end
++    if self.market.dividends.transfer or self.flight then self:messageFor("trade_wait") return end
 +    if self.bankFault or self.suspect then self:messageFor("bank_locked") return end
      if not self:preflight() then return end
      local g, m = self.game, self.market
@@ -169,7 +203,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      local completed,accepted=pcall(mutate)
      if not completed or not accepted then
          if not completed then log("order aborted: "..tostring(accepted)) end
-@@ -262,123 +365,90 @@
+@@ -262,123 +398,113 @@
          self:messageFor("order_rejected")
          return
      end
@@ -211,7 +245,8 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 -        m.cash+=unpaid-retained
 +    -- With no bank item there is nothing to add to: the game's own credit makes one. What it
 +    -- has no room for stays here.
-+    if delta>0 and g:spendable()==0 then
++    local books=g:books()
++    if not books and delta>0 and g:spendable()==0 then
 +        local capacity=math.min(delta,g:creditRoom())
 +        m.cash+=(delta-capacity)*100
          delta=capacity
@@ -313,7 +348,29 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 -        return
 +    local expected = before + delta
 +    local reported, after = before, before
-+    if delta ~= 0 then
++    if delta ~= 0 and books then
++        local taken = if delta > 0 then g:creditOnce(delta) else g:debitOnce(-delta)
++        local part = type(taken) == "number" and taken % 1 == 0 and taken > 0 and taken <= math.abs(delta) and (delta > 0 or taken == -delta)
++        if not part then
++            rollback(m, snapshot)
++            self.nextCredit = self.time + 10
++            log(string.format("BuckMe: the game did not take %d (answer %s)", delta, tostring(taken)))
++            self:messageFor("bank_declined")
++            return
++        end
++        if delta > 0 and taken < delta then -- the rest stays here
++            m.cash += (delta - taken) * 100
++            delta = taken
++            ok, payload = pcall(m.encode, m)
++        end
++        self.flight = {before = before, delta = delta, poll = self.time + 0.05, last = self.time + 3}
++        if not ok or not self:checkpoint(payload) then
++            -- The money has moved and the story save would not have it: keep the change here and
++            -- let the dirty page be saved again, rather than move the money twice.
++            m.dirty = true
++        end
++        reported, after = before + delta, before + delta
++    elseif delta ~= 0 then
 +        local observed, stale, _
 +        reported, observed, _, stale = g:bank(delta, before)
 +        if stale then
@@ -325,8 +382,10 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +        after = if observed ~= nil then observed else g:bank(0)
      end
 -    local after = if delta == 0 then before else observed
-     local verified = reported == expected and after == expected
-     if not verified or not self:checkpoint(payload) then
+-    local verified = reported == expected and after == expected
+-    if not verified or not self:checkpoint(payload) then
++    local verified = self.flight ~= nil or (reported == expected and after == expected)
++    if not verified or (not self.flight and not self:checkpoint(payload)) then
          rollback(m, snapshot)
 -        if after and after ~= before and after == reported then
 -            -- Undo exactly the confirmed booking, even if it was partial.
@@ -354,7 +413,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
          return
      end
      self.bankBalance = after
-@@ -386,27 +456,36 @@
+@@ -386,27 +512,36 @@
      self.invalidate = true
      self.spendable=g:spendable()
      if delta~=0 then
@@ -368,8 +427,9 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +        elseif post==nil then
              m:queueNotice({key="bank_delta",category="market",delta=delta},3)
          end
+-        log("BuckMe verified delta="..delta.." before="..before.." after="..after)
 +        if post==nil then g.amountDelta=delta end -- Takeover's own transfers stay quiet
-         log("BuckMe verified delta="..delta.." before="..before.." after="..after)
++        if not books then log("BuckMe verified delta="..delta.." before="..before.." after="..after) end
      end
      return true
  end
@@ -378,7 +438,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +-- Never while the phone is out: a balance that moves under the BuckMe app upsets a purchase.
 +function app:payout()
 +    local m = self.market
-+    if m.cash < 100 or self.suspect or self.bankFault or m.wakeMinute or m.dividends.transfer or self.time < self.nextCredit then return end
++    if m.cash < 100 or self.suspect or self.bankFault or self.flight or m.wakeMinute or m.dividends.transfer or self.time < self.nextCredit then return end
 +    if phone.is_open() and not self.overlay then self.nextCredit = self.time + 3 return end
 +    self.nextCredit = self.time + 10
 +    local now = self:balance()
@@ -397,7 +457,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      return math.max(0,math.floor(math.min(room,funds)/a.mark))
  end
  
-@@ -473,7 +552,7 @@
+@@ -473,7 +608,7 @@
      end) then
          if not buy and m:sellable(ticker)==0 then self.sellChoices[ticker]=nil end
          sound(if buy then "buy" else "sell")
@@ -406,7 +466,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      end
  end
  
-@@ -597,7 +676,7 @@
+@@ -597,7 +732,7 @@
                  local cost = self.amounts[o.amount]
                  if self:trade(cost, function()
                      return m:open(symbol, o.side, cost * 100, o.leverage, o.stop, o.take)
@@ -415,7 +475,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
              elseif row == 8 and self:preflight() then
                  local snapshot = snapshotOrders(m)
                  if not m:alert(symbol, self:alertTarget()) then self:messageFor("alert_rejected")
-@@ -608,7 +687,7 @@
+@@ -608,7 +743,7 @@
                  if index <= #m.positions then
                      if self:trade(0, function() return m:close(index, "market_closed", false) end) then
                          sound("sell")
@@ -424,7 +484,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
                      end
                  elseif self:preflight() then
                      local prior = table.clone(m.alerts)
-@@ -950,7 +1029,15 @@
+@@ -950,7 +1085,15 @@
  
  -- VISE can reset the occupancy token when the home grid is rebuilt.
  -- Never take over an active app. Reclaim only a vacant slot.
@@ -440,7 +500,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      local state=phone.screen_state()
      if not state or not state.home_active then return false end
      if state.native_overlay_busy then return state.overlay_token==tile end
-@@ -961,6 +1048,7 @@
+@@ -961,6 +1104,7 @@
  function app:releasePhone()
      local token=self.claimed
      if not token then return end
@@ -448,7 +508,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      local ok, released=pcall(phone.overlay_set,token,false)
      if ok and released==true then
          self.claimed=nil
-@@ -1004,8 +1092,7 @@
+@@ -1004,8 +1148,7 @@
  
  local function compatible()
      local ui = vise.gameui
@@ -458,7 +518,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
          and type(phone.app_add) == "function" and type(phone.app_poll) == "function"
          and type(ui.picture_release) == "function" and type(vise.joaat) == "function"
  end
-@@ -1163,7 +1250,7 @@
+@@ -1163,7 +1306,7 @@
          app.vehicleGuard,app.gameGuard,app.homeBackUntil=nil,nil,nil
      end
      if app.tile and not app.overlay and not app.claimed and (emergency or (homeOpen and not app.homeWasOpen)) then
@@ -467,7 +527,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
          if state and state.overlay_token==app.tile then
              app.claimed=app.tile
              app:releasePhone()
-@@ -1193,7 +1280,7 @@
+@@ -1193,7 +1336,7 @@
          local accepted = false
          local confirm = ready and not requested and (pressed("ENTER","A") or input.just_pressed("SHIFT"))
          if ready and (requested or app.pendingOpen or confirm) then
@@ -476,7 +536,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
              local focused = state and state.focused_app_kind == "vise_app" and state.focused_app_id == app.tile
              local vacant = state and state.home_active and not state.native_overlay_busy
              if requested and vacant and state.home_fill_active then
-@@ -1305,6 +1392,7 @@
+@@ -1305,6 +1448,7 @@
              risk = g:world(m)
          end
          if g.vehicleBatch and not risk then g:drainVehicles(m,6) end
@@ -484,7 +544,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
          local start=m.sleepStart
          local simulated=m:advanceSleep()
          local catching=m.wakeMinute~=nil
-@@ -1321,21 +1409,40 @@
+@@ -1321,21 +1465,41 @@
              end
          end
          local changed = if simulated then not catching else m:tick(math.clamp(dt or 0, 0, 0.25), g.hour, g.heat)
@@ -496,6 +556,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +                log("autopilot: " .. tostring(autoErr))
 +            end
 +            app:settle()
++            app:land()
 +            app:collect()
 +            if app.time >= (app.nextLook or 0) then -- learn the limit with Takeover off as well
 +                app.nextLook = app.time + 5
@@ -531,7 +592,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
          local q=m.pendingAlerts
          -- Let the native phone finish its closing transition before posting.
          -- Drop suppressed intervals, including the last simulated sleep minute.
-@@ -1427,7 +1534,7 @@
+@@ -1427,7 +1591,7 @@
          if app.overlay and app.time - app.lastBank > 0.35 then
              app.lastBank = app.time
              app.spendable=g:spendable()
@@ -540,7 +601,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
              if app.bankBalance ~= balance then app.invalidate = true end
              app.bankBalance = balance
          end
-@@ -1555,6 +1662,7 @@
+@@ -1555,6 +1719,7 @@
  end)
  
  vise.on_unload(function()
@@ -548,7 +609,7 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
      Game.releaseAmountHud()
      releasePortraits(math.huge)
      pcall(app.close,app)
-@@ -1563,6 +1671,14 @@
+@@ -1563,6 +1728,14 @@
      if app.icon then pcall(vise.gameui.picture_release, app.icon) end
  end)
  
@@ -564,6 +625,47 @@ diff -ru a/leonida_exchange.luau b/leonida_exchange.luau
 +log(VERSION.." loaded (scripts only, with the Larp Bot autopilot)")
  log("settlement: LX6 / verified bank v4 / corporate actions F/Y / persistent amount HUD")
  
+diff -ru a/lib/lx_game.luau b/lib/lx_game.luau
+--- a/lib/lx_game.luau
++++ b/lib/lx_game.luau
+@@ -59,6 +59,7 @@
+     stat = {"STATS::STAT_ID_GET_INT", "buf,buf->b"},
+     bankCredit = {"VISE::_BANK_CREDIT", "i64->i64"},
+     bankRoom = {"VISE::_BANK_ROOM", "->i64"},
++    bankDebit = {"VISE::_BANK_DEBIT", "i64->i64"}, -- local: VISE 0.9.7 and newer
+     bankTotal = {"VISE::_GET_BANK_BALANCE", "u32->i64"},
+     cash = {"VISE::_ADD_CASH", "u32,i64->i64"},
+ }
+@@ -261,6 +262,29 @@
+     self.bankIssue="stack"
+ end
+ 
++-- local: the game's own bank transactions, both ways. Money moved with _ADD_CASH leaves BuckMe
++-- different from the game's books, and the game then refuses cash machines and BuckMe purchases
++-- until the next load. Where these exist nothing else is used to move BuckMe money.
++function Game:books()
++    if self.hasBooks == nil then
++        local ok, room = pcall(N.call, "VISE::_BANK_ROOM", "->i64")
++        local known, id = pcall(N.resolve or error, "VISE::_BANK_DEBIT")
++        self.hasBooks = ok and type(room) == "number" and known and id ~= nil and id ~= false and id ~= ""
++        if self.hasBooks then vise.log("[LX] BuckMe: using the game's own bank transactions") end
++    end
++    return self.hasBooks
++end
++
++-- local: dollars BuckMe still takes by the game's own limit, or nil when it cannot say.
++function Game:room()
++    local room = call("bankRoom")
++    return if validBalance(room) then room else nil
++end
++
++function Game:debitOnce(amount)
++    return call("bankDebit", amount)
++end
++
+ function Game:creditRoom()
+     local room=call("bankRoom")
+     return if validBalance(room) then room else 0
 diff -ru a/lib/lx_save.luau b/lib/lx_save.luau
 --- a/lib/lx_save.luau
 +++ b/lib/lx_save.luau

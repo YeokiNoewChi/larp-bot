@@ -21,9 +21,10 @@ a spray shop. It has grown into a small pretend operating system on the phone:
 ![The fourteen bots: classic, wizard, tree, and the add-on's brute, flyer, yeti, shadow, glitch, diver, chrome, volt, miner, alien and cat](media/bots14.png)
 
 > **Versions.** The main release is
-> [1.8.1](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.8.1), and it is what is on
-> this page (the add-on is **0.54**). New in it: it works with **Leonida Exchange 1.3.3**. New in
-> 1.8.0: with Leonida Exchange, `./takeover` keeps your
+> [1.8.2](https://github.com/YeokiNoewChi/larp-bot/releases/tag/v1.8.2), and it is what is on
+> this page (the add-on is **0.54**). New in it: it works with **VISE 0.9.8**, moves BuckMe money
+> through the game's own bank there, and the bot's money row looks like the game's and stays in its
+> place with a weapon out or while wanted. New in 1.8.1: **Leonida Exchange 1.3.3**. New in 1.8.0: with Leonida Exchange, `./takeover` keeps your
 > **BuckMe** under the story's limit, and a **new row under BuckMe and cash** shows what the bot
 > holds for you, with a ring that fills towards $50 million (see "Leonida Exchange"). It takes
 > the place of the 1.3 to 1.7 betas and has all they added: simple mode, fourteen bots, the
@@ -557,9 +558,8 @@ it has not been measured; the list below says where a cost would come from.
 mod by Geovannisz. **Larp Bot does not need it**, does not include any of its files, and is not
 affiliated with or endorsed by its author. Everything described above works without it.
 
-> **Latest Leonida Exchange version it works with: 1.3.3** (Larp Bot 1.8.1, checked in the game on
-> VISE 0.6.2 on 2026-12-23). There is a patch for 1.1.1 as well. Not tried in the game yet: VISE
-> 0.9.7 and newer.
+> **Latest Leonida Exchange version it works with: 1.3.3** (Larp Bot 1.8.2, checked in the game on
+> VISE 0.9.8 on 2026-12-23, and 1.8.1 on VISE 0.6.2 the same day). There is a patch for 1.1.1 as well.
 
 If it happens to be installed, Larp Bot notices and adds a little:
 
@@ -571,9 +571,9 @@ If it happens to be installed, Larp Bot notices and adds a little:
   places and closes exchange orders by itself using the `takeover stake` share of your in-game
   money. In-game money can be lost as well as made.
 - *(1.8.0)* the patch in `extras/exchange-takeover` adds that function to the exchange you have.
-  Then BuckMe stays under its story limit, over which cash machines stop paying. *Known problem:*
-  after the bot has moved money into or out of BuckMe, the game can still refuse cash machines and
-  BuckMe purchases until you load your save again (see the extra's page). Money
+  Then BuckMe stays under its story limit, over which cash machines stop paying. *(1.8.2)* On
+  VISE 0.9.7 and newer the money goes through the game's own bank, as VISE's guide asks for; on older
+  versions see "Known problem" on the extra's page. Money
   over the limit waits in the exchange. A tap of D-pad down shows a third row under BuckMe and
   cash: the bot, what the exchange holds for you, and a ring that fills towards $50 million,
   where the bot stops. Steps and details:
@@ -661,8 +661,11 @@ things now go into a second script, `larp_ram_addon.luau`, that plugs into Larp 
 ## Requirements
 
 - Game build **1.0.2.1**, single-player.
-- [VISE](https://github.com/letilav0/VISE) script extender (made with version 0.6.2), with its
+- [VISE](https://github.com/letilav0/VISE) script extender, with its
   `scripts/lib` folder in place (the `ui_kit` files and `ui_kit_atlas.png` ship with VISE).
+  **Latest version it works with: 0.9.8** (checked in the game on 2026-12-23). It was made with 0.6.2,
+  which still works. On 0.9.8 put `frame_gen_compat = off` under `[vise]` in `vise.ini`: it was
+  checked that way, and with the new default the camera readout may not show.
 
 ## Admin jailbreak
 

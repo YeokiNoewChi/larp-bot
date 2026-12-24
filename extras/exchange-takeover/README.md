@@ -7,9 +7,8 @@ patches for your own copy.
 
 **Latest exchange version it works with: 1.3.3.** The older 1.1.1 has its own patch.
 
-*Single-player, game build 1.0.2.1. Checked in the game on VISE 0.6.2 only; the exchange's author
-makes 1.3.3 for VISE 0.9.7 and newer, and that has not been tried with this patch yet. Please do not
-ask the exchange's author for help with it.*
+*Single-player, game build 1.0.2.1. Checked in the game on VISE 0.9.8 and 0.6.2; the exchange's author
+makes 1.3.3 for VISE 0.9.7 and newer. Please do not ask the exchange's author for help with this patch.*
 
 ## What you get
 
@@ -25,12 +24,15 @@ ask the exchange's author for help with it.*
   bot cashes out its orders and rests until you have spent some. Nothing is taken away. The
   number is `MOST` in `lib/lx_autopilot.luau`.
 
-## Known problem
+## Known problem on VISE older than 0.9.7
 
 VISE's own guide says that after a mod changes BuckMe the way VISE 0.6.2 allows, the game refuses
-cash machines and purchases paid with BuckMe **until the save is loaded again**. The exchange and
-this patch both move money that way. So if BuckMe is refused: save, then load that save. VISE 0.9.7
-and newer have a proper bank transaction for this. This patch does not use it yet.
+cash machines and purchases paid with BuckMe **until the save is loaded again**. If that happens:
+save, then load that save.
+
+On **VISE 0.9.7 and newer** the 1.3.3 patch *(from Larp Bot 1.8.2)* does not move money that way. It uses
+the game's own bank transactions both ways, and asks the game for your BuckMe limit instead of
+working it out. The patch for 1.1.1 still uses the old way.
 
 ## Steps
 
@@ -48,6 +50,11 @@ and newer have a proper bank transaction for this. This patch does not use it ye
 
 For exchange 1.1.1 the steps are the same with `exchange-takeover-1.1.1.patch`.
 
+### Coming from the patch in Larp Bot 1.8.1
+
+The new patch only fits the exchange's own files, not ones that are patched already. Unpack the exchange
+1.3.3 ZIP again and do steps 2 to 5. Your account stays as it is.
+
 ### Coming from 1.1.1
 
 Your exchange account, orders and the bot's settings carry over by themselves. There is **no way
@@ -57,10 +64,10 @@ back** without your backup: 1.1.1 cannot read an account once 1.3.3 has saved it
 
 | File | What it is |
 |---|---|
-| `exchange-takeover-1.3.3.patch` | The changes, against release 1.3.3: `leonida_exchange.luau`, `lib/lx_save.luau`, `lib/lx_view.luau`. |
+| `exchange-takeover-1.3.3.patch` | The changes, against release 1.3.3: `leonida_exchange.luau`, `lib/lx_game.luau`, `lib/lx_save.luau`, `lib/lx_view.luau`. |
 | `exchange-takeover-1.1.1.patch` | The same for release 1.1.1, and `lib/lx_market.luau`. |
 | `lib/lx_autopilot.luau` *(main folder)* | The bot's trading. One file for both versions. |
-| `exchange_hud.luau`, `exchange_hud/ring.png` *(main folder)* | The row on the HUD. It shows nothing without the changed exchange. |
+| `exchange_hud.luau`, `exchange_hud/ring.png`, `exchange_hud/numbers.png` *(main folder)* | The row on the HUD. It shows nothing without the changed exchange. |
 
 The changed copy is made to run as scripts only, without the exchange's own plugin: `./takeover` and
 the row can only talk to an exchange that runs beside Larp Bot. To stay inside VISE's step limit it
@@ -77,17 +84,25 @@ about $10 million there and may not read an account that holds more.
 
 ## How far it has been tried
 
-- 1.3.3: 180 simulated runs passed (132 for 1.1.1): buying by hand, failed and late transfers, saves
+- 1.3.3: 348 simulated runs passed, 168 with the game's own bank and 180 the old way (132 for 1.1.1): buying by hand, failed and late transfers, saves
   refused, the phone out, dying, sleeping, dividends, an empty BuckMe, an account at its BuckMe limit
   and at the $50 million limit.
-- 1.3.3 in the game, VISE 0.6.2: a few minutes on a copy of a save. An account from 1.1.1 was read,
+- 1.3.3 in the game, VISE 0.9.8 *(patch from 1.8.2)*: three runs of a few minutes on a copy of a save.
+  BuckMe was filled through the game's own bank to exactly its $2,000,000 limit, which the script read
+  from the game; a test payment out of it was accepted afterwards; every page of the app opened and a
+  share was bought and sold. Buying in a shop and using a cash machine were not tried.
+- 1.3.3 in the game, VISE 0.6.2 *(patch from 1.8.1)*: a few minutes on a copy of a save. An account from 1.1.1 was read,
   every page of the app opened, a share was bought and sold, and BuckMe stopped at exactly $2,000,000
   with the rest kept in the exchange. The exchange used up to 6.7 MB of the 8 MB VISE 0.6.2 gives a
   script; long sessions have not been tried.
 - 1.1.1 in the game: about 6 minutes, with $300,000 taken out of BuckMe by a test script. A purchase in a
   shop and a cash machine were not tried after the bot had moved money (see "Known problem").
 - The stop at $50 million has only been seen in the simulation.
-- The row was checked at 2560 x 1440. It scales with other 16:9 sizes; other shapes are untried.
+- The row was checked at 2560 x 1440 with over 80 weapons and tools in hand, with and without wanted
+  stars, on foot and in a car. It is not drawn for a moment while the game moves its own rows. It scales
+  with other 16:9 sizes; other shapes are untried.
+- After a chase the game keeps red stars up for a while and has no way for a script to ask about them. The
+  row stays in its lower place for that time, so for a while there can be a gap between it and your cash.
 - It follows the D-pad only. When the game shows your money by itself, as after a purchase, the
   row does not come up with it.
 
